@@ -1,5 +1,5 @@
 import GUI from 'lil-gui';
-import { CLEAN, HARSH, LOOK, type Look } from './look';
+import { AMBIENCES, CLEAN, HARSH, DEPTH, STAGE_TWO, STAGE_THREE, STAGE_FOUR, STAGE_FIVE, TINIEBLAS, LOOK, type Look } from './look';
 import type { View } from './view';
 
 // A panel for tuning the look by hand: every number in it, grouped, put into effect as it is
@@ -8,14 +8,18 @@ import type { View } from './view';
 // the collision boxes).
 
 // A new name whenever the game's own look changes, so what was kept from before does not hide it.
-const KEPT = '1810.3d.look.10';
+const KEPT = '1810.3d.look.14';
 
 /** Values kept from before that were the game's own then and have changed since: taken as unset. */
 const STALE: Partial<Record<keyof Look, unknown[]>> = { rollTime: [0.8, 1.0, 1.4], rollDistance: [170, 190, 220] };
 
 function kept(): Partial<Look> {
   try {
-    const was = JSON.parse(localStorage.getItem(KEPT) ?? '{}') as Partial<Look>;
+    const current = localStorage.getItem(KEPT);
+    const previous = current ?? localStorage.getItem('1810.3d.look.13');
+    const was = JSON.parse(previous ?? localStorage.getItem('1810.3d.look.12') ?? '{}') as Partial<Look>;
+    if (current === null && was.poseFps === 18) delete was.poseFps;
+    if (previous === null && was.rim === 0.7) delete was.rim;
     for (const [key, old] of Object.entries(STALE) as [keyof Look, unknown[]][]) {
       if (old.includes(was[key])) delete was[key];
     }
@@ -25,7 +29,13 @@ function kept(): Partial<Look> {
   }
 }
 
-export function mountPanel(view: View, { key = 'KeyP', hidden = false } = {}): GUI {
+interface PanelOptions {
+  key?: string;
+  hidden?: boolean;
+  travel?: { choices: Record<string, string>; go: (key: string) => void };
+}
+
+export function mountPanel(view: View, { key = 'KeyP', hidden = false, travel }: PanelOptions = {}): GUI {
   const look: Look = { ...LOOK, ...kept() };
   const gui = new GUI({ title: `Look (${key.slice(3)})`, width: 300 });
   if (hidden) gui.hide();
@@ -33,7 +43,7 @@ export function mountPanel(view: View, { key = 'KeyP', hidden = false } = {}): G
     view.apply(look);
     try { localStorage.setItem(KEPT, JSON.stringify(look)); } catch { /* kept for this sitting only */ }
   };
-  gui.onChange(changed);
+
   // The keys go back to the game as soon as a control has been set: held by a slider or a
   // checkbox, they never reached it, and the canvas had to be clicked to play on. A number being
   // typed keeps them until Enter, or until it is left.
@@ -43,9 +53,72 @@ export function mountPanel(view: View, { key = 'KeyP', hidden = false } = {}): G
   };
   gui.onFinishChange(release);
   gui.domElement.addEventListener('pointerup', e => {
-    const target = e.target as HTMLInputElement;
-    if (!(target.tagName === 'INPUT' && target.type === 'text')) setTimeout(release, 0);
+    // Opening a native select also fires pointerup. Wait for its change event.
+    if ((e.target as Element).closest('select, input[type="text"]')) return;
+    setTimeout(release, 0);
   });
+
+  const trip = { to: '' };
+  if (travel) {
+    const jump = gui.add(trip, 'to', { 'Elegir destino…': '', ...travel.choices }).name('Ir a zona');
+    jump.onChange((code: string) => {
+      if (code) travel.go(code);
+      trip.to = '';
+      jump.updateDisplay();
+    });
+  }
+  const styles = { 'Etapa 6': TINIEBLAS, 'Etapa 5': STAGE_FIVE, 'Etapa 4': STAGE_FOUR, 'Etapa 3': STAGE_THREE, 'Etapa 2': STAGE_TWO, 'Etapa 1': DEPTH, Original: HARSH, Limpio: CLEAN };
+  const selected = () => Object.entries(styles).find(([, values]) =>
+    Object.entries(values).every(([k, value]) => look[k as keyof Look] === value))?.[0] ?? 'Personalizado';
+  const environment = () => Object.entries(AMBIENCES).find(([, values]) =>
+    Object.entries(values).every(([k, value]) => look[k as keyof Look] === value))?.[0] ?? 'Personalizado';
+  const style = { name: selected(), environment: environment() };
+  gui.add(style, 'name', [...Object.keys(styles), 'Personalizado']).name('Estética').onChange((name: string) => {
+    if (name in styles) Object.assign(look, styles[name as keyof typeof styles]);
+    style.environment = environment();
+    gui.controllersRecursive().forEach(c => c.updateDisplay());
+    changed();
+  }).listen();
+  gui.add(style, 'environment', [...Object.keys(AMBIENCES), 'Personalizado']).name('Ambiente').onChange((name: string) => {
+    if (name in AMBIENCES) Object.assign(look, AMBIENCES[name as keyof typeof AMBIENCES]);
+    style.name = selected();
+    gui.controllersRecursive().forEach(c => c.updateDisplay());
+    changed();
+  }).listen();
+  gui.onChange(({ object }) => {
+    if (object === style || object === trip) return;
+    style.environment = environment();
+    style.name = selected();
+    changed();
+  });
+
+  gui.add(look, 'regional', 0, 1, 0.05).name('identidad de zona');
+  const plants = gui.addFolder('Vegetación y viento');
+  plants.add(look, 'wind', 0, 1.5, 0.05).name('ráfagas y hojas');
+  plants.add(look, 'brush', 0, 1, 0.05).name('roce con arbustos');
+  plants.add(look, 'flatten', 0, 1, 0.01).name('pasto pisado');
+  const terrain = gui.addFolder('Terreno');
+  terrain.add(look, 'groundFX', 0, 1, 0.05).name('polvo, hojas y barro');
+  terrain.add(look, 'reflections', 0, 1, 0.05).name('reflejos del agua');
+  terrain.add(look, 'battleMud', 0, 1, 0.05).name('barro y charcos');
+  terrain.add(look, 'soil', 0, 1, 0.05).name('suelo pintado');
+  terrain.add(look, 'paths', 0, 1, 0.05).name('desgaste de caminos');
+  terrain.add(look, 'cover', 0, 1, 0.05).name('pasto agrupado');
+  terrain.add(look, 'pebbles', 0, 2, 0.05).name('piedritas');
+  const weather = gui.addFolder('Atmósfera');
+  weather.add(look, 'mist', 0, 1, 0.01).name('niebla baja');
+  weather.addColor(look, 'mistColour').name('color de niebla');
+  weather.add(look, 'drift', 0, 60, 1).name('viento');
+  weather.add(look, 'shafts', 0, 1.5, 0.01).name('rayos solares');
+  weather.add(look, 'motes', 0, 1, 0.01).name('polvo');
+  weather.add(look, 'ordered', 0, 1, 0.01).name('dithering selectivo');
+  weather.add(look, 'lamps', 0, 3, 0.05).name('luces del escenario');
+  weather.add(look, 'flicker', 0, 0.4, 0.01).name('parpadeo');
+  const actors = gui.addFolder('Personajes');
+  actors.add(look, 'rim', 0, 1.5, 0.05).name('luz de borde');
+  actors.add(look, 'highlights', 0, 1.5, 0.05).name('reflejos y materiales');
+  actors.add(look, 'separation', 0, 1, 0.05).name('separación del fondo');
+  actors.add(look, 'poseFps', { '12 FPS': 12, '18 FPS': 18, '24 FPS': 24, '60 FPS': 60, 'Sin límite': 0 }).name('poses');
 
   const pixels = gui.addFolder('Píxel y bordes');
   pixels.add(look, 'pixel', 1, 8, 1).name('tamaño del píxel');
@@ -58,20 +131,14 @@ export function mountPanel(view: View, { key = 'KeyP', hidden = false } = {}): G
   light.addColor(look, 'sunColour').name('sol: color');
   light.add(look, 'sunRound', -180, 180, 1).name('sol: giro (°)');
   light.add(look, 'sunHigh', 5, 90, 1).name('sol: altura (°)');
+  light.add(look, 'ao', 0, 1, 0.01).name('oclusión ambiental');
+  light.add(look, 'aoRadius', 4, 32, 1).name('radio de oclusión');
   light.add(look, 'shadows').name('sombras');
   light.add(look, 'skyStrength', 0, 4, 0.05).name('cielo: fuerza');
   light.addColor(look, 'skyColour').name('cielo: color');
   light.addColor(look, 'groundColour').name('rebote del suelo');
   light.add(look, 'steps', 1, 8, 1).name('escalones de luz');
   light.add(look, 'darkest', 0, 1, 0.01).name('escalón más oscuro');
-
-  // The harder look, or the one before it, to compare (19 October 2026).
-  const harsh = { dura: Object.entries(HARSH).every(([key, value]) => look[key as keyof Look] === value) };
-  gui.add(harsh, 'dura').name('estética dura').onChange((on: boolean) => {
-    Object.assign(look, on ? HARSH : CLEAN);
-    gui.controllersRecursive().forEach(c => c.updateDisplay());
-    changed();
-  });
 
   const colour = gui.addFolder('Color');
   colour.add(look, 'brightness', -0.5, 0.5, 0.01).name('brillo');
@@ -92,7 +159,7 @@ export function mountPanel(view: View, { key = 'KeyP', hidden = false } = {}): G
   const air = gui.addFolder('Aire');
   air.add(look, 'clouds', 0, 1, 0.01).name('sombras de nubes');
   air.add(look, 'cloudSize', 200, 3000, 10).name('nubes: tamaño');
-  air.add(look, 'cloudSpeed', 0, 80, 1).name('nubes: velocidad');
+  air.add(look, 'cloudSpeed', 0, 100, 1).name('nubes: velocidad');
   air.add(look, 'haze', 0, 0.6, 0.01).name('bruma');
   air.addColor(look, 'hazeColour').name('bruma: color');
   air.add(look, 'bloom', 0, 3, 0.01).name('brillo de lo que quema');
@@ -146,6 +213,8 @@ export function mountPanel(view: View, { key = 'KeyP', hidden = false } = {}): G
     },
     restablecer: () => {
       Object.assign(look, LOOK);
+      style.environment = environment();
+      style.name = selected();
       gui.controllersRecursive().forEach(c => c.updateDisplay());
       changed();
     },

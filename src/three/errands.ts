@@ -1,3 +1,4 @@
+import type { Lamps } from './lamps';
 import * as THREE from 'three';
 import { chance } from '../world/chance';
 import { middle, type WorldMap } from '../world/zones';
@@ -9,8 +10,7 @@ import { brokenWheel } from './wheel';
 // What the story has one do about the map, drawn in 3D as the 2D game draws it: a ring of stones on
 // the ground where something can be done (a stand made, a bell lowered, a fire built) while it can be;
 // a bonfire standing where one was built, its sticks leant together over straw as the 2D drawing has
-// them; and fire on it once it is lit, flames and a glow (no light of its own: a light added to the
-// scene has every shader built anew, a stutter). And what makes some places, made by hand: the
+// them; and fire on it once it is lit, flames, a glow and one of the pooled lights. And what makes some places, made by hand: the
 // village's well, the cannon overturned where the boy fell.
 
 /** The ring: how wide, how many stones, their sizes and greys. */
@@ -27,7 +27,7 @@ export class Errands {
   private readonly places = new Map<string, Place>();
   private clock = 0;
 
-  constructor(map: WorldMap) {
+  constructor(map: WorldMap, private readonly lamps: Lamps) {
     for (const { plot, thing } of map.objectives) {
       if (!thing) continue;
       const made = thing === 'pozo' ? well() : cannon();
@@ -71,6 +71,7 @@ export class Errands {
     this.build(id);
     const place = this.places.get(id);
     if (!place || place.flames) return;
+    this.lamps.bonfire(place.x, place.y);
     place.flames = flames(id);
     place.flames.group.position.copy(ground(place.x, place.y));
     this.group.add(place.flames.group);

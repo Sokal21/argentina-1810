@@ -142,10 +142,14 @@ export class World3D {
     if (import.meta.env.DEV) mountPanel(this.view, { key: 'KeyL', hidden: true });
     const country = raiseCountry(map);
     this.houses = country.houses;
+    if (this.hero instanceof CabralFigure) this.hero.leaveTracks(country.soil, this.houses);
     this.plants = country.plants;
     this.people = new People(map);
     this.strewn = new Strewn(map);
-    this.errands = new Errands(map);
+    this.view.wind = country.wind;
+    this.view.soil = country.soil;
+    this.view.lamps = country.lamps;
+    this.errands = new Errands(map, country.lamps);
     // Behind the chapel, the friars' two carts left standing, unyoked, side by side (the hostages' way
     // out): there only once there is reason for them to be (`parked`).
     const parked = map.spots?.find(s => s.id === 'carretas');
@@ -161,7 +165,7 @@ export class World3D {
     }
     this.sign.style.cssText = "opacity:0;transition:opacity 0.25s;position:fixed;left:0;top:0;z-index:12;pointer-events:none;width:max-content;max-width:300px;text-align:center;font:16px/1.25 'Silkscreen',ui-monospace,monospace;color:#f0e3c4;text-shadow:0 2px 0 #14110f,0 0 6px #14110f;transform:translate(-50%,-100%)";
     document.body.appendChild(this.sign);
-    const forest = new Forest3D(map);
+    const forest = new Forest3D(map, country.soil, country.wind);
     // The sun's shadows are reckoned only as high as the tallest thing on this map (a man, at least).
     this.view.tallest = Math.max(120, country.tallest, forest.tallest);
     this.view.scene.add(country.group, forest.group, ...(this.nahuel ? [this.nahuel.group] : []), ...(this.orbs ? [this.orbs.group] : []), ...(this.lightning ? [this.lightning.group] : []), ...(this.healing ? [this.healing.group] : []), ...(this.calling ? [this.calling.group] : []), this.people.group, this.strewn.group, this.errands.group, this.hero.group, ...(this.hero instanceof IntiFigure ? [this.hero.around] : []), this.royalists.group, this.marks.group, this.lockRing.group);
@@ -381,6 +385,7 @@ export class World3D {
   /** Cabral, as his controller has him this step, and every royalist as his brain has him. */
   update(dt: number, c: MachiController, doing: Doing, royalists: readonly Royalist[]): void {
     this.hero.update(dt, c, doing);
+    this.view.wind?.step(dt, this.hero.position);
     // Only those near enough the camera to be seen, or to throw a shadow into its view.
     const across = this.view.camera.right + 260, down = this.view.camera.top + 260;
     this.royalists.update(dt, royalists, (x, y) => Math.abs(x - c.x) < across && Math.abs(y - c.y) < down);

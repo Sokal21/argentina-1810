@@ -25,6 +25,10 @@ export interface Play {
 }
 
 export class Motion {
+  static poseFps = 0;
+  private elapsed = 0;
+  private phase = 0;
+  private fresh = true;
   private readonly mixer: THREE.AnimationMixer;
   private readonly clips = new Map<string, THREE.AnimationClip>();
   private playing: THREE.AnimationAction | null = null;
@@ -106,6 +110,10 @@ export class Motion {
     const action = this.mixer.clipAction(clip);
     action.timeScale = how.lasts ? clip.duration / how.lasts : how.pace ?? 1;
     if (name === this.name && !how.afresh) return;
+    // Time held back from the old action must not advance the new one.
+    if (this.elapsed) this.mixer.update(this.elapsed);
+    this.elapsed = 0;
+    this.fresh = true;
     action.reset();
     action.setLoop(how.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
     action.clampWhenFinished = !!how.once;
@@ -152,6 +160,15 @@ export class Motion {
   }
 
   update(dt: number): void {
+    // Keep the full elapsed time, including fractional frames. A new action or an
+    // explicit update(0) must be visible immediately (e.g. a body already down).
+    this.elapsed += dt;
+    this.phase += dt * Motion.poseFps;
+    if (Motion.poseFps && dt > 0 && !this.fresh && this.phase < 1 - 1e-8) return;
+    this.phase = this.fresh || !Motion.poseFps ? 0 : Math.max(0, this.phase - Math.floor(this.phase + 1e-8));
+    this.fresh = false;
+    dt = this.elapsed;
+    this.elapsed = 0;
     const feet = this.feet;
     if (feet) {
       feet.weight += (feet.want - feet.weight) * Math.min(1, dt * LEG_EASE);

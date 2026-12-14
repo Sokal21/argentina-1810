@@ -24,9 +24,43 @@ function writeNormals(): void {
   // defines `normal`, only in those that are lit.
   THREE.ShaderChunk.dithering_pars_fragment = declare + THREE.ShaderChunk.dithering_pars_fragment;
   THREE.ShaderChunk.normal_fragment_begin = THREE.ShaderChunk.normal_fragment_begin + '\n#define PIXELS_LIT\n';
+  // Use the same shadowed incident lights as Three's toon shading. Keep the
+  // strongest warm light and a quantized specular response for the pixel pass.
+  THREE.ShaderChunk.lights_toon_pars_fragment = `
+#ifdef FIGURE
+  float sunFacing = 0.0;
+  float fireFacing = 0.0;
+  float glint = 0.0;
+#endif
+` + THREE.ShaderChunk.lights_toon_pars_fragment.replace('vec3 irradiance = getGradient', `
+#ifdef FIGURE
+  vec3 power = directLight.color;
+  float facing = max(0.0, dot(geometryNormal, directLight.direction));
+  float strength = min(1.0, max(power.r, max(power.g, power.b)));
+  if (power.r > 2.0 * power.g && power.r > 2.0 * power.b)
+    fireFacing = max(fireFacing, facing * strength);
+  else sunFacing = max(sunFacing, facing * strength);
+  vec3 halfDir = normalize(directLight.direction + geometryViewDir);
+  glint = max(glint, strength * step(0.94, dot(geometryNormal, halfDir)) * step(0.05, facing));
+#endif
+  vec3 irradiance = getGradient`);
   THREE.ShaderChunk.dithering_fragment = THREE.ShaderChunk.dithering_fragment + `
 #ifdef PIXELS_LIT
   gNormal = vec4(normalize(normal) * 0.5 + 0.5, 1.0);
+  #ifdef FIELD_GROUND
+    gNormal.a = 1.25;
+  #endif
+  #ifdef FIGURE
+    // Floating-point alpha: 2 = shade, 3 = sun, 4 = fire. Fractions carry
+    // material response in eighths; ordinary lit scenery always has alpha 1.
+    float response = 0.0;
+    vec3 base = diffuseColor.rgb;
+    bool brown = base.r > base.g * 1.45 && base.g > base.b * 1.25;
+    if (FIGURE == 2) response = glint > 0.25 ? 3.0 : 0.0;
+    else if (FIGURE == 3 || (brown && base.r < 0.22)) response = glint > 0.25 ? 2.0 : 0.0;
+    else if (brown && base.g > 0.07) response = 1.0;
+    gNormal.a = (fireFacing > 0.23 ? 4.0 : sunFacing > 0.35 ? 3.0 : 2.0) + response * 0.125;
+  #endif
 #else
   gNormal = vec4(0.0);
 #endif
@@ -66,6 +100,12 @@ writeNormals();
 
 export class PixelPass extends Pass {
   /** How strongly the creases (lighter) and the outlines (darker) are drawn. */
+  get depth(): THREE.DepthTexture { return this.target.depthTexture!; }
+  get normals(): THREE.Texture { return this.target.textures[1]; }
+  rim = 0;
+  highlights = 0;
+  ao = 0;
+  aoRadius = 14;
   normalEdgeStrength: number;
   depthEdgeStrength: number;
   private readonly target: THREE.WebGLRenderTarget;
@@ -74,7 +114,7 @@ export class PixelPass extends Pass {
   private readonly resolution = new THREE.Vector2();
   private pixelSize: number;
 
-  constructor(pixelSize: number, private readonly scene: THREE.Scene, private readonly camera: THREE.Camera, options: { normalEdgeStrength?: number; depthEdgeStrength?: number } = {}) {
+  constructor(pixelSize: number, private readonly scene: THREE.Scene, private readonly camera: THREE.OrthographicCamera, options: { normalEdgeStrength?: number; depthEdgeStrength?: number } = {}) {
     super();
     this.pixelSize = pixelSize;
     this.normalEdgeStrength = options.normalEdgeStrength ?? 0.3;
@@ -105,6 +145,13 @@ export class PixelPass extends Pass {
 
   render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget): void {
     const u = this.material.uniforms;
+    u.rim.value = this.rim;
+    u.highlights.value = this.highlights;
+    u.ao.value = this.ao;
+    u.aoRadius.value = this.aoRadius;
+    const camera = this.camera;
+    u.viewScale.value.set((camera.right - camera.left) / this.target.width,
+      (camera.top - camera.bottom) / this.target.height, camera.far - camera.near);
     u.normalEdgeStrength.value = this.normalEdgeStrength;
     u.depthEdgeStrength.value = this.depthEdgeStrength;
     renderer.setRenderTarget(this.target);
@@ -125,6 +172,11 @@ export class PixelPass extends Pass {
 function pixelated(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
+      rim: { value: 0 },
+      highlights: { value: 0 },
+      ao: { value: 0 },
+      aoRadius: { value: 14 },
+      viewScale: { value: new THREE.Vector3() },
       tDiffuse: { value: null },
       tDepth: { value: null },
       tNormal: { value: null },
@@ -148,6 +200,33 @@ function pixelated(): THREE.ShaderMaterial {
       uniform float depthEdgeStrength;
       varying vec2 vUv;
 
+      uniform float rim, highlights;
+      uniform float ao, aoRadius;
+      uniform vec3 viewScale;
+
+      // Fixed taps on the pixel grid avoid temporal noise. Orthographic depth is linear.
+      float contactShade(float depth, vec3 normal) {
+        const vec2 taps[12] = vec2[12](
+          vec2(1,0), vec2(-1,0), vec2(0,1), vec2(0,-1),
+          vec2(1,1), vec2(-1,1), vec2(1,-1), vec2(-1,-1),
+          vec2(2,1), vec2(-1,2), vec2(-2,-1), vec2(1,-2)
+        );
+        float sum = 0.0;
+        for (int i = 0; i < 12; ++i) {
+          float stride = i < 4 ? 1.0 : max(1.0, floor(aoRadius / viewScale.x * 0.23 + 0.5));
+          vec2 offset = taps[i] * stride;
+          vec2 uv = vUv + offset * resolution.zw;
+          if (any(lessThan(uv, vec2(0))) || any(greaterThanEqual(uv, vec2(1)))) continue;
+          float sampleDepth = texture2D(tDepth, uv).r;
+          vec3 delta = vec3(offset, depth - sampleDepth) * viewScale;
+          float dist = length(delta);
+          // Reject coplanar samples and unrelated silhouettes at different depths.
+          sum += max(0.0, dot(normal, delta) / dist - 0.12)
+               * (1.0 - smoothstep(aoRadius * 0.35, aoRadius, dist));
+        }
+        return floor(min(sum / 3.0, 1.0) * 3.0 + 0.5) / 3.0;
+      }
+
       float getDepth(int x, int y) {
         return texture2D(tDepth, vUv + vec2(x, y) * resolution.zw).r;
       }
@@ -155,7 +234,12 @@ function pixelated(): THREE.ShaderMaterial {
       // The normal, and in its alpha whether there is one (0: unlit, no creases against it).
       vec4 getNormal(int x, int y) {
         vec4 n = texture2D(tNormal, vUv + vec2(x, y) * resolution.zw);
-        return vec4(n.rgb * 2.0 - 1.0, n.a);
+        return vec4(n.rgb * 2.0 - 1.0, min(n.a, 1.0));
+      }
+
+      // The inner pixel of the silhouette, excluding edges hidden by foreground objects.
+      bool exposed(int x, int y, float depth) {
+        return getDepth(x, y) > depth && texture2D(tNormal, vUv + vec2(x,y) * resolution.zw).a < 1.5;
       }
 
       float depthEdgeIndicator(float depth) {
@@ -192,7 +276,7 @@ function pixelated(): THREE.ShaderMaterial {
         vec4 texel = texture2D(tDiffuse, vUv);
         float depth = 0.0;
         vec4 normal = vec4(0.0);
-        if (depthEdgeStrength > 0.0 || normalEdgeStrength > 0.0) {
+        if (depthEdgeStrength > 0.0 || normalEdgeStrength > 0.0 || ao > 0.0 || rim > 0.0) {
           depth = getDepth(0, 0);
           normal = getNormal(0, 0);
         }
@@ -204,7 +288,22 @@ function pixelated(): THREE.ShaderMaterial {
         // What takes no outline (see unoutlinedShader).
         vec4 written = texture2D(tNormal, vUv);
         if (written.b * 4.0 < written.r) strength = 1.0;
-        gl_FragColor = texel * strength;
+        else if (ao > 0.0 && normal.a > 0.5 && depth < 1.0)
+          texel.rgb *= 1.0 - ao * contactShade(depth, normal.xyz);
+        texel *= strength;
+        if (written.a >= 1.5) {
+          float response = floor(fract(written.a) * 8.0 + 0.5);
+          if (response == 3.0) texel.rgb += highlights * vec3(0.78, 0.76, 0.70);
+          if (response == 2.0) texel.rgb += highlights * vec3(0.10, 0.055, 0.028);
+          if (response == 1.0) texel.rgb += highlights * vec3(0.033, 0.012, 0.006);
+          if (rim > 0.0 && (exposed(1,0,depth) || exposed(-1,0,depth) ||
+                             exposed(0,1,depth) || exposed(0,-1,depth))) {
+            if (written.a >= 4.0) texel.rgb += rim * vec3(0.64, 0.085, 0.018);
+            else if (written.a >= 3.0) texel.rgb += rim * vec3(0.39, 0.215, 0.065);
+            else if (written.g > 0.58) texel.rgb += rim * vec3(0.045, 0.081, 0.15);
+          }
+        }
+        gl_FragColor = texel;
       }
     `,
   });

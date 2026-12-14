@@ -98,6 +98,7 @@ export class House {
   private readonly flames: THREE.Sprite[] = [];
   /** How far the roof has lifted: 0 standing, 1 off. */
   private lifted = 0;
+  get interior(): number { return this.lifted; }
   /**
    * The cuts, in the world: the building's above a height and in front of its front wall's inside;
    * the foot's behind that and above the foot's height. Always there, put far off when they cut

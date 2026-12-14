@@ -1,3 +1,5 @@
+import type { Wind } from './wind';
+import type { Soil } from './soil';
 import * as THREE from 'three';
 import { chance } from '../world/chance';
 import { plantTrees } from '../world/trees';
@@ -105,12 +107,13 @@ export class Forest3D {
     cut.span.value.set((camera.right - camera.left) / 2, (camera.top - camera.bottom) / 2);
   }
 
-  constructor(map: WorldMap) {
+  constructor(map: WorldMap, soil: Soil, private readonly wind: Wind) {
     // In a clearing she is out in the open, and by its edge the shaft showed as a round of sun in
     // the trees' shade about her wherever she went (the user, 28/10/2026).
     cut.shaft.value = map.round ? 0 : SHAFT;
     if (map.bare) return;
     const trees = plantTrees(map, KINDS.length);
+    for (const tree of trees) soil.root(tree.x, tree.y, tree.size);
     this.tallest = Math.max(0, ...trees.map(t => DRAWN * t.size * KINDS[t.kind].tall * UPRIGHT));
     KINDS.forEach((kind, k) => {
       const mine = trees.filter(t => t.kind === k);
@@ -132,6 +135,8 @@ export class Forest3D {
       cells.set(key, [...(cells.get(key) ?? []), tree]);
     }
     const shadow = shaded();
+    this.wind.sway(shadow);
+    for (const part of parts) this.wind.sway(part.material);
     for (const part of parts) for (const cell of cells.values()) {
       const mesh = new THREE.InstancedMesh(part.geometry, part.material, cell.length * copies);
       cell.forEach((tree, i) => {

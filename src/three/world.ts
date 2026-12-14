@@ -1,3 +1,8 @@
+import { rings } from './waterSteps';
+import { mirrorShader } from './reflections';
+import { Wind } from './wind';
+import { Soil } from './soil';
+import { Lamps } from './lamps';
 import * as THREE from 'three';
 import { UNHIDING } from './xray';
 import { ISO_Y } from '../machi/data';
@@ -15,7 +20,7 @@ import { growMeadow } from './meadow';
 import { MODELS, placed as standing } from './buildings';
 import { model } from './figure';
 import { House } from './house';
-import { CELL, clouds, heightPicture, shapeTerrain, swell, WATER_LEVEL, type Terrain } from './terrain';
+import { waterSurface, CELL, clouds, heightPicture, shapeTerrain, swell, WATER_LEVEL, type Terrain } from './terrain';
 
 // A map of open country stood up in 3D from the same code that lays out the 2D one: the
 // ground patched in its colours and shaped into its relief (terrain.ts), the water standing in
@@ -50,6 +55,9 @@ const WATER = { deep: '#3e5c66', shallow: '#5b7672', wet: '#6f7444' };
 const RIVER = { deep: '#38453d', shallow: '#5c6145', ripple: '#808f7a', mud: '#4f4024', shallowTo: 0.8, deepFrom: 9, ragged: 1.6, rim: 0.35 };
 
 export interface Country3D {
+  wind: Wind;
+  soil: Soil;
+  lamps: Lamps;
   group: THREE.Group;
   /** The ground taken up by whatever stands where people walk: plants in the way and buildings. */
   feet: Footprint[];
@@ -74,17 +82,39 @@ export function raiseCountry(map: WorldMap): Country3D {
     const where = standing(b), walls = MODELS[b.name]?.inside?.walls;
     return where && walls ? [{ x: where.x, z: where.y / ISO_Y, hw: walls.long / 2, hd: walls.deep / 2, turn: where.turn }] : [];
   });
-  group.add(paintGround(map, terrain), pourWater(map, terrain), growMeadow(map, terrain, floors));
-  const { meshes, taken, tallest: plantsTall } = plantPlants(map);
+  const soil = new Soil(map), wind = new Wind();
+  if (soil.remains) group.add(soil.remains);
+  soil.reflections.excluded.add(paintGround(map, terrain, soil), pourWater(terrain, soil), growMeadow(map, terrain, soil, wind, floors));
+  group.add(soil.reflections.excluded);
+  const { meshes, taken, tallest: plantsTall } = plantPlants(map, soil, wind);
   feet.push(...taken);
   const built = raiseBuildings(map);
   // (Given nothing at all, Three's add complains of it: a map may have no fences, or no buildings.)
   for (const mesh of [...meshes, ...raiseFences(map), ...built.meshes]) group.add(mesh);
   feet.push(...built.taken);
-  return { group, feet, terrain, houses: built.houses, plants: taken, tallest: Math.max(plantsTall, built.tallest) };
+  const lamps = new Lamps(map, built.houses);
+  group.add(lamps.group);
+  return { group, wind, soil, lamps, feet, terrain, houses: built.houses, plants: taken, tallest: Math.max(plantsTall, built.tallest) };
 }
 
-function paintGround(map: WorldMap, terrain: Terrain): THREE.Group {
+// These batches store their vertices/instances in world coordinates. Their
+// flat boxes fit the terrain and fence lines more closely than spheres,
+// particularly from the low angle of the sun. Leave room for wind and touch.
+function boundPatch(mesh: THREE.Mesh, sway = 0) {
+  let box: THREE.Box3;
+  if (mesh instanceof THREE.InstancedMesh) {
+    mesh.computeBoundingBox();
+    box = mesh.boundingBox!;
+  } else {
+    mesh.geometry.computeBoundingBox();
+    box = mesh.geometry.boundingBox!.clone();
+  }
+  box.expandByScalar(sway);
+  mesh.matrixAutoUpdate = false;
+  mesh.intersectsFrustum = frustum => frustum.intersectsBox(box);
+}
+
+function paintGround(map: WorldMap, terrain: Terrain, soil: Soil): THREE.Group {
   const { width, height } = extent(map);
   const depth = height / ISO_Y;
   // One flat colour over all of it, the map's own, its tone wandering a little in broad swells and
@@ -145,6 +175,7 @@ function paintGround(map: WorldMap, terrain: Terrain): THREE.Group {
   texture.anisotropy = 4;
   const material = flat('#ffffff');
   material.map = texture;
+  soil.paint(material);
   // Shaped to the relief: one vertex for each height reckoned, the picture laid over it as before.
   // In pieces of TILE cells each way, so that only those in view are drawn (whole, the ground was
   // drawn twice a frame, all of it, though a fiftieth is seen); each vertex's slope reckoned from
@@ -171,6 +202,7 @@ function paintGround(map: WorldMap, terrain: Terrain): THREE.Group {
       }
       shape.computeBoundingSphere();
       const piece = new THREE.Mesh(shape, material);
+      boundPatch(piece);
       piece.receiveShadow = true;
       // The ground hides nobody: on a slope boots sink a hair into it, and lit red all the while.
       piece.renderOrder = UNHIDING;
@@ -186,10 +218,10 @@ function paintGround(map: WorldMap, terrain: Terrain): THREE.Group {
  * ripple sliding downstream, a shore that wanders and a rim of mud. It is told how deep it is
  * everywhere by the relief's heights, read smoothly.
  */
-function pourWater(map: WorldMap, terrain: Terrain): THREE.Mesh {
-  const { width, height } = extent(map), depth = height / (PLOT_H / PLOT_W);
+function pourWater(terrain: Terrain, soil: Soil): THREE.Mesh {
   const { lie, span, texels } = heightPicture(terrain);
   const uniforms = {
+    stepsInWater: soil.uniforms.stepsInWater,
     time: { value: 0 },
     lie: { value: lie },
     span: { value: span },
@@ -202,13 +234,16 @@ function pourWater(map: WorldMap, terrain: Terrain): THREE.Mesh {
   };
   const material = flat('#ffffff');
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, soil.reflections.uniforms, { skyReflection: soil.uniforms.skyReflection });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vWorld;
+${mirrorShader}
+${rings(false)}
+uniform vec3 skyReflection;
 uniform float time;
 uniform sampler2D lie;
 uniform vec2 span;
@@ -236,14 +271,23 @@ float noise2(vec2 p) {
     float drift = noise2(vec2(at.x * 0.045 - time * 0.22, at.y * 0.15)) * 2.4;
     float lines = step(0.9, fract(at.y * 0.1 + drift)) * step(0.45, noise2(vec2(at.x * 0.07 - time * 0.3, at.y * 0.25 + 9.0)));
     vec3 water = mix(shallow, deep, smoothstep(${RIVER.shallowTo.toFixed(1)}, ${RIVER.deepFrom.toFixed(1)}, below));
-    water = mix(water, ripple, lines * 0.75);
+    float swell = noise2(at / vec2(84.0, 29.0) - vec2(time * 0.09, 0.0));
+    float wave = (drift - 1.2) * 1.8 + 0.7 * sin(at.y * 0.29 + time * 1.3);
+    float clarity = smoothstep(0.0, 4.0, below);
+    water += skyReflection * (0.13 + floor(swell * 4.0) * 0.048) * mirrorStrength;
+    float wake = wakeAt(at);
+    water = mirrored(water, vWorld, wave + wake * 3.0, 0.65 + clarity * 0.22);
+    water = water * (1.0 + min(wake, 0.0)) + vec3(0.38, 0.43, 0.44) * max(wake, 0.0);
+    water = mix(water, ripple, lines * (0.75 - mirrorStrength * 0.36));
     // A rim of mud where it meets the ground.
     diffuseColor.rgb = below < ${RIVER.rim.toFixed(2)} ? mud : water;
   }`);
   };
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(width / 2, WATER_LEVEL, depth / 2);
+  // Bilinear interpolation never dips below the lowest corner. Only cover
+  // cells that could show water, allowing for the full shoreline displacement.
+  const surface = waterSurface(terrain, WATER_LEVEL + RIVER.ragged / 2 + 0.01);
+  const mesh = new THREE.Mesh(surface, material);
+  mesh.position.y = WATER_LEVEL;
   mesh.receiveShadow = true;
   // Nor does the water (wading, his legs are in it).
   mesh.renderOrder = UNHIDING;
@@ -318,7 +362,9 @@ function inPatches<T extends { x: number; y: number }>(things: T[]): T[][] {
   const patches = new Map<string, T[]>();
   for (const thing of things) {
     const key = `${Math.floor(thing.x / PATCH)},${Math.floor(thing.y / ISO_Y / PATCH)}`;
-    patches.set(key, [...(patches.get(key) ?? []), thing]);
+    const patch = patches.get(key);
+    if (patch) patch.push(thing);
+    else patches.set(key, [thing]);
   }
   return [...patches.values()];
 }
@@ -343,13 +389,19 @@ const TREES = new Set(['tala', 'ombu', 'ombu_chico']);
 /** How tall each plant's shapes stand at size 1, in the drawings' pixels (plantShape); a modelled one is as tall as MODELLED says. */
 const SHAPE_TALL: Record<string, number> = { cortadera: 88, cardo: 108, tuna: 72, maiz: 110, tala: 112, junco: 80 };
 
-function plantPlants(map: WorldMap): { meshes: THREE.Object3D[]; taken: Footprint[]; tallest: number } {
+function plantPlants(map: WorldMap, soil: Soil, wind: Wind): { meshes: THREE.Object3D[]; taken: Footprint[]; tallest: number } {
   const byKind = new Map<string, ReturnType<typeof plantCountry>>();
   const taken: Footprint[] = [];
   let tallest = 0;
   for (const plant of plantCountry(map)) {
     const size = plant.size * (GROWN[plant.kind] ?? 1);
-    byKind.set(plant.kind, [...(byKind.get(plant.kind) ?? []), { ...plant, size }]);
+    if (TREES.has(plant.kind)) soil.root(plant.x, plant.y, size);
+    else if (['cortadera', 'cardo', 'maiz', 'junco'].includes(plant.kind)) {
+      soil.brush.add(plant.x, plant.y / ISO_Y, size);
+    }
+    const batch = byKind.get(plant.kind);
+    if (batch) batch.push({ ...plant, size });
+    else byKind.set(plant.kind, [{ ...plant, size }]);
     const modelled = MODELLED[plant.kind];
     tallest = Math.max(tallest, (modelled?.drawn ?? SHAPE_TALL[plant.kind] ?? 0) * UPRIGHT * size);
     if (plant.inTheWay && modelled) {
@@ -364,12 +416,15 @@ function plantPlants(map: WorldMap): { meshes: THREE.Object3D[]; taken: Footprin
     }
   }
   const material = flat();
+  wind.sway(material);
   const meshes: THREE.Object3D[] = [];
+  const crowns = [...byKind].filter(([kind]) => TREES.has(kind)).flatMap(([, trees]) => trees);
+  if (crowns.length) meshes.push(wind.leaves(crowns));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tint = new THREE.Color();
   for (const [kind, all] of byKind) {
     const modelled = MODELLED[kind];
     if (modelled) {
-      meshes.push(...inPatches(all).map(plants => plantModels(kind, modelled, plants)));
+      meshes.push(...inPatches(all).map(plants => plantModels(kind, modelled, plants, wind)));
       continue;
     }
     const shape = plantShape(kind);
@@ -384,8 +439,9 @@ function plantPlants(map: WorldMap): { meshes: THREE.Object3D[]; taken: Footprin
         const k = 0.88 + chance(plant.x, plant.y, 3) * 0.24;
         mesh.setColorAt(i, tint.setRGB(k, k, k));
       });
-      mesh.computeBoundingSphere();
+      boundPatch(mesh, 42);
       mesh.castShadow = mesh.receiveShadow = true;
+      mesh.customDepthMaterial = wind.depth;
       // Only trees hide anyone (shown in red through them); grass and low plants do not.
       if (!TREES.has(kind)) mesh.renderOrder = UNHIDING;
       meshes.push(mesh);
@@ -398,14 +454,16 @@ function plantPlants(map: WorldMap): { meshes: THREE.Object3D[]; taken: Footprin
  * A patch of plants drawn as a model, each a copy of it (one draw for each of its meshes), turned,
  * grown and tinted as the shapes are; in a group that is filled once the model has loaded.
  */
-function plantModels(kind: string, { url, drawn }: { url: string; drawn: number }, plants: ReturnType<typeof plantCountry>): THREE.Group {
+function plantModels(kind: string, { url, drawn }: { url: string; drawn: number }, plants: ReturnType<typeof plantCountry>, wind: Wind): THREE.Group {
   const patch = new THREE.Group();
   void model(url, drawn).then(shape => {
     shape.updateWorldMatrix(true, true);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tint = new THREE.Color();
     shape.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return;
+      wind.sway(node.material);
       const mesh = new THREE.InstancedMesh(node.geometry, node.material, plants.length);
+      mesh.customDepthMaterial = wind.depth;
       plants.forEach((plant, i) => {
         q.setFromAxisAngle(new THREE.Object3D().up, plant.which * Math.PI * 2);
         m.compose(ground(plant.x, plant.y), q, new THREE.Vector3(plant.size, plant.size, plant.size)).multiply(node.matrixWorld);
@@ -413,7 +471,7 @@ function plantModels(kind: string, { url, drawn }: { url: string; drawn: number 
         const k = 0.88 + chance(plant.x, plant.y, 3) * 0.24;
         mesh.setColorAt(i, tint.setRGB(k, k, k));
       });
-      mesh.computeBoundingSphere();
+      boundPatch(mesh, 42);
       mesh.castShadow = mesh.receiveShadow = true;
       if (!TREES.has(kind)) mesh.renderOrder = UNHIDING;
       patch.add(mesh);
@@ -433,7 +491,7 @@ function raiseFences(map: WorldMap): THREE.InstancedMesh[] {
     return inPatches(stakes).map(some => {
       const mesh = new THREE.InstancedMesh(shape, material, some.length);
       some.forEach((stake, i) => mesh.setMatrixAt(i, m.compose(ground(stake.x, stake.y), q, one)));
-      mesh.computeBoundingSphere();
+      boundPatch(mesh);
       mesh.castShadow = mesh.receiveShadow = true;
       // A fence hides nobody: nobody is shown in red through it.
       mesh.renderOrder = UNHIDING;

@@ -1,3 +1,6 @@
+import { Footprints } from './footprints';
+import type { Soil } from './soil';
+import type { House } from './house';
 import * as THREE from 'three';
 import type { MachiController, Vec } from '../machi/controller';
 import { ISO_Y, KITS } from '../machi/data';
@@ -141,6 +144,7 @@ export class CabralFigure {
   private shaped: THREE.Group | null = null;
   private body: THREE.Object3D = this.blocks;
   private motion: Motion | null = null;
+  private prints?: Footprints;
   private trail: Trail | null = null;
   private flash: (amount: number, burn?: number) => void = () => {};
   private time = 0;
@@ -150,6 +154,7 @@ export class CabralFigure {
   /** Steered: whether his legs walk backwards, and how far his spine is turned from them. */
   private backwards = false;
   private twist = 0;
+  private readonly untwisted = new Map<THREE.Object3D, THREE.Quaternion>();
   private facing = 0;
   private going = 0;
   private dashing = 0;
@@ -193,6 +198,11 @@ export class CabralFigure {
       if (this.motion.has(BACKWARDS)) this.backReach = this.motion.reach(BACKWARDS, 'L_Foot') * loaded.scale.x;
       this.wear(loaded);
     });
+  }
+
+  leaveTracks(soil: Soil, houses: House[]): void {
+    this.prints = new Footprints(soil, houses);
+    this.group.add(this.prints.mesh);
   }
 
   /** His model, once loaded. */
@@ -325,7 +335,10 @@ export class CabralFigure {
       else if (c.isMoving) motion.play(this.gait.name, { pace: this.gait.reach ? Math.max(LEAST_PACE, this.going / this.gait.reach) : 1 });
       // Standing: Mixamo's Breathing Idle, the user's pick; his own keyed in Blender, or the library's, if missing.
       else motion.play(['reposo_mixamo', 'reposo', 'idle'].find(name => motion.has(name))!);
+      // Undo the procedural twist even when the mixer holds the previous pose.
+      for (const [bone, rotation] of this.untwisted) bone.quaternion.copy(rotation);
       motion.update(dt);
+      for (const [bone, rotation] of this.untwisted) rotation.copy(bone.quaternion);
     }
     this.swung = c.isSwinging ? (this.wasSwinging ? this.swung + dt : 0) : 0;
     this.wasSwinging = c.isSwinging;
@@ -376,6 +389,8 @@ export class CabralFigure {
       this.body.rotation.y = this.facing;
     }
     this.body.updateMatrixWorld(true);
+    this.prints?.update(dt, this.body, this.body === this.shaped && walking && c.isMoving
+      && !fallen && !c.isDashing && !c.isSwinging && !c.isChanneling && !arming, c.pace > 1);
     // His spine turned from his legs toward where he looks, shared out over its bones, about the up.
     if (this.shaped && this.body === this.shaped && Math.abs(this.twist) > 1e-3) {
       const up = new THREE.Vector3(), parent = new THREE.Quaternion(), turn = new THREE.Quaternion();
@@ -383,6 +398,7 @@ export class CabralFigure {
         const bone = this.shaped.getObjectByName(name);
         if (!bone?.parent) continue;
         up.set(0, 1, 0).applyQuaternion(bone.parent.getWorldQuaternion(parent).invert());
+        if (!this.untwisted.has(bone)) this.untwisted.set(bone, bone.quaternion.clone());
         bone.quaternion.premultiply(turn.setFromAxisAngle(up, this.twist * share));
         bone.updateMatrixWorld(true);
       }

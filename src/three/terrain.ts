@@ -198,11 +198,42 @@ export function shapeTerrain(map: WorldMap): Terrain {
  * The relief's heights as a picture, for shaders to read smoothly (the water, the grass), and how
  * to read it: a spot of the 3D ground `at` is `(at / span * (texels - 1) + 0.5) / texels`.
  */
-export function heightPicture(terrain: Terrain): { lie: THREE.DataTexture; span: THREE.Vector2; texels: THREE.Vector2 } {
+type HeightPicture = { lie: THREE.DataTexture; span: THREE.Vector2; texels: THREE.Vector2 };
+const pictures = new WeakMap<Terrain, HeightPicture>();
+
+export function heightPicture(terrain: Terrain): HeightPicture {
+  const cached = pictures.get(terrain);
+  if (cached) return cached;
   const { cols, rows, heights } = terrain;
-  const lie = new THREE.DataTexture(new Uint16Array(Array.from(heights, h => THREE.DataUtils.toHalfFloat(h))),
+  const lie = new THREE.DataTexture(Uint16Array.from(heights, h => THREE.DataUtils.toHalfFloat(h)),
     cols + 1, rows + 1, THREE.RedFormat, THREE.HalfFloatType);
   lie.magFilter = lie.minFilter = THREE.LinearFilter;
   lie.needsUpdate = true;
-  return { lie, span: new THREE.Vector2(cols * CELL, rows * CELL), texels: new THREE.Vector2(cols + 1, rows + 1) };
+  const picture = { lie, span: new THREE.Vector2(cols * CELL, rows * CELL), texels: new THREE.Vector2(cols + 1, rows + 1) };
+  pictures.set(terrain, picture);
+  return picture;
+}
+
+// One quad per contiguous run of potentially wet cells, in a single draw.
+export function waterSurface({ heights, cols, rows }: Terrain, limit: number): THREE.BufferGeometry {
+  const vertices: number[] = [], indices: number[] = [];
+  for (let j = 0; j < rows; j++) {
+    let start = -1;
+    for (let i = 0; i <= cols; i++) {
+      const k = j * (cols + 1) + i;
+      if (i < cols && Math.min(heights[k], heights[k + 1], heights[k + cols + 1], heights[k + cols + 2]) <= limit) {
+        if (start < 0) start = i;
+      } else if (start >= 0) {
+        const a = start * CELL, b = i * CELL, z = j * CELL, n = vertices.length / 3;
+        vertices.push(a, 0, z, b, 0, z, a, 0, z + CELL, b, 0, z + CELL);
+        indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+        start = -1;
+      }
+    }
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  shape.setIndex(indices);
+  shape.computeVertexNormals();
+  return shape;
 }

@@ -55,6 +55,7 @@ export function figure(dress: Dress): THREE.Mesh {
   if (dress.hat && dress.trim) pieces.push(part(placed(new THREE.BoxGeometry(0.03, 0.06, 0.03), [0, h * 0.94 + hat + 0.02, 0.03]), dress.trim));
   if (dress.sabre) pieces.push(part(placed(new THREE.BoxGeometry(0.015, 0.36, 0.03), [-0.14, h * 0.32, -0.04], [0.5, 0, 0.12]), '#b8b4aa'));
   const body = new THREE.Mesh(joined(pieces), flat());
+  body.material.defines = { ...body.material.defines, FIGURE: 1 };
   body.scale.setScalar(dress.drawn * UPRIGHT);
   body.castShadow = body.receiveShadow = true;
   return body;
@@ -72,10 +73,16 @@ export async function model(url: string, drawn: number): Promise<THREE.Group> {
   const { scene, animations } = await new GLTFLoader().loadAsync(url);
   // Its clips go with it, for whoever animates it.
   scene.animations = animations;
+  const actor = !!scene.getObjectByProperty('isSkinnedMesh', true);
   scene.traverse(node => {
     if (!(node instanceof THREE.Mesh)) return;
     const was = node.material as THREE.MeshStandardMaterial;
     const material = flat('#ffffff');
+    if (actor) {
+      const metal = /acero|hierro|bronce|metal|steel|brass|iron|plata|oro/i.test(was.name);
+      const leather = /cuero|leather/i.test(was.name);
+      material.defines = { ...material.defines, FIGURE: metal ? 2 : leather ? 3 : 1 };
+    }
     if (was.map) {
       was.map.minFilter = was.map.magFilter = THREE.NearestFilter;
       material.map = was.map;
@@ -117,6 +124,7 @@ export function flashes(body: THREE.Object3D): (amount: number, burn?: number, s
     if (!(node instanceof THREE.Mesh)) return;
     const was = node.material as THREE.MeshToonMaterial;
     const material = was.vertexColors ? flat() : flat(was.color);
+    material.defines = { ...was.defines };
     material.map = was.map;
     material.lightMap = was.lightMap;
     material.lightMapIntensity = was.lightMapIntensity;

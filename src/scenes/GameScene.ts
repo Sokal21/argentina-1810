@@ -1596,6 +1596,9 @@ export class GameScene extends Phaser.Scene {
     this.draw();
     this.trail(dt);
     if (this.three) {
+      const walkers = [...this.enemies, ...this.realistas].filter(actor => actor.alive).map(actor => actor.ground);
+      if (this.nahuel.present) walkers.push(this.nahuel.ground);
+      this.three.view.wind?.nearby(walkers, this.machi);
       this.three.update(dt, this.machi, {
         from, aimed: this.machi.isShouldering ? this.shotAt : null, hurt: this.flash,
         // His rage, dying down over its last moments as the 2D game's glow does.

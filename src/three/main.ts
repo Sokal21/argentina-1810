@@ -19,6 +19,7 @@ import { sunCursor } from './cursor';
 import { People } from './people';
 import { mountHud, type Readings } from './hud';
 import { ground, onTheGround, UPRIGHT } from './space';
+import { landing } from './regions';
 import { mountPanel } from './panel';
 import { View } from './view';
 import { raiseCountry } from './world';
@@ -34,8 +35,10 @@ const FEET: Pick<Footprint, 'hw' | 'hh'> = { hw: 7, hh: 3.5 }; // the ground he 
 const view = new View(document.getElementById('world')!);
 // The pointer is a Sol de Mayo, as in the game.
 document.body.style.cursor = sunCursor();
-mountPanel(view);
 const country = raiseCountry(map);
+view.wind = country.wind;
+view.soil = country.soil;
+view.lamps = country.lamps;
 view.scene.add(country.group);
 for (const ask of country.houses.flatMap(house => house.asks)) view.over.add(ask);
 
@@ -86,6 +89,7 @@ const cabral = new MachiController({ minX: 12, maxX: width - 12, minY: 0, maxY: 
 Object.assign(cabral, middle(map.start));
 // His model, shown doing whatever his controller says (cabral.ts); the figure of blocks on M.
 const figured = new CabralFigure();
+figured.leaveTracks(country.soil, country.houses);
 view.scene.add(figured.group);
 
 const keys = new Keys();
@@ -141,6 +145,21 @@ function underPointer(): { x: number; y: number } | null {
 }
 /** What he last let go: the musket or a grenade. */
 let loosed: 'musket' | 'grenade' | null = null;
+// Demo only. Neither the active game nor its save is involved in a jump.
+mountPanel(view, { travel: {
+  choices: Object.fromEntries(['P', 'H', 'D', 'B', 'M', 'C', 'T', 'S', 'K', '1', '2', '3', 'V', 'N']
+    .map(k => [map.zones[k].name, k])),
+  go: key => {
+    const stop = landing(key, country.feet, p => country.houses.some(h => h.within(p)));
+    if (!stop) return;
+    cabral.fall();
+    cabral.rise();
+    fallen = mouseHeld = pullWas = let_go = false;
+    aimed = arming = loosed = null;
+    Object.assign(cabral, stop);
+  },
+} });
+
 const step = (now: number) => {
   // A long frame (the tab in the background) must not carry him off.
   // `slow` (from the console while developing) plays the game slower: 0 stops it, and `tick`
@@ -235,6 +254,7 @@ function advance(dt: number): void {
   // How far he can throw and the patch it would land on, while a grenade is drawn back.
   const drawing = aimed && cabral.arming?.kind === 'grenade' && cabral.arming.phase !== 'fire';
   throwing.show(drawing ? cabral : null, drawing ? aimed : null);
+  country.wind.step(dt, figured.position);
   view.follow(figured.position, dt);
   view.draw();
 }

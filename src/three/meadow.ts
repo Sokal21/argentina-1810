@@ -1,3 +1,5 @@
+import { breeze, walkShader, type Wind } from './wind';
+import { coverShader, type Soil } from './soil';
 import * as THREE from 'three';
 import { UNHIDING } from './xray';
 import type { WorldMap } from '../world/zones';
@@ -55,9 +57,13 @@ function tuft(map: WorldMap): THREE.BufferGeometry {
 const HOUSES = 4;
 
 /** `houses`: where the floors of those gone into lie, each its middle (3D ground), half its length and depth, and its turn. */
-export function growMeadow(map: WorldMap, terrain: Terrain, houses: { x: number; z: number; hw: number; hd: number; turn: number }[] = []): THREE.InstancedMesh {
+export function growMeadow(map: WorldMap, terrain: Terrain, soil: Soil, wind: Wind, houses: { x: number; z: number; hw: number; hd: number; turn: number }[] = []): THREE.Mesh {
   const room = Math.ceil(ROOM.across / CELL) * Math.ceil(ROOM.deep / CELL);
-  const mesh = new THREE.InstancedMesh(tuft(map), flat(), room);
+  // Positions come entirely from gl_InstanceID. No identity matrices per tuft.
+  const shape = new THREE.InstancedBufferGeometry();
+  shape.attributes = tuft(map).attributes;
+  shape.instanceCount = room;
+  const mesh = new THREE.Mesh(shape, flat());
   (mesh.material as THREE.MeshToonMaterial).side = THREE.DoubleSide;
   // It hides nobody: nobody is shown in red through it.
   mesh.renderOrder = UNHIDING;
@@ -71,7 +77,8 @@ export function growMeadow(map: WorldMap, terrain: Terrain, houses: { x: number;
   };
   const material = mesh.material as THREE.MeshToonMaterial;
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, soil.uniforms, wind.uniforms);
+    shader.vertexShader = coverShader + breeze + walkShader + shader.vertexShader;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
 uniform float time;
@@ -92,23 +99,46 @@ float hash1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
   // Not every cell holds a tuft, and none grows in the water or past the map.
   float grows = step(hash1(cell + 3.3), ${TUFTS.toFixed(2)}) * step(${(WATER_LEVEL + 0.8).toFixed(2)}, ground)
     * step(0.0, at.x) * step(0.0, at.y) * step(at.x, span.x) * step(at.y, span.y);
+  // Rejected instances used to collapse into zero-area triangles after
+  // evaluating every coverage, wind and contact term for all twelve vertices.
+  if (grows == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // Nor on the floor of a house.
   ${within.length ? `for (int h = 0; h < ${within.length}; h++) {
     vec2 off = at - houses[h].xy, k = vec2(cos(turns[h]), sin(turns[h]));
     vec2 in_ = vec2(off.x * k.x - off.y * k.y, off.x * k.y + off.y * k.x);
     if (abs(in_.x) < houses[h].z + 4.0 && abs(in_.y) < houses[h].w + 4.0) grows = 0.0;
   }` : ''}
-  float size = grows * (0.7 + 0.5 * hash1(cell + 5.5));
+  vec3 cover = coverage(at);
+  float cluster = smoothstep(0.0, 0.85, cover.z) * (1.0 - cover.x);
+  float grouping = soilLook.x * soilLook.z;
+  if (grows == 0.0 || hash1(cell + 16.4) > grassDensity(cover)) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
+  }
+  grows = 1.0 - standingWater(at);
+  if (grows == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float size = mix(1.0, 0.64 + cluster * 0.36, grouping) * grows * (0.7 + 0.5 * hash1(cell + 5.5));
   vec3 transformed = position * size;
   // The wind: swells crossing the ground, laying the blades over further the higher up they are.
-  float swell = sin(dot(at, vec2(${WIND.x.toFixed(3)}, ${WIND.y.toFixed(3)})) * 0.012 - time * ${(GUSTS * 6).toFixed(2)});
-  float gust = pow(0.5 + 0.5 * swell, 3.0) * 0.85 + 0.15 * sin(time * 2.3 + at.x * 0.05);
+  float gust;
+  if (windPower > 0.0) gust = gustAt(at);
+  else {
+    float swell = sin(dot(at, vec2(${WIND.x.toFixed(3)}, ${WIND.y.toFixed(3)})) * 0.012 - time * ${(GUSTS * 6).toFixed(2)});
+    gust = pow(0.5 + 0.5 * swell, 3.0) * 0.85 + 0.15 * sin(time * 2.3 + at.x * 0.05);
+  }
+  vec3 pigment = regional > 0.0 ? groundPalette(at) : vec3(1.0);
+  gust *= 1.0 - 0.32 * smoothstep(1.04, 1.3, pigment.g);
   float up = position.y / ${TALL.toFixed(2)};
   transformed.xz += vec2(${WIND.x.toFixed(3)}, ${WIND.y.toFixed(3)}) * ${LEAN.toFixed(2)} * gust * up * up * size;
   transformed.y -= ${(LEAN * 0.3).toFixed(2)} * gust * up * up * size;
+  vec3 bent = bentGrass(at);
+  transformed.y *= 1.0 - 0.94 * bent.z;
+  transformed.xz += bent.xy * bent.z * up * size * 1.1;
   transformed += vec3(at.x, ground, at.y);
   // No two tufts quite the same colour (the colour is set before the place: it is tinted here), and
   // the tips pale as a gust lays them over, so that the wind is seen crossing.
+  vColor.rgb *= mix(vec3(1.0), vec3(0.60,0.83,0.64), grouping * cluster);
+  vColor.rgb *= pigment;
+  vColor.rgb *= (1.0 - 0.38 * bent.z);
   vColor.rgb *= (0.88 + 0.24 * hash1(cell + 9.9)) * (1.0 + 0.35 * gust * up);`);
   };
   mesh.frustumCulled = false;
@@ -128,7 +158,7 @@ float hash1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     hit.copy(camera.position).addScaledVector(forward, -camera.position.y / forward.y);
     uniforms.origin.value.set(Math.floor(hit.x / CELL - across / 2), Math.floor(hit.z / CELL - deep / 2));
     // (Hidden by its count, not by its material: a hidden material is never asked again.)
-    mesh.count = across * deep <= room ? across * deep : 0;
+    shape.instanceCount = across * deep <= room ? across * deep : 0;
   };
   return mesh;
 }

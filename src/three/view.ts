@@ -1,3 +1,7 @@
+import type { Wind } from './wind';
+import type { Soil } from './soil';
+import { updateAir } from './atmosphere';
+import type { Lamps } from './lamps';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -5,6 +9,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { finish, finishing, LOOK, sunWay, type Look } from './look';
 import { PixelPass } from './pixels';
+import { Motion } from './motion';
 import { shadeIn } from './paint';
 import { PITCH } from './space';
 
@@ -63,6 +68,9 @@ export class View {
   readonly over = new THREE.Scene();
   readonly camera = new THREE.OrthographicCamera();
   private readonly composer: EffectComposer;
+  wind?: Wind;
+  soil?: Soil;
+  lamps?: Lamps;
   private readonly pixels: PixelPass;
   /** The glow round only what is very bright; before the finishing pass, which draws it in the world's pixels. */
   private readonly glow: UnrealBloomPass;
@@ -131,6 +139,7 @@ export class View {
     this.composer.addPass(this.glow);
     this.composer.addPass(new OutputPass());
     this.finisher = finishing();
+    this.finisher.uniforms.tFigures.value = this.pixels.normals;
     this.composer.addPass(this.finisher);
     View.all.add(this);
     this.apply(this.look);
@@ -142,6 +151,11 @@ export class View {
     const pixelChanged = look.pixel !== this.look.pixel || look.far !== this.look.far;
     this.look = { ...look };
     const economy = ECONOMIES[View.economy];
+    Motion.poseFps = look.poseFps;
+    this.pixels.rim = look.rim;
+    this.pixels.highlights = look.highlights;
+    this.pixels.ao = look.ao;
+    this.pixels.aoRadius = look.aoRadius;
     this.pixels.normalEdgeStrength = look.creases;
     this.glow.strength = look.bloom;
     this.glow.threshold = look.bloomFrom;
@@ -313,6 +327,24 @@ export class View {
     // Where the camera stands, in the world's pixels across and up, to hold the grime to the world.
     const unit = this.look.far, at = new THREE.Vector2(this.camera.position.dot(this.right) / unit, this.camera.position.dot(this.up) / unit);
     finish(this.finisher, this.look, this.cols, this.rows, performance.now() / 1000, at, 1, this.fury);
+    this.wind?.apply(this.look, performance.now() / 1000);
+    this.soil?.apply(this.look);
+    if (this.lamps) {
+      this.camera.updateMatrixWorld();
+      const outside = this.lamps.update(this.sun.target.position, performance.now() / 1000, this.look);
+      if (this.soil) {
+        const u = this.finisher.uniforms;
+        u.regional.value = this.soil.uniforms.regional.value * outside;
+        u.regionPalette.value = this.soil.regions.palette;
+        u.regionDetail.value = this.soil.regions.detail;
+        u.regionSpan.value = this.soil.uniforms.soilSpan.value;
+      }
+      updateAir(this.finisher.uniforms, this.camera, this.sun, this.pixels.depth, this.look, outside);
+    }
+    if (this.soil) {
+      this.soil.reflections.draw(this.renderer, this.scene, this.camera, this.cols, this.rows,
+        this.look.reflections, this.soil.regions.detail, this.soil.uniforms.regional.value * this.look.battleMud);
+    }
     this.composer.render();
     this.renderer.autoClear = false;
     this.renderer.setRenderTarget(null);

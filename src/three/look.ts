@@ -1,3 +1,4 @@
+import { airShader, airUniforms } from './atmosphere';
 import * as THREE from 'three';
 import { ISO_Y } from '../machi/data';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -25,6 +26,31 @@ export interface Look {
   skyColour: string;
   groundColour: string;
   shadows: boolean;
+  groundFX: number;
+  reflections: number;
+  battleMud: number;
+  regional: number;
+  wind: number;
+  brush: number;
+  flatten: number;
+  soil: number;
+  paths: number;
+  cover: number;
+  pebbles: number;
+  mist: number;
+  mistColour: string;
+  drift: number;
+  shafts: number;
+  motes: number;
+  ordered: number;
+  lamps: number;
+  flicker: number;
+  rim: number;
+  highlights: number;
+  separation: number;
+  poseFps: number;
+  ao: number;
+  aoRadius: number; // world units
   /** Steps of light things are shaded in, and how much of their colour the darkest leaves. */
   steps: number;
   darkest: number;
@@ -102,9 +128,12 @@ export interface Look {
 
 /**
  * The look before it was made harder (the user's, 17 October 2026), and the harder one, darker,
- * dirtier and sadder, asked for on 19 October: either can be put back in the panel ("estética dura").
+ * dirtier and sadder, asked for on 19 October: either can be put back in the panel ("Estética").
  */
+const stillAir = { cloudSpeed: 30, hazeColour: '#8e8f86', mist: 0, mistColour: '#b7b3a9', drift: 9, shafts: 0, motes: 0, ordered: 0, lamps: 0, flicker: 0 };
+const originalLight = { groundFX: 1, reflections: 1, battleMud: 1, regional: 0, wind: 0, brush: 0, flatten: 0, soil: 0, paths: 1, cover: 1, pebbles: 1, ...stillAir, rim: 0, highlights: 0, separation: 0, poseFps: 0, ao: 0, aoRadius: 14, steps: 3, darkest: 0.45, shadows: true };
 export const CLEAN: Partial<Look> = {
+  ...originalLight,
   sunStrength: 2.4, sunColour: '#fff1d6', skyStrength: 1.6, skyColour: '#cfd8dc', groundColour: '#8a7a50',
   brightness: 0, contrast: 1, saturation: 1, gamma: 1,
   shadeColour: '#2a3a6a', shade: 0, lightColour: '#ffd9a0', light: 0,
@@ -113,6 +142,7 @@ export const CLEAN: Partial<Look> = {
   grain: 0, vignette: 0,
 };
 export const HARSH: Partial<Look> = {
+  ...originalLight,
   // The shadows a little lighter than first made (the user: "demasiado oscuras"): more light from the sky fills them.
   skyStrength: 1.75, skyColour: '#b4babb', groundColour: '#6e6142',
   // Less sepia and more contrast than first made (the user: "demasiado sepia").
@@ -127,16 +157,53 @@ export const HARSH: Partial<Look> = {
   sunHigh: 24, sunStrength: 2.5, sunColour: '#ffd9b4',
 };
 
-/** The look the user tuned in the panel and chose (17 October 2026), made harder (19 October). */
+export const DEPTH: Partial<Look> = {
+  ...HARSH,
+  ao: 0.58, aoRadius: 14,
+  sunHigh: 19, sunStrength: 3, sunColour: '#ffd09a',
+  skyStrength: 1.45, crush: 0.17, skyColour: '#919baf',
+  steps: 4, darkest: 0.30, contrast: 1.18, shadeColour: '#202333',
+};
+
+export const STAGE_TWO: Partial<Look> = {
+  ...DEPTH, rim: 0.15, highlights: 0.8, separation: 0.75, poseFps: 0,
+};
+
+// Apply only the atmosphere and lighting when switching time of day. Keep
+// independently tuned characters, camera and controls.
+const dusk = {
+  mist: 0.33, mistColour: '#b7b3a9', drift: 9, shafts: 0.52, motes: 0.45,
+  ordered: 0.6, lamps: 1, flicker: 0.14,
+  sunHigh: 19, sunStrength: 3, sunColour: '#ffd09a', skyStrength: 1.45, skyColour: '#919baf',
+  groundColour: '#6e6142', clouds: 0.3, cloudSpeed: 30, haze: 0.1, hazeColour: '#8e8f86',
+};
+export const AMBIENCES = {
+  Atardecer: dusk,
+  Tinieblas: { ...dusk, mist: 0.53, mistColour: '#758193', sunStrength: 1.4, sunColour: '#cecbd3',
+    skyColour: '#8996b8', groundColour: '#485264', clouds: 0.49, lamps: 1.25, shafts: 0.33 },
+  Noche: { ...dusk, mist: 0.47, mistColour: '#596e94', sunHigh: 34, sunStrength: 0.95,
+    sunColour: '#8caeff', skyStrength: 1.05, skyColour: '#869ad9', groundColour: '#414a6b',
+    hazeColour: '#485779', shafts: 0.12, motes: 0.12, lamps: 1.55, clouds: 0.14 },
+  Amanecer: { ...dusk, mist: 0.67, mistColour: '#e8d8c4', sunHigh: 15, sunColour: '#ffe3a4',
+    skyStrength: 1.95, skyColour: '#c3c7d1', shafts: 0.78, lamps: 0.65, clouds: 0.18 },
+  Tormenta: { ...dusk, mist: 0.48, mistColour: '#939fa9', drift: 35, sunHigh: 41, sunStrength: 1.32,
+    sunColour: '#b7c4d5', skyColour: '#98abc3', groundColour: '#555760', clouds: 0.66,
+    cloudSpeed: 85, shafts: 0.09, motes: 0, hazeColour: '#778090', lamps: 1.22 },
+};
+export const STAGE_THREE: Partial<Look> = { ...STAGE_TWO, ...dusk };
+export const STAGE_FOUR: Partial<Look> = { ...STAGE_THREE, soil: 1 };
+export const STAGE_FIVE: Partial<Look> = { ...STAGE_FOUR, wind: 0.85, brush: 0.8, flatten: 0.66 };
+export const TINIEBLAS: Partial<Look> = { ...STAGE_FIVE, regional: 1 };
+
 export const LOOK: Look = {
   pixel: 3, far: 1.8, creases: 0.3, outlines: 0.89,
   sunStrength: 2.4, sunColour: '#fff1d6', sunRound: -50, sunHigh: 55,
-  skyStrength: 1.6, skyColour: '#cfd8dc', groundColour: '#8a7a50', shadows: true,
-  steps: 3, darkest: 0.45,
+  skyStrength: 1.6, skyColour: '#cfd8dc', groundColour: '#8a7a50',
+  ...originalLight,
   brightness: 0, contrast: 1, saturation: 1, gamma: 1,
   shadeColour: '#2a3a6a', shade: 0, lightColour: '#ffd9a0', light: 0,
   crush: 0, murkColour: '#6b6448', murk: 0, grime: 0, grimeColour: '#3a2c1e',
-  reds: 0, clouds: 0, cloudSize: 450, cloudSpeed: 30, haze: 0, hazeColour: '#8e8f86', bloom: 0, bloomFrom: 0.92,
+  reds: 0, clouds: 0, cloudSize: 450, haze: 0, bloom: 0, bloomFrom: 0.92,
   levels: 0, dither: 0,
   grain: 0, grainMoves: true, vignette: 0, aberration: 0.9, bulge: 0, scanlines: 0.05,
   trail: true,
@@ -149,7 +216,7 @@ export const LOOK: Look = {
   rollTime: 1.1, rollDistance: 200,
   // Half as fast again as in the 2D game, chosen by the user.
   speed: 126,
-  ...HARSH,
+  ...TINIEBLAS,
 };
 
 /** A colour as it is written, for the finishing pass, which works on the screen's colours (Three keeps its own linear). */
@@ -159,7 +226,10 @@ const written = (colour: string) => new THREE.Color().setStyle(colour, THREE.Lin
 export function finishing(): ShaderPass {
   return new ShaderPass({
     uniforms: {
+      ...airUniforms,
       tDiffuse: { value: null },
+      soil: { value: 0 },
+      tFigures: { value: null }, separation: { value: 0 },
       resolution: { value: new THREE.Vector2(1, 1) },
       pixel: { value: 3 },
       time: { value: 0 },
@@ -186,6 +256,9 @@ export function finishing(): ShaderPass {
       uniform float brightness, contrast, saturation, gamma;
       uniform vec3 shadeColour, lightColour;
       uniform float shade, light, levels, dither, grain, grainMoves, vignette, aberration, bulge, scanlines;
+      uniform float soil;
+      uniform sampler2D tFigures;
+      uniform float separation;
       uniform float crush, murk, grime, reds, clouds, cloudSize, cloudSpeed, haze, far;
       // How deep in his rage Cabral is (0 to 1): the whole picture is in it with him.
       uniform float fury;
@@ -213,6 +286,7 @@ export function finishing(): ShaderPass {
         return sum / 0.9375;
       }
 
+      ${airShader}
       void main() {
         // The glass's bulge, from the middle out.
         vec2 c = vUv * 2.0 - 1.0;
@@ -232,22 +306,25 @@ export function finishing(): ShaderPass {
         // grime, the clouds' shadows) is drawn as flat on it as the ground itself.
         vec2 world = (block + offset) * vec2(1.0, ${(1 / ISO_Y).toFixed(1)});
 
+        float tag = texture2D(tFigures, at).a;
+        float actor = separation * step(1.5, tag);
+        float earth = abs(tag - 1.25) < 0.01 ? soil : 0.0;
         col = (col - 0.5) * contrast + 0.5 + brightness;
         float luma = dot(col, vec3(0.299, 0.587, 0.114));
-        col = mix(vec3(luma), col, saturation);
+        col = mix(vec3(luma), col, mix(saturation, 1.05, actor));
         col = pow(max(col, 0.0), vec3(1.0 / gamma));
         luma = dot(col, vec3(0.299, 0.587, 0.114));
-        col = mix(col, col * shadeColour * 2.0, shade * (1.0 - luma));
+        col = mix(col, col * shadeColour * 2.0, shade * (1.0 - luma) * (1.0 - 0.45 * actor));
         col = mix(col, col * lightColour * 1.4, light * luma);
         // Sadder: every colour drawn toward one dull one, by its own lightness.
         luma = dot(col, vec3(0.299, 0.587, 0.114));
-        col = mix(col, murkColour * (luma * 1.9), murk);
+        col = mix(col, murkColour * (luma * 1.9), murk * (1.0 - actor));
         // Harder: the darks pushed down into black.
-        col = mix(col, col * smoothstep(0.0, 0.28, col), crush);
+        col = mix(col, col * smoothstep(0.0, 0.28, col), crush * (1.0 - actor));
         // Dirtier: blotches and specks of grime, held to the world (the camera's place moves them with it).
         float blotch = smoothstep(0.48, 0.82, billows(world * 0.022)) * 0.75 + smoothstep(0.55, 0.9, billows(world * 0.09 + 17.0)) * 0.35;
         float specks = step(0.986, hash(world)) * 0.5;
-        col = mix(col, col * grimeColour * 2.2, clamp(blotch + specks, 0.0, 1.0) * grime);
+        col = mix(col, col * grimeColour * 2.2, clamp(blotch * (1.0 - 0.65 * earth) + specks * (1.0 - earth), 0.0, 1.0) * grime * (1.0 - actor));
         // The shadows of clouds drifting over, a little cold, held to the world as it moves.
         vec2 sky = world * far / cloudSize + vec2(time, time * 0.4) * cloudSpeed / cloudSize;
         float shadow = smoothstep(0.5, 0.55, billows(sky)) * clouds;
@@ -257,6 +334,8 @@ export function finishing(): ShaderPass {
         col = mix(col, clamp(was * (lightness / wasLight) * vec3(1.18, 0.95, 0.95), 0.0, 1.0), redness * reds);
         // The faintest haze, thicker further off (up the picture).
         col = mix(col, hazeColour, haze * smoothstep(0.2, 1.0, uv.y));
+        if (mist + shafts + motes + ordered + regional > 0.0)
+          col = atmosphere(col, at, block + offset, tag);
         // His rage: all but the reds and the fire drained a little, harder, and the edges of the
         // picture red and throbbing with a heartbeat, a double beat a little over once a second.
         if (fury > 0.0) {
@@ -289,6 +368,8 @@ export function finish(pass: ShaderPass, look: Look, width: number, height: numb
   u.resolution.value.set(width, height);
   u.pixel.value = pixel;
   u.time.value = time;
+  u.soil.value = look.soil;
+  u.separation.value = look.separation;
   for (const key of ['brightness', 'contrast', 'saturation', 'gamma', 'shade', 'light', 'crush', 'murk', 'grime', 'reds', 'clouds', 'cloudSize', 'cloudSpeed', 'haze', 'far', 'levels', 'dither', 'grain', 'vignette', 'aberration', 'bulge', 'scanlines'] as const) {
     u[key].value = look[key];
   }
