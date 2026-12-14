@@ -41,6 +41,7 @@ export class WekufeFigure {
     }
     if (mind.state !== this.was) this.begin(mind, motion, effects);
     body.position.copy(ground(mind.x, mind.y));
+    body.userData.submerged = mind.state === 'under';
     const dx = her.x - mind.x, dz = her.y - mind.y;
     // Turning to her, but not under the earth, nor once his claws fall, nor as he dies.
     if (mind.state === 'float' || mind.state === 'throw' || mind.state === 'invoke' || mind.lunging) {

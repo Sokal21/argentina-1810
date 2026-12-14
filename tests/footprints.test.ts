@@ -21,7 +21,7 @@ it('leaves a stationary print on dry land and clears it after the fade', () => {
   foot.name = 'L_Foot';
   body.add(toe, foot);
   const steps = new WaterSteps();
-  const tracks = new Footprints({ uniforms: {}, steps, brush: new BrushIndex() } as Soil, []);
+  const tracks = new Footprints({ uniforms: {}, steps, bootContacts: [new THREE.Vector3(), new THREE.Vector3()], brush: new BrushIndex() } as Soil, []);
   const step = () => {
     for (const h of [4, 1]) {
       toe.position.set(0, h, 3);
@@ -56,4 +56,24 @@ it('checks foliage across cell boundaries and replaces the old contact on reuse'
   expect(steps.kinds[0].toArray()).toEqual([1, 1]);
   for (let i = 0; i < steps.hits.length; i++) steps.land(i, 0, 0);
   expect(steps.kinds[0].toArray()).toEqual([0, 0]);
+});
+
+it('grounds a resting boot and clears contact when lifted or switching models', () => {
+  const body = new THREE.Group(), toe = new THREE.Bone(), foot = new THREE.Bone();
+  toe.name = 'R_ToeBase';
+  foot.name = 'R_Foot';
+  body.add(toe, foot);
+  const bootContacts = [new THREE.Vector3(), new THREE.Vector3()];
+  const prints = new Footprints({ uniforms: {}, steps: new WaterSteps(), bootContacts } as Soil, []);
+  toe.position.set(4, 0, 10);
+  body.updateMatrixWorld();
+  prints.update(0.02, body, false);
+  expect(bootContacts[1].toArray()).toEqual([2, 5, 1]);
+  toe.position.y = 16;
+  body.updateMatrixWorld();
+  prints.update(0.02, body, false);
+  expect(bootContacts[1].z).toBe(0);
+  prints.update(0.02, new THREE.Group(), false);
+  expect(bootContacts[1].z).toBe(0);
+  expect(prints.mesh.count).toBe(0);
 });

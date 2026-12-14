@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { WATER_LEVEL } from './terrain';
 
-const COUNT = 5, DROPS = 10;
+const COUNT = 12, DROPS = 10;
 const contacts = /* glsl */ `
+uniform int latestStep;
+uniform float stepForce[${COUNT}];
 uniform vec4 stepsInWater[${COUNT}];
 const float surfaceY = ${WATER_LEVEL.toFixed(2)};
 `;
@@ -10,15 +12,19 @@ const float surfaceY = ${WATER_LEVEL.toFixed(2)};
 // xyz = stationary boot contact, w = simulation seconds since landing.
 // Ground contacts are checked against the procedural puddle mask on the GPU.
 export class WaterSteps {
+  readonly force = new Float32Array(COUNT);
   readonly kinds = Array.from({ length: COUNT }, () => new THREE.Vector2());
   readonly hits = Array.from({ length: COUNT }, () => new THREE.Vector4(0, 0, 0, 2));
+  readonly latest = new THREE.Uniform(0);
   private next = 0;
 
   update(dt: number) {
     for (const hit of this.hits) hit.w = Math.min(2, hit.w + dt);
   }
 
-  land(x: number, h: number, z: number, running = false, leaves = false) {
+  land(x: number, h: number, z: number, running = false, leaves = false, force = 1) {
+    this.force[this.next] = force;
+    this.latest.value = this.next;
     this.kinds[this.next].set(Number(running), Number(leaves));
     this.hits[this.next].set(x, h, z, 0);
     this.next = (this.next + 1) % COUNT;
@@ -30,19 +36,20 @@ export function rings(puddle: boolean) {
 float wakeAt(vec2 p) {
   float wake = 0.0;
   for (int i = 0; i < ${COUNT}; i++) {
-    vec4 hit = stepsInWater[i];
+    int slot = (latestStep + ${COUNT} - i) % ${COUNT};
+    vec4 hit = stepsInWater[slot];
     float age = hit.w;
-    if (age >= 0.95) continue;
+    if (age >= 0.95) break;
     vec2 delta = p - hit.xz;
     if (dot(delta, delta) > 3600.0) continue;
     ${puddle ? 'if (standingWater(hit.xz) * soilLook.x < 0.35) continue;' : 'if (hit.y > surfaceY - 0.35) continue;'}
     float d = length(delta);
-    float radius = 4.0 + ${puddle ? '43.0' : '58.0'} * age;
+    float radius = 4.0 + stepForce[slot] * ${puddle ? '43.0' : '58.0'} * age;
     float front = d - radius + 0.8 * sin(delta.x * 0.38 + delta.y * 0.21);
     float crest = 1.0 - smoothstep(0.55, 1.65, abs(front));
     float trough = 1.0 - smoothstep(0.6, 2.0, abs(front + 2.5));
     float echo = (1.0 - smoothstep(0.4, 1.4, abs(front + 8.0))) * smoothstep(0.1, 0.23, age);
-    wake += (crest - 0.48 * trough + 0.52 * echo) * (1.0 - smoothstep(0.06, 0.95, age));
+    wake += stepForce[slot] * (crest - 0.48 * trough + 0.52 * echo) * (1.0 - smoothstep(0.06, 0.95, age));
   }
   return clamp(wake, -0.65, 1.0);
 }
@@ -62,7 +69,7 @@ export function spray(cover: string, uniforms: Record<string, THREE.IUniform>) {
         float t = hit.w;
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         gl_PointSize = 1.0;
-        if (t > 0.32) return;
+        if (t > 0.32 || float(gl_VertexID % ${DROPS}) >= stepForce[index] * ${DROPS.toFixed(1)}) return;
         bool river = hit.y <= surfaceY - 0.35;
         if (!river && standingWater(hit.xz) * soilLook.x < 0.35) return;
         float id = float(gl_VertexID);

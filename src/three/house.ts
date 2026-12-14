@@ -1,3 +1,4 @@
+import type { ActorTracks } from './actorTracks';
 import * as THREE from 'three';
 import type { Vec } from '../machi/controller';
 import { ISO_Y } from '../machi/data';
@@ -98,6 +99,10 @@ export class House {
   private readonly flames: THREE.Sprite[] = [];
   /** How far the roof has lifted: 0 standing, 1 off. */
   private lifted = 0;
+
+  contacts(tracks: ActorTracks): void {
+    if (this.lifted > 0) for (const person of this.people) tracks.indoors(person.body);
+  }
   get interior(): number { return this.lifted; }
   /**
    * The cuts, in the world: the building's above a height and in front of its front wall's inside;

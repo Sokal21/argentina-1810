@@ -26,6 +26,8 @@ export class Soil {
   private readonly drops: THREE.Points;
   private readonly debris: THREE.Mesh;
   readonly brush = new BrushIndex();
+  readonly bootContacts = [new THREE.Vector3(), new THREE.Vector3()];
+  private readonly bootShade = new THREE.Uniform(0);
   readonly steps = new WaterSteps();
   readonly reflections: Reflections;
   private readonly ctx: CanvasRenderingContext2D;
@@ -36,6 +38,8 @@ export class Soil {
     regionDetail: THREE.Uniform<THREE.DataTexture>;
     groundFX: THREE.Uniform<number>;
     stepKinds: THREE.Uniform<THREE.Vector2[]>;
+    stepForce: THREE.Uniform<Float32Array>;
+    latestStep: THREE.Uniform<number>;
     stepsInWater: THREE.Uniform<THREE.Vector4[]>;
     battleMud: THREE.Uniform<number>;
     mudTime: THREE.Uniform<number>;
@@ -101,6 +105,8 @@ export class Soil {
       regionDetail: new THREE.Uniform(this.regions.detail),
       groundFX: new THREE.Uniform(1),
       stepKinds: new THREE.Uniform(this.steps.kinds),
+      stepForce: new THREE.Uniform(this.steps.force),
+      latestStep: this.steps.latest,
       stepsInWater: new THREE.Uniform(this.steps.hits),
       battleMud: new THREE.Uniform(0),
       mudTime: new THREE.Uniform(0),
@@ -136,6 +142,7 @@ export class Soil {
   apply(look: Look): void {
     if (this.remains) this.remains.visible = look.regional > 0;
     this.uniforms.regional.value = this.regions.active ? look.regional : 0;
+    this.bootShade.value = look.bootShade;
     this.drops.visible = this.steps.hits.some(hit => hit.w <= 0.32);
     this.debris.visible = look.groundFX > 0 && this.steps.hits.some((hit, i) =>
       hit.w <= 0.78 && this.steps.kinds[i].lengthSq() > 0);
@@ -150,10 +157,12 @@ export class Soil {
     material.defines = { ...material.defines, FIELD_GROUND: 1 };
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, this.uniforms, this.reflections.uniforms);
+      shader.uniforms.bootShade = this.bootShade;
+      shader.uniforms.bootContacts = { value: this.bootContacts };
       shader.vertexShader = 'varying vec3 earthAt;\n' + shader.vertexShader.replace(
         '#include <begin_vertex>', '#include <begin_vertex>\nearthAt = position;');
       shader.fragmentShader = 'varying vec3 earthAt;\n' + soilShader + shader.fragmentShader.replace(
-        '#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = paintEarth(diffuseColor.rgb, earthAt);');
+        '#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = paintEarth(diffuseColor.rgb, earthAt) * bootLight(earthAt.xz);');
     };
   }
 }
@@ -212,6 +221,18 @@ float grassDensity(vec3 cover) {
 `;
 
 const soilShader = coverShader + rings(true) + mirrorShader + mudShader + /* glsl */ `
+uniform vec3 bootContacts[2];
+uniform float bootShade;
+float bootLight(vec2 p) {
+  float shade = 0.0;
+  for (int i = 0; i < 2; i++) {
+    vec2 d = p - bootContacts[i].xy;
+    float r = dot(d,d);
+    shade = max(shade, bootContacts[i].z * (0.42 * (1.0 - smoothstep(6.0, 90.0, r))
+                                        + 0.36 * (1.0 - smoothstep(25.0, 340.0, r))));
+  }
+  return 1.0 - shade * bootShade;
+}
 vec3 paintEarth(vec3 base, vec3 world) {
   if (soilLook.x <= 0.0) return base;
   vec2 p = world.xz;

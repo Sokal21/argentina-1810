@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ActorTracks } from './actorTracks';
 import { Keys } from '../input';
 import { lands, MachiController } from '../machi/controller';
 import { ISO_Y, KITS } from '../machi/data';
@@ -65,7 +66,7 @@ const shots = new Shots(view.camera, (from, to) => {
   const x = dummy.x - at.x, y = (dummy.y - at.y) / ISO_Y;
   if (Math.hypot(x, y) > MUSKET.radius + GIRTH) return;
   dummy.hit(x || 1, y * ISO_Y);
-  impacts.spawn(dummy.struckAt(x || 1, y * ISO_Y), ground(cabral.x, cabral.y, CABRAL_DRESS.drawn * 0.6 * UPRIGHT));
+  impacts.spawn(dummy.struckAt(x || 1, y * ISO_Y), ground(cabral.x, cabral.y, CABRAL_DRESS.drawn * 0.6 * UPRIGHT), true);
 });
 view.scene.add(shots.group);
 view.scene.add(impacts.group);
@@ -76,7 +77,7 @@ const grenades = new Grenades(view.camera, at => {
   const x = dummy.x - at.x, y = (dummy.y - at.y) / ISO_Y;
   if (Math.hypot(x, y) > GRENADE.radius + GIRTH) return;
   dummy.hit(x || 1, y * ISO_Y);
-  impacts.spawn(dummy.struckAt(x || 1, y * ISO_Y), ground(at.x, at.y, 10));
+  impacts.spawn(dummy.struckAt(x || 1, y * ISO_Y), ground(at.x, at.y, 10), true);
 });
 view.scene.add(throwing.group, grenades.group);
 country.feet.push(dummy.footprint);
@@ -89,7 +90,8 @@ const cabral = new MachiController({ minX: 12, maxX: width - 12, minY: 0, maxY: 
 Object.assign(cabral, middle(map.start));
 // His model, shown doing whatever his controller says (cabral.ts); the figure of blocks on M.
 const figured = new CabralFigure();
-figured.leaveTracks(country.soil, country.houses);
+const tracks = new ActorTracks(figured.leaveTracks(country.soil, country.houses));
+country.soil.reflections.excluded.add(tracks.shadows);
 view.scene.add(figured.group);
 
 const keys = new Keys();
@@ -217,7 +219,7 @@ function advance(dt: number): void {
     const x = dummy.x - blow.x, y = (dummy.y - blow.y) / ISO_Y;
     dummy.hit(x || blow.dx, y * ISO_Y);
     // Facing him: toward his chest.
-    impacts.spawn(dummy.struckAt(x || blow.dx, y * ISO_Y), ground(cabral.x, cabral.y, CABRAL_DRESS.drawn * 0.6 * UPRIGHT));
+    impacts.spawn(dummy.struckAt(x || blow.dx, y * ISO_Y), ground(cabral.x, cabral.y, CABRAL_DRESS.drawn * 0.6 * UPRIGHT), true);
     view.jolt(0.07, 1);
   }
   // The musket goes off: from its muzzle, along its barrel.
@@ -246,7 +248,7 @@ function advance(dt: number): void {
     Object.assign(cabral, house.hold(from, cabral));
     house.update(dt, cabral);
   }
-  figured.update(dt, cabral, { from, aimed, fallen, dashTime: kit.dash.time, trail: view.look.trail });
+  figured.update(dt, cabral, { from, aimed, fallen, dashTime: kit.dash.time, trail: view.look.trail, combatFX: view.look.combatFX });
   // The line of the shot and the ring of its blast, as the 2D game draws them while the musket is up:
   // only once it is at his shoulder, not while he takes it from his back.
   const aiming = aimed && cabral.arming?.kind === 'musket' && cabral.arming.phase === 'aim';
@@ -256,6 +258,9 @@ function advance(dt: number): void {
   throwing.show(drawing ? cabral : null, drawing ? aimed : null);
   country.wind.step(dt, figured.position);
   view.follow(figured.position, dt);
+  tracks.begin(dt, cabral, view.camera, view.look.bootShade);
+  tracks.group(people.group);
+  for (const house of country.houses) house.contacts(tracks);
   view.draw();
 }
 

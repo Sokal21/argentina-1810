@@ -47,6 +47,9 @@ export interface Look {
   flicker: number;
   rim: number;
   highlights: number;
+  fabrics: number;
+  finishDetail: number;
+  bootShade: number;
   separation: number;
   poseFps: number;
   ao: number;
@@ -108,6 +111,7 @@ export interface Look {
   impactFrom: number;
   impactTo: number;
   impactBand: number;
+  combatFX: number;
   impactLife: number;
   impactColour: string;
   /** Its glow: colour, strength, and how much wider than the ring, and its band. */
@@ -131,7 +135,7 @@ export interface Look {
  * dirtier and sadder, asked for on 19 October: either can be put back in the panel ("Estética").
  */
 const stillAir = { cloudSpeed: 30, hazeColour: '#8e8f86', mist: 0, mistColour: '#b7b3a9', drift: 9, shafts: 0, motes: 0, ordered: 0, lamps: 0, flicker: 0 };
-const originalLight = { groundFX: 1, reflections: 1, battleMud: 1, regional: 0, wind: 0, brush: 0, flatten: 0, soil: 0, paths: 1, cover: 1, pebbles: 1, ...stillAir, rim: 0, highlights: 0, separation: 0, poseFps: 0, ao: 0, aoRadius: 14, steps: 3, darkest: 0.45, shadows: true };
+const originalLight = { combatFX: 0, fabrics: 0, finishDetail: 0, bootShade: 0, groundFX: 1, reflections: 1, battleMud: 1, regional: 0, wind: 0, brush: 0, flatten: 0, soil: 0, paths: 1, cover: 1, pebbles: 1, ...stillAir, rim: 0, highlights: 0, separation: 0, poseFps: 0, ao: 0, aoRadius: 14, steps: 3, darkest: 0.45, shadows: true };
 export const CLEAN: Partial<Look> = {
   ...originalLight,
   sunStrength: 2.4, sunColour: '#fff1d6', skyStrength: 1.6, skyColour: '#cfd8dc', groundColour: '#8a7a50',
@@ -194,6 +198,8 @@ export const STAGE_THREE: Partial<Look> = { ...STAGE_TWO, ...dusk };
 export const STAGE_FOUR: Partial<Look> = { ...STAGE_THREE, soil: 1 };
 export const STAGE_FIVE: Partial<Look> = { ...STAGE_FOUR, wind: 0.85, brush: 0.8, flatten: 0.66 };
 export const TINIEBLAS: Partial<Look> = { ...STAGE_FIVE, regional: 1 };
+export const STAGE_EIGHT: Partial<Look> = { ...TINIEBLAS, fabrics: 0.8, finishDetail: 0.85, bootShade: 0.75 };
+export const STAGE_NINE: Partial<Look> = { ...STAGE_EIGHT, combatFX: 0.9 };
 
 export const LOOK: Look = {
   pixel: 3, far: 1.8, creases: 0.3, outlines: 0.89,
@@ -216,7 +222,7 @@ export const LOOK: Look = {
   rollTime: 1.1, rollDistance: 200,
   // Half as fast again as in the 2D game, chosen by the user.
   speed: 126,
-  ...TINIEBLAS,
+  ...STAGE_NINE,
 };
 
 /** A colour as it is written, for the finishing pass, which works on the screen's colours (Three keeps its own linear). */

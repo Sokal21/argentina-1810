@@ -31,6 +31,7 @@ function writeNormals(): void {
   float sunFacing = 0.0;
   float fireFacing = 0.0;
   float glint = 0.0;
+  float sheen = 0.0;
 #endif
 ` + THREE.ShaderChunk.lights_toon_pars_fragment.replace('vec3 irradiance = getGradient', `
 #ifdef FIGURE
@@ -41,6 +42,7 @@ function writeNormals(): void {
     fireFacing = max(fireFacing, facing * strength);
   else sunFacing = max(sunFacing, facing * strength);
   vec3 halfDir = normalize(directLight.direction + geometryViewDir);
+  sheen = max(sheen, step(0.08, facing) * step(0.18, strength) * max(0.0, dot(geometryNormal, halfDir)));
   glint = max(glint, strength * step(0.94, dot(geometryNormal, halfDir)) * step(0.05, facing));
 #endif
   vec3 irradiance = getGradient`);
@@ -56,10 +58,15 @@ function writeNormals(): void {
     float response = 0.0;
     vec3 base = diffuseColor.rgb;
     bool brown = base.r > base.g * 1.45 && base.g > base.b * 1.25;
-    if (FIGURE == 2) response = glint > 0.25 ? 3.0 : 0.0;
+    if (FIGURE == 2 || FIGURE == 5) response = glint > 0.25 ? 3.0 : 0.0;
     else if (FIGURE == 3 || (brown && base.r < 0.22)) response = glint > 0.25 ? 2.0 : 0.0;
     else if (brown && base.g > 0.07) response = 1.0;
-    gNormal.a = (fireFacing > 0.23 ? 4.0 : sunFacing > 0.35 ? 3.0 : 2.0) + response * 0.125;
+    // Low five bits distinguish the surface and four half-vector bands.
+    // All values are exactly representable in the half-float normal target.
+    float surface = float(FIGURE);
+    if (FIGURE == 1 && brown && base.r < 0.22) surface = 3.0;
+    float gleam = step(0.68, sheen) + step(0.84, sheen) + step(0.94, sheen);
+    gNormal.a = (fireFacing > 0.23 ? 4.0 : sunFacing > 0.35 ? 3.0 : 2.0) + response * 0.125 + (surface * 4.0 + gleam) / 256.0;
   #endif
 #else
   gNormal = vec4(0.0);
@@ -104,6 +111,8 @@ export class PixelPass extends Pass {
   get normals(): THREE.Texture { return this.target.textures[1]; }
   rim = 0;
   highlights = 0;
+  fabrics = 0;
+  finishDetail = 0;
   ao = 0;
   aoRadius = 14;
   normalEdgeStrength: number;
@@ -147,6 +156,8 @@ export class PixelPass extends Pass {
     const u = this.material.uniforms;
     u.rim.value = this.rim;
     u.highlights.value = this.highlights;
+    u.fabrics.value = this.fabrics;
+    u.finishDetail.value = this.finishDetail;
     u.ao.value = this.ao;
     u.aoRadius.value = this.aoRadius;
     const camera = this.camera;
@@ -174,6 +185,7 @@ function pixelated(): THREE.ShaderMaterial {
     uniforms: {
       rim: { value: 0 },
       highlights: { value: 0 },
+      fabrics: { value: 0 }, finishDetail: { value: 0 },
       ao: { value: 0 },
       aoRadius: { value: 14 },
       viewScale: { value: new THREE.Vector3() },
@@ -200,7 +212,7 @@ function pixelated(): THREE.ShaderMaterial {
       uniform float depthEdgeStrength;
       varying vec2 vUv;
 
-      uniform float rim, highlights;
+      uniform float rim, highlights, fabrics, finishDetail;
       uniform float ao, aoRadius;
       uniform vec3 viewScale;
 
@@ -292,10 +304,46 @@ function pixelated(): THREE.ShaderMaterial {
           texel.rgb *= 1.0 - ao * contactShade(depth, normal.xyz);
         texel *= strength;
         if (written.a >= 1.5) {
-          float response = floor(fract(written.a) * 8.0 + 0.5);
-          if (response == 3.0) texel.rgb += highlights * vec3(0.78, 0.76, 0.70);
-          if (response == 2.0) texel.rgb += highlights * vec3(0.10, 0.055, 0.028);
+          float packedTag = floor(fract(written.a) * 256.0 + 0.5);
+          float response = floor(packedTag / 32.0);
+          float surface = floor(mod(packedTag, 32.0) / 4.0);
+          float gleam = mod(packedTag, 4.0);
+          bool fire = written.a >= 4.0;
+          bool sun = written.a >= 3.0;
+          vec3 bounce = fire ? vec3(1.0,0.42,0.14) : sun ? vec3(1.0,0.88,0.69) : vec3(0.52,0.72,1.0);
+          float top = smoothstep(0.4, 0.83, written.g);
+          if (surface == 1.0) {
+            // Soft cloth: lift the light-facing folds, retain dark seams.
+            float plane = floor(top * 2.99) * 0.5;
+            float fold = (sun ? 0.21 : -0.04) + 0.46 * (plane - 0.5);
+            texel.rgb *= 1.0 + fabrics * fold;
+            float dye = smoothstep(0.006, 0.045, max(texel.b,max(texel.r,texel.g)));
+            texel.rgb += fabrics * bounce * plane * dye * (sun ? 0.063 : 0.028);
+          }
+          // Fade out the old highlight as the directional finish takes over.
+          if (response == 3.0) texel.rgb += (1.0 - finishDetail) * highlights * vec3(0.78, 0.76, 0.70);
+          if (response == 2.0) texel.rgb += (1.0 - finishDetail) * highlights * vec3(0.10, 0.055, 0.028);
           if (response == 1.0) texel.rgb += highlights * vec3(0.033, 0.012, 0.006);
+          if (surface > 1.0 && finishDetail > 0.0) {
+            vec3 finish = texel.rgb;
+            if (surface == 2.0 || surface == 5.0) {
+              vec3 alloy = surface == 5.0 ? vec3(1.0,0.61,0.18) : vec3(0.73,0.88,1.0);
+              float band = gleam == 3.0 ? 0.72 : gleam == 2.0 ? 0.36 : gleam == 1.0 ? 0.095 : 0.0;
+              // Compress broad white planes so the narrow highlights read as pixels.
+              finish = finish / (1.0 + 0.88 * finish) * (0.52 + 0.52 * top)
+                     + alloy * (0.045 * top + highlights * band * bounce);
+            } else if (surface == 3.0) {
+              finish *= vec3(1.1,0.91,0.80);
+              finish += bounce * vec3(0.105,0.068,0.039) * highlights * step(2.0, gleam);
+            } else if (surface == 6.0) {
+              // Keep the spirit's own cyan glow, shape the fur with matte bands.
+              finish *= 0.81 + 0.16 * step(0.38, top) + 0.19 * step(0.76, top);
+              finish += vec3(0.012, 0.042, 0.052) * top;
+            } else if (surface == 4.0) {
+              finish *= vec3(1.38,1.05,0.85) * (0.8 + 0.46 * top);
+            }
+            texel.rgb = mix(texel.rgb, finish, finishDetail);
+          }
           if (rim > 0.0 && (exposed(1,0,depth) || exposed(-1,0,depth) ||
                              exposed(0,1,depth) || exposed(0,-1,depth))) {
             if (written.a >= 4.0) texel.rgb += rim * vec3(0.64, 0.085, 0.018);

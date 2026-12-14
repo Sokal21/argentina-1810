@@ -1,3 +1,5 @@
+import { Footprints } from './footprints';
+import { ActorTracks } from './actorTracks';
 import * as THREE from 'three';
 import type { Footprint } from '../world/footprint';
 import { SHOT } from '../bolts';
@@ -68,6 +70,8 @@ type Chonchon = { readonly mind: ChonchonBrain; readonly struck: number; readonl
 
 export class World3D {
   readonly view: View;
+  private readonly prints: Footprints;
+  private readonly tracks: ActorTracks;
   private wekufeFigure: WekufeFigure | null = null;
   private readonly possessed = new Map<Possessed3D, PoseidoFigure>();
   /** Whoever plays this map: Cabral, or Inti. */
@@ -142,7 +146,13 @@ export class World3D {
     if (import.meta.env.DEV) mountPanel(this.view, { key: 'KeyL', hidden: true });
     const country = raiseCountry(map);
     this.houses = country.houses;
-    if (this.hero instanceof CabralFigure) this.hero.leaveTracks(country.soil, this.houses);
+    if (this.hero instanceof CabralFigure) this.prints = this.hero.leaveTracks(country.soil, this.houses);
+    else {
+      this.prints = new Footprints(country.soil, this.houses);
+      country.soil.reflections.excluded.add(this.prints.mesh);
+    }
+    this.tracks = new ActorTracks(this.prints);
+    country.soil.reflections.excluded.add(this.tracks.shadows);
     this.plants = country.plants;
     this.people = new People(map);
     this.strewn = new Strewn(map);
@@ -384,6 +394,8 @@ export class World3D {
 
   /** Cabral, as his controller has him this step, and every royalist as his brain has him. */
   update(dt: number, c: MachiController, doing: Doing, royalists: readonly Royalist[]): void {
+    if (this.hero instanceof IntiFigure) this.prints.advance(dt);
+    doing.combatFX = this.view.look.combatFX;
     this.hero.update(dt, c, doing);
     this.view.wind?.step(dt, this.hero.position);
     // Only those near enough the camera to be seen, or to throw a shadow into its view.
@@ -658,6 +670,18 @@ export class World3D {
       this.sign.style.left = `${Math.round(box.left + (p.x + 1) / 2 * box.width)}px`;
       this.sign.style.top = `${Math.round(box.top + (1 - p.y) / 2 * box.height)}px`;
     }
+    const tracks = this.tracks;
+    tracks.begin(dt, centre, this.view.camera, this.view.look.bootShade);
+    if (this.hero instanceof IntiFigure) tracks.group(this.hero.group);
+    tracks.group(this.nahuel?.group);
+    tracks.group(this.rival?.figure.group);
+    tracks.group(this.rival?.nahuel?.group);
+    tracks.group(this.royalists.group);
+    tracks.group(this.people.group);
+    for (const house of this.houses) house.contacts(tracks);
+    tracks.group(this.wekufeFigure?.group);
+    for (const actor of this.possessed.values()) tracks.group(actor.group);
+    for (const actor of this.flying.values()) tracks.airborne(actor.group);
     this.view.draw();
   }
 }

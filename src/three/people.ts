@@ -94,6 +94,7 @@ export class People {
       const stand = (body: THREE.Object3D) => {
         body.position.copy(ground(x, y));
         body.rotation.y = (faces === 'left' ? -1 : 1) * Math.PI * (dress.turned ?? TURNED);
+        body.userData.gait ??= 'still';
         this.group.add(body);
       };
       // Whoever lies abed in a house is there, not here.

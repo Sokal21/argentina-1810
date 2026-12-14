@@ -221,6 +221,8 @@ function paintGround(map: WorldMap, terrain: Terrain, soil: Soil): THREE.Group {
 function pourWater(terrain: Terrain, soil: Soil): THREE.Mesh {
   const { lie, span, texels } = heightPicture(terrain);
   const uniforms = {
+    stepForce: soil.uniforms.stepForce,
+    latestStep: soil.uniforms.latestStep,
     stepsInWater: soil.uniforms.stepsInWater,
     time: { value: 0 },
     lie: { value: lie },

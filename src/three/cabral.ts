@@ -125,6 +125,7 @@ export interface Doing {
   dashTime: number;
   /** Whether the sabre leaves its trail. */
   trail: boolean;
+  combatFX?: number;
   /** How red he flashes, struck: 0 to 1. */
   hurt?: number;
   /** How strongly he is in his rage: 0 when he is himself, up to 1. */
@@ -200,9 +201,10 @@ export class CabralFigure {
     });
   }
 
-  leaveTracks(soil: Soil, houses: House[]): void {
+  leaveTracks(soil: Soil, houses: House[]): Footprints {
     this.prints = new Footprints(soil, houses);
-    this.group.add(this.prints.mesh);
+    soil.reflections.excluded.add(this.prints.mesh);
+    return this.prints;
   }
 
   /** His model, once loaded. */
@@ -406,7 +408,7 @@ export class CabralFigure {
     // The cut's arc, from where his blade is now: only while it sweeps (frames 3 to 9 of 12), not as
     // he winds up or comes back to guard.
     const swing = SWING / c.haste;
-    this.trail?.update(doing.trail && this.swung > swing * 3 / 12 && this.swung < swing * 9 / 12);
+    this.trail?.update(doing.trail && this.swung > swing * 3 / 12 && this.swung < swing * 9 / 12, doing.combatFX);
   }
 
   /** Where the grenade in his hand is, as long as he has his model on. */

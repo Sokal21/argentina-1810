@@ -37,6 +37,7 @@ export function groundSteps(cover: string, uniforms: Record<string, THREE.IUnifo
     uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: cover + /* glsl */ `
       uniform vec4 stepsInWater[${count}];
+      uniform float stepForce[${count}];
       uniform vec2 stepKinds[${count}];
       varying vec4 ink;
       varying vec2 local;
@@ -75,7 +76,7 @@ export function groundSteps(cover: string, uniforms: Record<string, THREE.IUnifo
           size = vec2(1.10, 0.76) * (3.5 + seed * 6.0 + life * 9.0);
           ink = vec4(vec3(0.66,0.46,0.25), dry * (0.125 + 0.085 * seed) * (1.0 - life));
         }
-        ink.a *= groundFX * (1.0 - smoothstep(0.63, 1.0, life));
+        ink.a *= stepForce[index] * groundFX * (1.0 - smoothstep(0.63, 1.0, life));
         local = position.xy;
         vec4 eye = viewMatrix * vec4(p, 1.0);
         eye.xy += mat2(cos(roll),sin(roll),-sin(roll),cos(roll)) * (local * size);
@@ -93,6 +94,7 @@ export function groundSteps(cover: string, uniforms: Record<string, THREE.IUnifo
       }
     `,
   });
+  material.forceSinglePass = true;
   const mesh = new THREE.Mesh(shape, material);
   mesh.frustumCulled = false;
   return mesh;

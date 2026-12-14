@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Cabral · Estudio de capas</title>
+<style>
+body{background:#191c1b;color:#eee5ce;font:16px system-ui;text-align:center;margin:5vh auto;max-width:900px}
+main{display:flex;gap:2px}section{width:50%;background:#353932;padding:18px 0}
+canvas{width:100%;image-rendering:pixelated;display:block}
+h1{font:normal 34px Georgia}small{letter-spacing:3px;color:#dcae72}
+label,button{display:inline-block;margin:12px}button,select{font:inherit;padding:5px;background:#eee5ce;border:none;color:#191c1b}
+input{vertical-align:middle;accent-color:#dcae72}
+</style>
+<small>1810 &nbsp; / &nbsp; ESTUDIO DE MOVIMIENTO</small>
+<h1>Cabral</h1>
+<main><section>Malla 3D<canvas width="128" height="128"></canvas></section>
+<section>Capas horizontales<canvas width="128" height="128"></canvas></section></main>
+<label>Pose <select id="clip"><option>trote</option><option>reposo</option><option>rodada_mixamo</option></select></label>
+<label>Capas <select id="count"><option>32</option><option selected>48</option><option>72</option><option>96</option></select></label>
+<label>Giro <input id="angle" type="range" min="-180" max="180" value="32"></label>
+<button id="pause">Pausar</button>
+<div id="info">Cargando modelo…</div>
+<script type="module" src="/demo/capas.js"></script></html>

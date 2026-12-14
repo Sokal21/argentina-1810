@@ -74,6 +74,8 @@ export async function model(url: string, drawn: number): Promise<THREE.Group> {
   // Its clips go with it, for whoever animates it.
   scene.animations = animations;
   const actor = !!scene.getObjectByProperty('isSkinnedMesh', true);
+  if (actor) scene.userData.gait = url.includes('nahuel/') ? 'paw'
+    : url.includes('machi/') ? 'inti' : url.includes('wekufe/') ? 'giant' : 'boot';
   scene.traverse(node => {
     if (!(node instanceof THREE.Mesh)) return;
     const was = node.material as THREE.MeshStandardMaterial;
@@ -81,7 +83,9 @@ export async function model(url: string, drawn: number): Promise<THREE.Group> {
     if (actor) {
       const metal = /acero|hierro|bronce|metal|steel|brass|iron|plata|oro/i.test(was.name);
       const leather = /cuero|leather/i.test(was.name);
-      material.defines = { ...material.defines, FIGURE: metal ? 2 : leather ? 3 : 1 };
+      const wood = /madera|wood/i.test(was.name);
+      const brass = /bronce|brass|oro|gold/i.test(was.name);
+      material.defines = { ...material.defines, FIGURE: scene.userData.gait === 'paw' ? 6 : brass ? 5 : metal ? 2 : leather ? 3 : wood ? 4 : 1 };
     }
     if (was.map) {
       was.map.minFilter = was.map.magFilter = THREE.NearestFilter;

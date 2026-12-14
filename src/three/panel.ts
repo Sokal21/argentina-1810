@@ -1,5 +1,5 @@
 import GUI from 'lil-gui';
-import { AMBIENCES, CLEAN, HARSH, DEPTH, STAGE_TWO, STAGE_THREE, STAGE_FOUR, STAGE_FIVE, TINIEBLAS, LOOK, type Look } from './look';
+import { AMBIENCES, CLEAN, HARSH, DEPTH, STAGE_TWO, STAGE_THREE, STAGE_FOUR, STAGE_FIVE, TINIEBLAS, STAGE_EIGHT, STAGE_NINE, LOOK, type Look } from './look';
 import type { View } from './view';
 
 // A panel for tuning the look by hand: every number in it, grouped, put into effect as it is
@@ -67,7 +67,7 @@ export function mountPanel(view: View, { key = 'KeyP', hidden = false, travel }:
       jump.updateDisplay();
     });
   }
-  const styles = { 'Etapa 6': TINIEBLAS, 'Etapa 5': STAGE_FIVE, 'Etapa 4': STAGE_FOUR, 'Etapa 3': STAGE_THREE, 'Etapa 2': STAGE_TWO, 'Etapa 1': DEPTH, Original: HARSH, Limpio: CLEAN };
+  const styles = { 'Etapa 9': STAGE_NINE, 'Etapa 8': STAGE_EIGHT, 'Etapa 6': TINIEBLAS, 'Etapa 5': STAGE_FIVE, 'Etapa 4': STAGE_FOUR, 'Etapa 3': STAGE_THREE, 'Etapa 2': STAGE_TWO, 'Etapa 1': DEPTH, Original: HARSH, Limpio: CLEAN };
   const selected = () => Object.entries(styles).find(([, values]) =>
     Object.entries(values).every(([k, value]) => look[k as keyof Look] === value))?.[0] ?? 'Personalizado';
   const environment = () => Object.entries(AMBIENCES).find(([, values]) =>
@@ -117,6 +117,9 @@ export function mountPanel(view: View, { key = 'KeyP', hidden = false, travel }:
   const actors = gui.addFolder('Personajes');
   actors.add(look, 'rim', 0, 1.5, 0.05).name('luz de borde');
   actors.add(look, 'highlights', 0, 1.5, 0.05).name('reflejos y materiales');
+  actors.add(look, 'fabrics', 0, 1, 0.05).name('volumen de la ropa');
+  actors.add(look, 'finishDetail', 0, 1, 0.05).name('metal, madera y cuero');
+  actors.add(look, 'bootShade', 0, 1, 0.05).name('sombra de contacto');
   actors.add(look, 'separation', 0, 1, 0.05).name('separación del fondo');
   actors.add(look, 'poseFps', { '12 FPS': 12, '18 FPS': 18, '24 FPS': 24, '60 FPS': 60, 'Sin límite': 0 }).name('poses');
 
@@ -192,6 +195,7 @@ export function mountPanel(view: View, { key = 'KeyP', hidden = false, travel }:
   impact.add(look, 'impactFrom', 0, 20, 0.5).name('tamaño inicial');
   impact.add(look, 'impactTo', 2, 60, 0.5).name('tamaño final');
   impact.add(look, 'impactBand', 0.02, 0.9, 0.01).name('grosor');
+  impact.add(look, 'combatFX', 0, 1, 0.05).name('efectos de combate');
   impact.add(look, 'impactLife', 0.05, 1, 0.01).name('duración (s)');
   impact.addColor(look, 'impactColour').name('color');
   impact.addColor(look, 'impactGlowColour').name('brillo: color');

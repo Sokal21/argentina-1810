@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { vadoDeLasVizcachas as map } from '../src/world/maps/vado';
 import { middle, zoneAt } from '../src/world/zones';
 import { landing, regions, regionMaps } from '../src/three/regions';
-import { LOOK, STAGE_FIVE } from '../src/three/look';
+import { LOOK, STAGE_FIVE, TINIEBLAS, STAGE_EIGHT, STAGE_NINE } from '../src/three/look';
 
 it('has one valid arrival for every zone, even when the preferred spot is occupied', () => {
   expect(Object.keys(regions).sort()).toEqual(Object.keys(map.zones).sort());
@@ -28,5 +28,11 @@ it('preserves village colours and restricts burn marks to the battlefield', () =
 });
 
 it('keeps stage five controls when switching regional colour on', () => {
-  expect({ ...LOOK, ...STAGE_FIVE }).toEqual({ ...LOOK, regional: 0 });
+  expect(TINIEBLAS).toEqual({ ...STAGE_FIVE, regional: 1 });
+});
+
+it('changes only the character controls for stage eight', () => {
+  expect(STAGE_EIGHT).toEqual({ ...TINIEBLAS, fabrics: 0.8, finishDetail: 0.85, bootShade: 0.75 });
+  expect(STAGE_NINE).toEqual({ ...STAGE_EIGHT, combatFX: 0.9 });
+  expect(LOOK).toMatchObject({ ...STAGE_NINE, rim: 0.15, poseFps: 0 });
 });

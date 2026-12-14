@@ -154,6 +154,8 @@ export class View {
     Motion.poseFps = look.poseFps;
     this.pixels.rim = look.rim;
     this.pixels.highlights = look.highlights;
+    this.pixels.fabrics = look.fabrics;
+    this.pixels.finishDetail = look.finishDetail;
     this.pixels.ao = look.ao;
     this.pixels.aoRadius = look.aoRadius;
     this.pixels.normalEdgeStrength = look.creases;

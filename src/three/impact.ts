@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Look } from './look';
-import { retire } from './paint';
+import { Sparks } from './sparks';
 
 // Where a blow lands: a thin ring that opens out quickly and fades, with a soft glow round it that
 // adds light. It is turned to face whoever struck, so it is seen in perspective from wherever the
@@ -9,18 +9,33 @@ import { retire } from './paint';
 
 export class Impacts {
   readonly group = new THREE.Group();
-  private readonly rings: { mesh: THREE.Mesh; glow: THREE.Mesh; t: number; facing: THREE.Quaternion }[] = [];
+  private readonly rings: { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; glow: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; t: number; facing: THREE.Quaternion }[] = [];
 
-  constructor(private readonly camera: THREE.Camera, private readonly look: () => Look) {}
+  private readonly sparks = new Sparks();
+  private readonly pool: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
+
+  constructor(private readonly camera: THREE.Camera, private readonly look: () => Look) { this.group.add(this.sparks.mesh); }
 
   /** A ring opening at `at`, facing toward `from` (whoever struck). */
-  spawn(at: THREE.Vector3, from: THREE.Vector3): void {
+  spawn(at: THREE.Vector3, from: THREE.Vector3, straw = false): void {
     const look = this.look();
+    if (look.combatFX) this.sparks.spawn(at, look.combatFX, straw);
     const ring = (band: number, colour: string, glow: boolean) => {
-      const mesh = new THREE.Mesh(new THREE.RingGeometry(1 - Math.min(0.95, band), 1, 28), new THREE.MeshBasicMaterial({
+      const mesh = this.pool.pop() ?? new THREE.Mesh(new THREE.RingGeometry(1 - Math.min(0.95, band), 1, 28), new THREE.MeshBasicMaterial({
         color: colour, transparent: true, depthWrite: false, side: THREE.DoubleSide,
         blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
       }));
+      const inner = 1 - Math.min(0.95, band);
+      if (mesh.geometry.parameters.innerRadius !== inner) {
+        mesh.geometry.dispose();
+        mesh.geometry = new THREE.RingGeometry(inner, 1, 28);
+      }
+      mesh.material.forceSinglePass = true;
+      mesh.material.color.set(colour);
+      mesh.material.blending = glow ? THREE.AdditiveBlending : THREE.NormalBlending;
+      mesh.material.opacity = 1;
+      mesh.scale.setScalar(1);
+      mesh.quaternion.identity();
       mesh.position.copy(at);
       mesh.renderOrder = glow ? 20 : 21;
       return mesh;
@@ -34,7 +49,9 @@ export class Impacts {
 
   update(dt: number): void {
     const look = this.look();
-    for (const ring of this.rings) {
+    this.sparks.update(dt);
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const ring = this.rings[i];
       ring.t += dt;
       const k = Math.min(1, ring.t / look.impactLife);
       // Out fast, slowing as it goes; fading over the second half.
@@ -47,10 +64,15 @@ export class Impacts {
       ring.glow.quaternion.copy(turn);
       (ring.mesh.material as THREE.MeshBasicMaterial).opacity = fade;
       (ring.glow.material as THREE.MeshBasicMaterial).opacity = fade * look.impactGlow;
+      if (k === 1) {
+        this.group.remove(ring.mesh, ring.glow);
+        this.rings.splice(i, 1);
+        if (this.pool.length < 24) this.pool.push(ring.mesh, ring.glow);
+        else for (const piece of [ring.mesh, ring.glow]) {
+          piece.geometry.dispose();
+          piece.material.dispose();
+        }
+      }
     }
-    for (const ring of this.rings.filter(r => r.t >= look.impactLife)) {
-      retire(this.group, [ring.mesh, ring.glow], true);
-    }
-    this.rings.splice(0, this.rings.length, ...this.rings.filter(r => r.t < look.impactLife));
   }
 }
