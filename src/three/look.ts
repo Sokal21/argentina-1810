@@ -30,6 +30,11 @@ export interface Look {
   reflections: number;
   battleMud: number;
   regional: number;
+  grade: number;
+  fireGlow: number;
+  spiritGlow: number;
+  adaptation: number;
+  roomTone: number;
   wind: number;
   brush: number;
   flatten: number;
@@ -135,7 +140,7 @@ export interface Look {
  * dirtier and sadder, asked for on 19 October: either can be put back in the panel ("Estética").
  */
 const stillAir = { cloudSpeed: 30, hazeColour: '#8e8f86', mist: 0, mistColour: '#b7b3a9', drift: 9, shafts: 0, motes: 0, ordered: 0, lamps: 0, flicker: 0 };
-const originalLight = { combatFX: 0, fabrics: 0, finishDetail: 0, bootShade: 0, groundFX: 1, reflections: 1, battleMud: 1, regional: 0, wind: 0, brush: 0, flatten: 0, soil: 0, paths: 1, cover: 1, pebbles: 1, ...stillAir, rim: 0, highlights: 0, separation: 0, poseFps: 0, ao: 0, aoRadius: 14, steps: 3, darkest: 0.45, shadows: true };
+const originalLight = { fireGlow: 0, spiritGlow: 0, adaptation: 0, roomTone: 0, grade: 0, combatFX: 0, fabrics: 0, finishDetail: 0, bootShade: 0, groundFX: 1, reflections: 1, battleMud: 1, regional: 0, wind: 0, brush: 0, flatten: 0, soil: 0, paths: 1, cover: 1, pebbles: 1, ...stillAir, rim: 0, highlights: 0, separation: 0, poseFps: 0, ao: 0, aoRadius: 14, steps: 3, darkest: 0.45, shadows: true };
 export const CLEAN: Partial<Look> = {
   ...originalLight,
   sunStrength: 2.4, sunColour: '#fff1d6', skyStrength: 1.6, skyColour: '#cfd8dc', groundColour: '#8a7a50',
@@ -177,7 +182,7 @@ export const STAGE_TWO: Partial<Look> = {
 // independently tuned characters, camera and controls.
 const dusk = {
   mist: 0.33, mistColour: '#b7b3a9', drift: 9, shafts: 0.52, motes: 0.45,
-  ordered: 0.6, lamps: 1, flicker: 0.14,
+  lamps: 1, flicker: 0.14,
   sunHigh: 19, sunStrength: 3, sunColour: '#ffd09a', skyStrength: 1.45, skyColour: '#919baf',
   groundColour: '#6e6142', clouds: 0.3, cloudSpeed: 30, haze: 0.1, hazeColour: '#8e8f86',
 };
@@ -194,12 +199,21 @@ export const AMBIENCES = {
     sunColour: '#b7c4d5', skyColour: '#98abc3', groundColour: '#555760', clouds: 0.66,
     cloudSpeed: 85, shafts: 0.09, motes: 0, hazeColour: '#778090', lamps: 1.22 },
 };
-export const STAGE_THREE: Partial<Look> = { ...STAGE_TWO, ...dusk };
+export const STAGE_THREE: Partial<Look> = { ...STAGE_TWO, ...dusk, ordered: 0.6 };
 export const STAGE_FOUR: Partial<Look> = { ...STAGE_THREE, soil: 1 };
 export const STAGE_FIVE: Partial<Look> = { ...STAGE_FOUR, wind: 0.85, brush: 0.8, flatten: 0.66 };
 export const TINIEBLAS: Partial<Look> = { ...STAGE_FIVE, regional: 1 };
 export const STAGE_EIGHT: Partial<Look> = { ...TINIEBLAS, fabrics: 0.8, finishDetail: 0.85, bootShade: 0.75 };
 export const STAGE_NINE: Partial<Look> = { ...STAGE_EIGHT, combatFX: 0.9 };
+
+export const STAGE_14A: Partial<Look> = {
+  ...STAGE_NINE, grade: 0.85, vignette: 0.08, ordered: 0.78,
+  // Preserve detail before the split tone, especially under trees.
+  contrast: 1.13, crush: 0.10, gamma: 1.035,
+};
+export const STAGE_14B: Partial<Look> = {
+  ...STAGE_14A, fireGlow: 0.85, spiritGlow: 0.8, adaptation: 0.85, roomTone: 0.8,
+};
 
 export const LOOK: Look = {
   pixel: 3, far: 1.8, creases: 0.3, outlines: 0.89,
@@ -222,7 +236,7 @@ export const LOOK: Look = {
   rollTime: 1.1, rollDistance: 200,
   // Half as fast again as in the 2D game, chosen by the user.
   speed: 126,
-  ...STAGE_NINE,
+  ...STAGE_14A,
 };
 
 /** A colour as it is written, for the finishing pass, which works on the screen's colours (Three keeps its own linear). */
@@ -249,7 +263,7 @@ export function finishing(): ShaderPass {
       fury: { value: 0 },
       levels: { value: 0 }, dither: { value: 0 },
       grain: { value: 0 }, grainMoves: { value: 0 },
-      vignette: { value: 0 }, aberration: { value: 0 }, bulge: { value: 0 }, scanlines: { value: 0 },
+      exposure: { value: 1 }, roomTone: { value: 0 }, grade: { value: 0 }, vignette: { value: 0 }, aberration: { value: 0 }, bulge: { value: 0 }, scanlines: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -261,7 +275,7 @@ export function finishing(): ShaderPass {
       uniform float pixel, time;
       uniform float brightness, contrast, saturation, gamma;
       uniform vec3 shadeColour, lightColour;
-      uniform float shade, light, levels, dither, grain, grainMoves, vignette, aberration, bulge, scanlines;
+      uniform float exposure, roomTone, grade, shade, light, levels, dither, grain, grainMoves, vignette, aberration, bulge, scanlines;
       uniform float soil;
       uniform sampler2D tFigures;
       uniform float separation;
@@ -342,6 +356,27 @@ export function finishing(): ShaderPass {
         col = mix(col, hazeColour, haze * smoothstep(0.2, 1.0, uv.y));
         if (mist + shafts + motes + ordered + regional > 0.0)
           col = atmosphere(col, at, block + offset, tag);
+        // Split tone after the mist, before combat colour and UI. Preserve the
+        // deepest blacks and apply only a small share to tagged characters.
+        if (grade > 0.0) {
+          float y = clamp(dot(col, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
+          float shadowWeight = 1.0 - smoothstep(0.06, 0.39, y);
+          float mid = smoothstep(0.10, 0.65, y);
+          vec3 cool = vec3(-0.072, -0.015, 0.085);
+          vec3 warm = vec3(0.095, 0.035, -0.060);
+          vec3 tone = mix(cool * shadowWeight + warm * mid, vec3(0.12, 0.025, -0.16), interior);
+          vec3 graded = col * (1.0 + tone) + vec3(0.002, 0.008, 0.022) * shadowWeight;
+          // Soft shoulder for highlights without flattening bright particles.
+          vec3 peak = max(graded - 0.78, 0.0);
+          graded -= min(peak * peak * 1.45, peak * 0.55);
+          col = mix(col, graded, grade * (1.0 - 0.84 * step(1.5, tag)));
+        }
+        if (roomTone * interior > 0.0) {
+          float lightnessInRoom = smoothstep(0.04, 0.62, dot(col, vec3(0.30, 0.59, 0.11)));
+          vec3 amber = mix(vec3(0.96, 0.86, 0.70), vec3(1.14, 1.04, 0.87), lightnessInRoom);
+          col *= mix(vec3(1.0), amber, roomTone * interior * (1.0 - 0.8 * step(1.5, tag)));
+        }
+        col *= exposure;
         // His rage: all but the reds and the fire drained a little, harder, and the edges of the
         // picture red and throbbing with a heartbeat, a double beat a little over once a second.
         if (fury > 0.0) {
@@ -360,7 +395,9 @@ export function finishing(): ShaderPass {
           col += (bayer(block) - 0.5) * dither / (levels - 1.0);
           col = floor(clamp(col, 0.0, 1.0) * (levels - 1.0) + 0.5) / (levels - 1.0);
         }
-        col *= 1.0 - vignette * dot(c, c) * 0.5;
+        float radius2 = dot(c, c) * 0.5;
+        float falloff = mix(radius2, radius2 * radius2 * (1.0 + (0.35 + 0.6 * roomTone) * interior), grade);
+        col *= 1.0 - vignette * falloff;
         col *= 1.0 - scanlines * mod(block.y, 2.0);
         gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
       }
@@ -376,7 +413,7 @@ export function finish(pass: ShaderPass, look: Look, width: number, height: numb
   u.time.value = time;
   u.soil.value = look.soil;
   u.separation.value = look.separation;
-  for (const key of ['brightness', 'contrast', 'saturation', 'gamma', 'shade', 'light', 'crush', 'murk', 'grime', 'reds', 'clouds', 'cloudSize', 'cloudSpeed', 'haze', 'far', 'levels', 'dither', 'grain', 'vignette', 'aberration', 'bulge', 'scanlines'] as const) {
+  for (const key of ['brightness', 'contrast', 'saturation', 'gamma', 'shade', 'light', 'crush', 'murk', 'grime', 'reds', 'clouds', 'cloudSize', 'cloudSpeed', 'haze', 'far', 'levels', 'dither', 'grain', 'roomTone', 'grade', 'vignette', 'aberration', 'bulge', 'scanlines'] as const) {
     u[key].value = look[key];
   }
   u.grainMoves.value = look.grainMoves ? 1 : 0;

@@ -1,5 +1,5 @@
 import GUI from 'lil-gui';
-import { AMBIENCES, CLEAN, HARSH, DEPTH, STAGE_TWO, STAGE_THREE, STAGE_FOUR, STAGE_FIVE, TINIEBLAS, STAGE_EIGHT, STAGE_NINE, LOOK, type Look } from './look';
+import { AMBIENCES, CLEAN, HARSH, DEPTH, STAGE_TWO, STAGE_THREE, STAGE_FOUR, STAGE_FIVE, TINIEBLAS, STAGE_EIGHT, STAGE_NINE, STAGE_14A, STAGE_14B, LOOK, type Look } from './look';
 import type { View } from './view';
 
 // A panel for tuning the look by hand: every number in it, grouped, put into effect as it is
@@ -23,6 +23,12 @@ function kept(): Partial<Look> {
     for (const [key, old] of Object.entries(STALE) as [keyof Look, unknown[]][]) {
       if (old.includes(was[key])) delete was[key];
     }
+    // Migrate only the former defaults, keeping custom sliders and earlier styles.
+    if (was.grade === undefined && was.combatFX === STAGE_NINE.combatFX) {
+      for (const key of ['contrast', 'crush', 'gamma', 'ordered', 'vignette'] as const) {
+        if (was[key] === STAGE_NINE[key]) delete was[key];
+      }
+    } else if (was.grade === undefined && was.regional !== undefined) was.grade = 0;
     return was;
   } catch {
     return {};
@@ -30,17 +36,21 @@ function kept(): Partial<Look> {
 }
 
 interface PanelOptions {
+  preview14B?: boolean;
   key?: string;
   hidden?: boolean;
   travel?: { choices: Record<string, string>; go: (key: string) => void };
 }
 
-export function mountPanel(view: View, { key = 'KeyP', hidden = false, travel }: PanelOptions = {}): GUI {
-  const look: Look = { ...LOOK, ...kept() };
+export function mountPanel(view: View, { key = 'KeyP', hidden = false, preview14B = false, travel }: PanelOptions = {}): GUI {
+  const look: Look = preview14B
+    ? { ...LOOK, ...STAGE_14B, ...AMBIENCES.Noche, far: 1.22 }
+    : { ...LOOK, ...kept() };
   const gui = new GUI({ title: `Look (${key.slice(3)})`, width: 300 });
   if (hidden) gui.hide();
   const changed = () => {
     view.apply(look);
+    if (preview14B) return;
     try { localStorage.setItem(KEPT, JSON.stringify(look)); } catch { /* kept for this sitting only */ }
   };
 
@@ -67,14 +77,25 @@ export function mountPanel(view: View, { key = 'KeyP', hidden = false, travel }:
       jump.updateDisplay();
     });
   }
-  const styles = { 'Etapa 9': STAGE_NINE, 'Etapa 8': STAGE_EIGHT, 'Etapa 6': TINIEBLAS, 'Etapa 5': STAGE_FIVE, 'Etapa 4': STAGE_FOUR, 'Etapa 3': STAGE_THREE, 'Etapa 2': STAGE_TWO, 'Etapa 1': DEPTH, Original: HARSH, Limpio: CLEAN };
-  const selected = () => Object.entries(styles).find(([, values]) =>
-    Object.entries(values).every(([k, value]) => look[k as keyof Look] === value))?.[0] ?? 'Personalizado';
+  const styles = { 'Etapa 14B': STAGE_14B, 'Etapa 14A': STAGE_14A, 'Etapa 9': STAGE_NINE, 'Etapa 8': STAGE_EIGHT, 'Etapa 6': TINIEBLAS, 'Etapa 5': STAGE_FIVE, 'Etapa 4': STAGE_FOUR, 'Etapa 3': STAGE_THREE, 'Etapa 2': STAGE_TWO, 'Etapa 1': DEPTH, Original: HARSH, Limpio: CLEAN };
   const environment = () => Object.entries(AMBIENCES).find(([, values]) =>
     Object.entries(values).every(([k, value]) => look[k as keyof Look] === value))?.[0] ?? 'Personalizado';
+  const selected = () => {
+    const ambient = AMBIENCES[environment() as keyof typeof AMBIENCES];
+    return Object.entries(styles).find(([, values]) => {
+      const keepTime = ambient && (values === STAGE_14A || values === STAGE_14B);
+      return Object.entries(values).every(([k, value]) =>
+        (keepTime && k in ambient) || look[k as keyof Look] === value);
+    })?.[0] ?? 'Personalizado';
+  };
   const style = { name: selected(), environment: environment() };
   gui.add(style, 'name', [...Object.keys(styles), 'Personalizado']).name('Estética').onChange((name: string) => {
-    if (name in styles) Object.assign(look, styles[name as keyof typeof styles]);
+    if (name in styles) {
+      const preset = styles[name as keyof typeof styles];
+      const ambient = AMBIENCES[style.environment as keyof typeof AMBIENCES];
+      Object.assign(look, preset);
+      if (ambient && (preset === STAGE_14A || preset === STAGE_14B)) Object.assign(look, ambient);
+    }
     style.environment = environment();
     gui.controllersRecursive().forEach(c => c.updateDisplay());
     changed();
@@ -92,6 +113,12 @@ export function mountPanel(view: View, { key = 'KeyP', hidden = false, travel }:
     changed();
   });
 
+  const lighting = gui.addFolder('Iluminación 14B');
+  lighting.add(look, 'fireGlow', 0, 1.5, 0.05).name('fuego y reflejos');
+  lighting.add(look, 'spiritGlow', 0, 1.5, 0.05).name('aura sobrenatural');
+  lighting.add(look, 'adaptation', 0, 1, 0.05).name('adaptación de vista');
+  lighting.add(look, 'roomTone', 0, 1, 0.05).name('ámbar interior');
+  gui.add(look, 'grade', 0, 1, 0.05).name('gradación de color');
   gui.add(look, 'regional', 0, 1, 0.05).name('identidad de zona');
   const plants = gui.addFolder('Vegetación y viento');
   plants.add(look, 'wind', 0, 1.5, 0.05).name('ráfagas y hojas');

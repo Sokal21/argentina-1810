@@ -20,6 +20,8 @@ import { sunCursor } from './cursor';
 import { People } from './people';
 import { mountHud, type Readings } from './hud';
 import { ground, onTheGround, UPRIGHT } from './space';
+import { MODELS, placed } from './buildings';
+import { darkenRooms, roomLight, shadeRooms } from './house';
 import { landing } from './regions';
 import { mountPanel } from './panel';
 import { View } from './view';
@@ -40,7 +42,7 @@ const country = raiseCountry(map);
 view.wind = country.wind;
 view.soil = country.soil;
 view.lamps = country.lamps;
-view.scene.add(country.group);
+view.scene.add(country.group, roomLight());
 for (const ask of country.houses.flatMap(house => house.asks)) view.over.add(ask);
 
 const people = new People(map);
@@ -148,11 +150,20 @@ function underPointer(): { x: number; y: number } | null {
 /** What he last let go: the musket or a grenade. */
 let loosed: 'musket' | 'grenade' | null = null;
 // Demo only. Neither the active game nor its save is involved in a jump.
-mountPanel(view, { travel: {
-  choices: Object.fromEntries(['P', 'H', 'D', 'B', 'M', 'C', 'T', 'S', 'K', '1', '2', '3', 'V', 'N']
-    .map(k => [map.zones[k].name, k])),
+function innStop(inside: boolean) {
+  const inn = map.buildings?.find(b => b.name === 'La posada');
+  const place = inn && placed(inn), room = MODELS['La posada'].inside;
+  if (!place || !room) return null;
+  const x = room.door.x, z = room.walls.deep / 2 + (inside ? -65 : 76);
+  const c = Math.cos(place.turn), s = Math.sin(place.turn);
+  return { x: place.x + x*c + z*s, y: place.y + (z*c - x*s)*ISO_Y };
+}
+const preview14B = new URLSearchParams(location.search).get('preview') === '14b';
+mountPanel(view, { preview14B, travel: {
+  choices: { 'Posada · puerta': 'door', 'Posada · interior': 'room', ...Object.fromEntries(['P', 'H', 'D', 'B', 'M', 'C', 'T', 'S', 'K', '1', '2', '3', 'V', 'N']
+    .map(k => [map.zones[k].name, k])) },
   go: key => {
-    const stop = landing(key, country.feet, p => country.houses.some(h => h.within(p)));
+    const stop = key === 'door' || key === 'room' ? innStop(key === 'room') : landing(key, country.feet, p => country.houses.some(h => h.within(p)));
     if (!stop) return;
     cabral.fall();
     cabral.rise();
@@ -162,6 +173,7 @@ mountPanel(view, { travel: {
   },
 } });
 
+if (preview14B) Object.assign(cabral, innStop(false));
 const step = (now: number) => {
   // A long frame (the tab in the background) must not carry him off.
   // `slow` (from the console while developing) plays the game slower: 0 stops it, and `tick`
@@ -244,10 +256,12 @@ function advance(dt: number): void {
   Object.assign(cabral, walk(map, from, cabral));
   // Into a house only by its door; and seen from within once inside.
   people.update(dt);
+  darkenRooms();
   for (const house of country.houses) {
     Object.assign(cabral, house.hold(from, cabral));
     house.update(dt, cabral);
   }
+  shadeRooms();
   figured.update(dt, cabral, { from, aimed, fallen, dashTime: kit.dash.time, trail: view.look.trail, combatFX: view.look.combatFX });
   // The line of the shot and the ring of its blast, as the 2D game draws them while the musket is up:
   // only once it is at his shoulder, not while he takes it from his back.

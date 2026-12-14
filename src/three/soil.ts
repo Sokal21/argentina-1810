@@ -91,7 +91,7 @@ export class Soil {
     for (const objective of map.objectives) {
       if (!objective.thing) continue;
       const { x, y } = middle(objective.plot);
-      this.root(x, y, 1);
+      this.root(x, y, 1, false);
     }
     const texture = new THREE.CanvasTexture(canvas);
     texture.flipY = false;
@@ -129,7 +129,32 @@ export class Soil {
     }
   }
 
-  root(x: number, y: number, size: number): void {
+  // Tree proximity, not a GPU shadow readback. Only nearby crowns are
+  // considered, with a soft falloff so overlapping trees never stack.
+  private readonly crowns = new Map<number, { x: number; z: number; radius: number }[]>();
+
+  canopy(x: number, z: number): number {
+    const near = this.crowns.get(Math.floor(x / 128) + 65536 * Math.floor(z / 128));
+    let cover = 0;
+    if (near) for (const tree of near) {
+      const d = (tree.x - x) ** 2 + (tree.z - z) ** 2;
+      cover = Math.max(cover, 1 - d / (tree.radius * tree.radius));
+    }
+    return cover;
+  }
+
+  root(x: number, y: number, size: number, tree = true): void {
+    if (tree) {
+      const crown = { x, z: y / ISO_Y, radius: 72 * size };
+      for (let i = Math.floor((x - crown.radius) / 128); i <= (x + crown.radius) / 128; i++) {
+        for (let j = Math.floor((crown.z - crown.radius) / 128); j <= (crown.z + crown.radius) / 128; j++) {
+          const key = i + 65536 * j;
+          const nearby = this.crowns.get(key) ?? [];
+          nearby.push(crown);
+          this.crowns.set(key, nearby);
+        }
+      }
+    }
     const ctx = this.ctx, z = y / ISO_Y, r = size * 46;
     const shade = ctx.createRadialGradient(x, z, 0, x, z, r);
     shade.addColorStop(0, '#00ff00');

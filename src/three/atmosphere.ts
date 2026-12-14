@@ -4,7 +4,7 @@ import type { Look } from './look';
 // The camera is orthographic. Integrate the air between the visible surface and
 // the top of a low layer, using the same sun depth map that shades the ground.
 export const airUniforms = {
-  regional: { value: 0 }, regionSpan: { value: new THREE.Vector2(1, 1) },
+  interior: { value: 0 }, regional: { value: 0 }, regionSpan: { value: new THREE.Vector2(1, 1) },
   regionPalette: { value: null }, regionDetail: { value: null },
   surfaceDepth: { value: null }, sunDepth: { value: null },
   fromClip: { value: new THREE.Matrix4() }, toSun: { value: new THREE.Matrix4() },
@@ -15,6 +15,7 @@ export const airUniforms = {
 
 export function updateAir(u: Record<string, THREE.IUniform>, camera: THREE.OrthographicCamera,
   sun: THREE.DirectionalLight, depth: THREE.DepthTexture, look: Look, outdoors: number): void {
+  u.interior.value = 1 - outdoors;
   u.surfaceDepth.value = depth;
   u.fromClip.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
   u.sunDepth.value = sun.shadow.map?.depthTexture ?? null;
@@ -33,7 +34,7 @@ export function updateAir(u: Record<string, THREE.IUniform>, camera: THREE.Ortho
 // Included after the finishing pass's noise and Bayer helpers. The dither
 // threshold stays on the camera's snapped world grid, never on moving noise.
 export const airShader = /* glsl */ `
-  uniform float regional;
+  uniform float regional, interior;
   uniform vec2 regionSpan;
   uniform sampler2D regionPalette, regionDetail;
   uniform sampler2D surfaceDepth, sunDepth;
@@ -73,6 +74,19 @@ export const airShader = /* glsl */ `
       litColour = mix(litColour, vec3(grey) * vec3(0.90, 0.99, 1.13), cold * 0.46);
       litColour = mix(litColour, vec3(grey) * vec3(0.59, 1.06, 1.17), zone.g * 0.56);
       litColour *= vec3(1.0 - 0.17 * zone.a, 1.0 - 0.05 * zone.a, 1.0 + 0.24 * zone.a);
+      // Reuse the filtered region weights: ash, marsh, road and tala forest.
+      // Grade in screen colour space, leaving uniforms and faces untouched.
+      if (grade > 0.0) {
+        vec3 zoneTint = vec3(0.04, 0.06, -0.07);
+        zoneTint += zone.r * vec3(-0.08, -0.07, 0.10);
+        zoneTint += zone.g * vec3(-0.16, -0.01, 0.19);
+        zoneTint += zone.b * vec3(0.04, 0.01, -0.04);
+        zoneTint += zone.a * vec3(-0.14, 0.08, 0.02);
+        zoneTint += cold * (1.0 - zone.g) * vec3(0.01, -0.11, 0.24);
+        float ash = zone.r * (1.0 - 0.7 * smoothstep(0.15, 0.42, col.r - col.g));
+        vec3 local = mix(litColour, vec3(grey), 0.38 * ash) * (1.0 + zoneTint);
+        litColour = mix(litColour, local, grade);
+      }
       col = mix(col, litColour, scene * regional);
       fogTint = mix(airTint, vec3(0.52, 0.66, 0.74), cold * regional * 0.65);
       fogTint = mix(fogTint, vec3(0.38, 0.55, 0.57), zone.g * 0.75);

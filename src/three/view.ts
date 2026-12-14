@@ -1,5 +1,6 @@
 import type { Wind } from './wind';
 import type { Soil } from './soil';
+import { EyeAdaptation, prepareGlow } from './lightFinish';
 import { updateAir } from './atmosphere';
 import type { Lamps } from './lamps';
 import * as THREE from 'three';
@@ -73,6 +74,7 @@ export class View {
   lamps?: Lamps;
   private readonly pixels: PixelPass;
   /** The glow round only what is very bright; before the finishing pass, which draws it in the world's pixels. */
+  private readonly eye = new EyeAdaptation();
   private readonly glow: UnrealBloomPass;
   private readonly finisher: ShaderPass;
   private readonly sun = new THREE.DirectionalLight();
@@ -136,6 +138,7 @@ export class View {
     this.pixels = new PixelPass(this.look.pixel, this.scene, this.camera);
     this.composer.addPass(this.pixels);
     this.glow = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0, 0.35, 0.92);
+    prepareGlow(this.glow);
     this.composer.addPass(this.glow);
     this.composer.addPass(new OutputPass());
     this.finisher = finishing();
@@ -159,6 +162,9 @@ export class View {
     this.pixels.ao = look.ao;
     this.pixels.aoRadius = look.aoRadius;
     this.pixels.normalEdgeStrength = look.creases;
+    const bright = this.glow.materialHighPassFilter.uniforms;
+    bright.fireGlow.value = look.fireGlow;
+    bright.spiritGlow.value = look.spiritGlow;
     this.glow.strength = look.bloom;
     this.glow.threshold = look.bloomFrom;
     this.glow.enabled = look.bloom > 0 && economy.bloom;
@@ -333,7 +339,11 @@ export class View {
     this.soil?.apply(this.look);
     if (this.lamps) {
       this.camera.updateMatrixWorld();
-      const outside = this.lamps.update(this.sun.target.position, performance.now() / 1000, this.look);
+      const now = performance.now() / 1000, focus = this.sun.target.position;
+      const outside = this.lamps.update(focus, now, this.look);
+      const canopy = this.look.adaptation && this.soil ? this.soil.canopy(focus.x, focus.z) : 0;
+      const exposure = this.eye.sample(now, 1 - outside, canopy);
+      this.finisher.uniforms.exposure.value = 1 + this.look.adaptation * (exposure - 1);
       if (this.soil) {
         const u = this.finisher.uniforms;
         u.regional.value = this.soil.uniforms.regional.value * outside;
