@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1810: Argentina — RPG de acción en el navegador</title>
+  <meta name="description" content="Elegí a Cabral o a Inti y enfrentá a realistas y espíritus en una Argentina de 1810 donde la historia se cruza con la leyenda. Jugá en tu navegador.">
+  <meta name="theme-color" content="#080e17">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="1810: Argentina — La historia se juega">
+  <meta property="og:description" content="El sable de Cabral o la magia de Inti. Elegí tu camino en este RPG de acción en pixel art 3D.">
+  <meta property="og:image" content="https://1810.turbiocity.com/prensa/1810.png">
+  <meta property="og:image:alt" content="Cabral e Inti frente al Cabildo iluminado de noche">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="./src/landing.css">
+  <script type="module" src="./src/landing.ts"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="#inicio"><img src="/titulo/sol.png" alt="" width="42" height="42">1810</a>
+    <nav aria-label="Principal"><a href="#inicio">Inicio</a><a href="#juego">El juego</a><a href="#personajes">Personajes</a><a href="#galeria">Galería</a></nav>
+    <div class="tools">
+      <audio loop preload="none" src="/music/intro.mp3"></audio>
+      <button id="music" aria-label="Música" aria-pressed="false" title="Música">
+        <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="mute" d="m16 10 5 5m0-5-5 5"/><path class="sound" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg>
+      </button>
+      <a class="cafecito" target="_blank" rel="noopener noreferrer" aria-label="Invitame un cafecito"><span>Cafecito</span></a>
+      <button id="share" aria-label="Compartir">
+        <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><circle cx="5" cy="12" r="3"/><path d="m8 10 7-4M8 14l7 4"/></svg>
+        <span>Compartir</span>
+      </button>
+      <button id="menu" aria-label="Menú" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <section id="inicio" aria-label="1810 Argentina">
+      <div class="sky"></div>
+      <div class="side left"><div class="portrait cabral"></div></div>
+      <div class="side right"><div class="portrait inti"></div></div>
+      <div class="hero">
+        <h1><img alt="1810: Argentina" src="/titulo/logo.png" width="376" height="147" fetchpriority="high"></h1>
+        <p>La historia se juega.</p>
+        <a class="play" href="./"><i></i>Jugar ahora</a>
+        <small>Gratis en tu navegador</small>
+      </div>
+      <a class="scroll" href="#juego" aria-label="Descubrir el juego"><svg viewBox="0 0 32 20"><path d="m5 2 11 7 11-7M5 9l11 7 11-7"/></svg></a>
+    </section>
+    <section id="juego" class="wrap">
+      <div class="copy">
+        <span class="label">El juego</span>
+        <h2>Entre la historia<br>y la leyenda</h2>
+        <p>Es 1810. En el camino real te esperan soldados realistas. Al otro lado del río, los chonchones ya levantaron vuelo.</p>
+        <p>Recorré pueblos, montes y campos de batalla en un RPG de acción en pixel art 3D. Elegí a tu personaje y descubrí quién te acecha ahí afuera.</p>
+        <a class="link" href="#personajes">Conocé a los protagonistas ↓</a>
+      </div>
+      <figure><img alt="Cabral en el pueblo al atardecer" src="/prensa/pueblo.png" width="480" height="300"></figure>
+    </section>
+    <section id="personajes" class="wrap">
+      <span class="label">Personajes</span>
+      <h2>Elegí tu camino</h2>
+      <div class="selector" aria-label="Elegir personaje" role="group">
+        <button aria-pressed="true" aria-controls="book-cabral">Cabral</button>
+        <button aria-pressed="false" aria-controls="book-inti">Inti</button>
+      </div>
+      <article class="book" id="book-cabral">
+        <div class="portrait cabral"></div>
+        <div class="page">
+          <span class="label">Granadero</span><h3>Cabral</h3>
+          <p>Entrá en combate con el sable corvo y acumulá furia con cada golpe.</p>
+          <div class="powers">
+            <button aria-pressed="true" data-info="Furia desatada · Sos inmortal por unos segundos."><img src="/hud/iconos/furia.png" alt="Furia desatada"></button>
+            <button aria-pressed="false" data-info="Mosquete · Atacá a un enemigo a distancia."><img src="/hud/iconos/mosquete.png" alt="Mosquete"></button>
+            <button aria-pressed="false" data-info="Granada · Dejá el suelo en llamas."><img src="/hud/iconos/granada.png" alt="Granada"></button>
+          </div>
+          <p class="info" aria-live="polite">Furia desatada · Sos inmortal por unos segundos.</p>
+        </div>
+      </article>
+      <article class="book" id="book-inti" hidden>
+        <div class="portrait inti"></div>
+        <div class="page">
+          <span class="label">Machi mapuche</span><h3>Inti</h3>
+          <p>Canalizá el maná a través de tu rama de canelo y atacá desde lejos.</p>
+          <div class="powers">
+            <button aria-pressed="true" data-info="Nahuel · Invocá un espíritu que caza a tu lado."><img src="/hud/iconos/nahuel.png" alt="Nahuel"></button>
+            <button aria-pressed="false" data-info="Rayo del Pillán · Hacé caer un rayo sobre tus enemigos."><img src="/hud/iconos/rayo.png" alt="Rayo del Pillán"></button>
+            <button aria-pressed="false" data-info="Lawen · Recuperá fuerzas con hierbas medicinales."><img src="/hud/iconos/lawen.png" alt="Lawen"></button>
+          </div>
+          <p class="info" aria-live="polite">Nahuel · Invocá un espíritu que caza a tu lado.</p>
+        </div>
+      </article>
+    </section>
+    <section id="galeria" class="wrap">
+      <span class="label">Galería</span>
+      <h2>Imágenes del juego</h2>
+      <div class="shots">
+        <button><img alt="Cabral frente al sargento realista" src="/prensa/duelo.png"></button>
+        <button><img alt="Inti y el nahuel cruzan el río" src="/prensa/nahuel.png"></button>
+        <button><img alt="La posada al caer la noche" src="/prensa/posada.png"></button>
+        <button><img alt="Huellas en el campo de batalla" src="/prensa/batalla.png"></button>
+        <button><img alt="Encuentro con el Wekufe · Escena de prueba" src="/prensa/wekufe.png"></button>
+        <button><img alt="El pueblo al atardecer" src="/prensa/pueblo.png"></button>
+      </div>
+    </section>
+    <section class="end"><img src="/titulo/sol.png" alt="" width="72" height="72"><h2>Tu historia empieza acá</h2>
+      <a class="play" href="./"><i></i>Jugar ahora</a><small>Versión en desarrollo</small>
+      <p>¿Te gustó 1810? Ayudame a seguir desarrollándolo.</p>
+      <a class="cafecito" target="_blank" rel="noopener noreferrer">Invitame un cafecito</a>
+    </section>
+  </main>
+  <footer><span>1810: Argentina</span><a href="#inicio">Volver arriba ↑</a></footer>
+  <dialog aria-label="Galería ampliada">
+    <button id="close" aria-label="Cerrar">×</button>
+    <img id="large" alt="">
+    <div><button id="prev" aria-label="Anterior">←</button><span aria-live="polite"></span><button id="next" aria-label="Siguiente">→</button></div>
+  </dialog>
+  <p id="status" role="status"></p>
+</body>
+</html>

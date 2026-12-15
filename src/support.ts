@@ -2,7 +2,7 @@
 // in the top left corner, small, and it is offered again once an ending has been read. Whoever reads
 // Argentina is sent to Cafecito, paid in pesos; anyone else to Ko-fi.
 
-const LINKS = {
+export const SUPPORT_LINKS = {
   cafecito: 'https://cafecito.app/tomasllopez',
   kofi: 'https://ko-fi.com/tomasllopez',
 };
@@ -20,12 +20,12 @@ const spanish = () => (navigator.language ?? '').toLowerCase().startsWith('es');
 
 /** Where to send whoever wants to support the game. */
 export function supportLink(): string {
-  return inArgentina() || !LINKS.kofi ? LINKS.cafecito : LINKS.kofi;
+  return inArgentina() || !SUPPORT_LINKS.kofi ? SUPPORT_LINKS.cafecito : SUPPORT_LINKS.kofi;
 }
 
 /** What it says: a cafecito in Argentina, a coffee in Spanish elsewhere, and in English for the rest. */
 export function supportWords(): { short: string; long: string } {
-  if (inArgentina() || !LINKS.kofi) return { short: 'Invitame un cafecito', long: 'Si te gustó 1810: Argentina, invitame un cafecito: ayuda a que siga creciendo.' };
+  if (inArgentina() || !SUPPORT_LINKS.kofi) return { short: 'Invitame un cafecito', long: 'Si te gustó 1810: Argentina, invitame un cafecito: ayuda a que siga creciendo.' };
   if (spanish()) return { short: 'Invitame un café', long: 'Si te gustó 1810: Argentina, invitame un café: ayuda a que siga creciendo.' };
   return { short: 'Buy me a coffee', long: 'If you enjoyed 1810: Argentina, buy me a coffee: it helps the game keep growing.' };
 }
