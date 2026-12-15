@@ -2,6 +2,16 @@
 // in the top left corner, small, and it is offered again once an ending has been read. Whoever reads
 // Argentina is sent to Cafecito, paid in pesos; anyone else to Ko-fi.
 
+export function instagramLink(): HTMLAnchorElement {
+  const handle = 'argentina.1810.game';
+  const link = Object.assign(document.createElement('a'), {
+    href: `https://www.instagram.com/${handle}/`, target: '_blank', rel: 'noopener noreferrer',
+    className: 'instagram', textContent: '@' + handle,
+  });
+  link.setAttribute('aria-label', 'Instagram de 1810 Argentina');
+  return link;
+}
+
 export const SUPPORT_LINKS = {
   cafecito: 'https://cafecito.app/tomasllopez',
   kofi: 'https://ko-fi.com/tomasllopez',
@@ -50,6 +60,9 @@ const STYLE = `
   /* Always in the top left corner, small, over the title and over the game alike: what there is to
      do is written just under it. */
   #support-title { position: fixed; left: 14px; top: 12px; z-index: 16; display: inline-block; opacity: .85; padding: 5px 11px 6px; }
+  .instagram { display: none; }
+  body.title .instagram { display: flex; align-items: center; gap: 8px; position: fixed; left: 14px; top: 58px; z-index: 16; font: bold 14px Georgia; }
+  .instagram:before { content: ''; width: 18px; height: 18px; background: url('./prensa/instagram.svg') center/contain no-repeat; }
   body:not(.title) #quests { top: 58px; }
   body.talking #support-title { display: none; }
 `;
@@ -61,5 +74,10 @@ export function mountSupport(): void {
   onTitle.id = 'support-title';
   // Touching it is not a touch that starts the game, nor one that attacks.
   for (const kind of ['pointerup', 'click', 'touchend'] as const) onTitle.addEventListener(kind, e => e.stopPropagation());
-  document.body.appendChild(onTitle);
+  const instagram = instagramLink();
+  instagram.classList.add('support');
+  for (const kind of ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend', 'keydown'] as const) {
+    instagram.addEventListener(kind, event => event.stopPropagation());
+  }
+  document.body.append(onTitle, instagram);
 }

@@ -158,3 +158,9 @@ body:has(dialog[open]){overflow:hidden}
   .powers button{width:52px}
   .page .info{font-size:16px;color:var(--gold);min-height:2lh;margin-top:0}
 }
+footer .instagram{display:inline-flex;align-items:center;gap:8px;padding:10px 0}
+footer .instagram:before{content:'';width:20px;height:20px;background:url('/prensa/instagram.svg') center/contain no-repeat}
+@media(max-width:680px){
+  footer{flex-wrap:wrap;height:auto;padding-block:14px;gap:8px}
+  footer .instagram{order:-1;width:100%;justify-content:center}
+}

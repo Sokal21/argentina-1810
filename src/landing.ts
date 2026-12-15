@@ -1,4 +1,4 @@
-import { SUPPORT_LINKS } from './support';
+import { instagramLink, SUPPORT_LINKS } from './support';
 const get = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const menu = get('#menu');
 const header = get('header');
@@ -91,3 +91,5 @@ document.querySelectorAll<HTMLElement>('.book').forEach(book => {
     };
   });
 });
+
+get('footer span').after(instagramLink());
