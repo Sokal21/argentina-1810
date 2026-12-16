@@ -1,9 +1,10 @@
+import { beginLoading, loading, waitingForScene } from '../loading';
 import Phaser from 'phaser';
 import { TitleEmblem } from '../three/emblem';
 import { SKY_RES, TitleCabildo } from '../three/title';
 import { LookFX } from '../fx/LookFX';
 import { fx } from '../fx/settings';
-import { musicWaiting, playMusic } from '../music';
+import { music, musicWaiting, playMusic } from '../music';
 
 const W = 960, H = 405;       // the background, which is the scene's whole world
 // The plaza by night, its Cabildo painted out and its sky cleared (tools/erase_cabildo.py): the 3D ones show there.
@@ -72,6 +73,8 @@ export class TitleScene extends Phaser.Scene {
   }
 
   preload(): void {
+    if (new URLSearchParams(location.search).has('jugar')) return;
+    beginLoading(this);
     this.load.image(BACK, BACK);
     this.load.image(LOGO, LOGO);
     this.load.image(SUN, SUN);
@@ -138,12 +141,21 @@ export class TitleScene extends Phaser.Scene {
     playMusic('intro');
     // Where the browser holds the music back until the page is touched, the first touch or key
     // only lets it play, over the Cabildo; the next goes on.
-    this.time.delayedCall(250, () => { this.hushed = musicWaiting(); });
+    this.time.delayedCall(250, () => { this.hushed = musicWaiting() && !music.muted; });
     const onward = () => {
+      if (loading()) return;
       if (this.hushed) { this.hushed = false; return; }
       this.leave();
     };
-    this.input.keyboard?.on('keydown', onward);
+    const button = document.getElementById('title-mute')!;
+    const unlock = () => { this.hushed = false; };
+    button.addEventListener('click', unlock);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => button.removeEventListener('click', unlock));
+    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Tab' || event.key === 'Shift') return;
+      if (event.target === button && (event.key === 'Enter' || event.key === ' ')) return;
+      onward();
+    });
     this.input.on('pointerdown', onward);
   }
 
@@ -166,6 +178,7 @@ export class TitleScene extends Phaser.Scene {
       }
       e.texture?.refresh();
     }
+    if (loading()) waitingForScene(this);
     for (const { sprite, dir, speed } of this.walkers) {
       sprite.x += dir * speed * dt;
       if (sprite.x > W + MARGIN) sprite.x = -MARGIN;

@@ -1,8 +1,9 @@
+import { Dust } from './dust';
 import type { Wind } from './wind';
 import type { Soil } from './soil';
 import * as THREE from 'three';
 import { chance } from '../world/chance';
-import { plantTrees } from '../world/trees';
+import { plantTrees, type Tree } from '../world/trees';
 import type { WorldMap } from '../world/zones';
 import { model } from './figure';
 import { ground, UPRIGHT } from './space';
@@ -117,11 +118,92 @@ export class Forest3D {
     this.tallest = Math.max(0, ...trees.map(t => DRAWN * t.size * KINDS[t.kind].tall * UPRIGHT));
     KINDS.forEach((kind, k) => {
       const mine = trees.filter(t => t.kind === k);
-      if (mine.length) void this.plant(kind, mine);
+      if (mine.length) void this.plant(kind, mine, !!map.round?.letters);
     });
   }
 
-  private async plant(kind: (typeof KINDS)[number], trees: ReturnType<typeof plantTrees>): Promise<void> {
+  // Each crossed card and each mesh of a trunk must rotate about the same cut.
+  private readonly edgeTrees = new Map<Tree, { mesh: THREE.InstancedMesh; index: number; rest: THREE.Matrix4 }[]>();
+  private dust?: Dust;
+  private readonly stumps = new THREE.Group();
+  private readonly wood = new THREE.MeshStandardMaterial({ color: 0xc08b50 });
+  private readonly bark = new THREE.MeshStandardMaterial({ color: 0x543626 });
+  private readonly stump = new THREE.CylinderGeometry(5, 7, 10, 8);
+  private readonly chip = new THREE.BoxGeometry(3, 1.4, 2);
+  private falling: { tree: Tree; delay: number; axis: THREE.Vector3; pivot: THREE.Vector3; chips: THREE.Mesh[] }[] = [];
+
+  cut(exit: { x: number; y: number }): void {
+    this.resetCut();
+    if (!this.dust) {
+      this.dust = new Dust();
+      this.group.add(this.stumps, this.dust.group);
+    }
+    for (const tree of this.edgeTrees.keys()) {
+      const dx = tree.x - exit.x;
+      if (Math.abs(dx) > 128 || Math.abs(tree.y - exit.y) > 10) continue;
+      const pivot = ground(tree.x, tree.y, 9);
+      const base = new THREE.Mesh(this.stump, [this.bark, this.wood, this.bark]);
+      base.position.copy(pivot).y -= 4;
+      base.castShadow = true;
+      this.stumps.add(base);
+      const chips = Array.from({ length: 9 }, () => {
+        const piece = new THREE.Mesh(this.chip, this.wood);
+        piece.visible = false;
+        this.stumps.add(piece);
+        return piece;
+      });
+      const axis = new THREE.Vector3(-0.22 - chance(tree.x, tree.y, 42) * 0.55, 0, -Math.sign(dx)).normalize();
+      this.falling.push({ tree, axis, pivot, chips, delay: Math.abs(dx) / 340 + chance(tree.x, tree.y, 21) * 0.12 });
+    }
+  }
+
+  fall(time: number, dt: number): boolean {
+    let impact = false;
+    for (const { tree, delay, axis, pivot, chips } of this.falling) {
+      const t = time - delay;
+      if (t < 0) continue;
+      const duration = 0.92 * Math.sqrt(tree.size / 1.3);
+      const u = Math.min(1, t / duration);
+      if (t >= duration && t - dt < duration) {
+        const reach = DRAWN * tree.size * 0.8;
+        this.dust?.cloud(ground(tree.x - axis.z * reach, tree.y + axis.x * reach * 0.5));
+        impact = true;
+      }
+      // A slight lean, accelerating under gravity, then a damped bounce on the branches.
+      const after = Math.max(0, t - duration);
+      const angle = 1.42 * (0.09 * u + 0.91 * u ** 2.6) - 0.14 * Math.abs(Math.sin(after * 14)) * Math.exp(-after * 6);
+      const turn = new THREE.Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z)
+        .multiply(new THREE.Matrix4().makeRotationAxis(axis, angle))
+        .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+      for (const { mesh, index, rest } of this.edgeTrees.get(tree)!) {
+        mesh.setMatrixAt(index, new THREE.Matrix4().multiplyMatrices(turn, rest));
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+      chips.forEach((piece, i) => {
+        const a = i * 2.4, v = 42 + i * 6;
+        const h = v * t - 190 * t * t;
+        piece.visible = h > -8;
+        piece.position.copy(pivot).add(new THREE.Vector3(Math.sin(a) * v * t, h, Math.cos(a) * v * t));
+        piece.rotation.set(t * 8, a, a + t * 14);
+      });
+    }
+    return impact;
+  }
+
+  update(dt: number): void {
+    this.dust?.update(dt);
+  }
+
+  resetCut(): void {
+    for (const { tree } of this.falling) for (const { mesh, index, rest } of this.edgeTrees.get(tree)!) {
+      mesh.setMatrixAt(index, rest);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.stumps.clear();
+    this.falling = [];
+  }
+
+  private async plant(kind: (typeof KINDS)[number], trees: ReturnType<typeof plantTrees>, cuttable: boolean): Promise<void> {
     // One unit tall as loaded (prepare_model.py): its meshes, each with where it stands in the model.
     const shape = await model(kind.url, 1 / UPRIGHT);
     shape.updateMatrixWorld(true);
@@ -147,6 +229,11 @@ export class Forest3D {
           s.setScalar(tall);
           m.compose(ground(tree.x, tree.y), q, s).multiply(part.at);
           mesh.setMatrixAt(i * copies + n, m);
+          if (cuttable && kind.crossed && tree.size >= 1) {
+            const parts = this.edgeTrees.get(tree) ?? [];
+            parts.push({ mesh, index: i * copies + n, rest: m.clone() });
+            this.edgeTrees.set(tree, parts);
+          }
           mesh.setColorAt(i * copies + n, c.setRGB(tint, tint * (0.95 + chance(tree.x, tree.y, 11) * 0.1), tint));
         }
       });

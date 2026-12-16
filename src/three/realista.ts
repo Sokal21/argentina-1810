@@ -63,8 +63,7 @@ export const LOOKS: Record<string, { url: string; drawn: number; blow?: { clip: 
     call: { clip: 'grito', time: KINDS.capitan.call.time } },
   // The frontier soldier of 1879 (Tripo from turnaround A, 27 October 2026), as tall as the fusiliers:
   // the fusilier's musket clips, and his bayonet thrust landing at frame 22 of 62 (Mixamo's Bayonet Stab).
-  // His run (Mixamo's Running) as he hunts her, and under his bayonet charge: the thrust held drawn back
-  // (frame 10) while he gathers himself, its point put out as he goes, thrust as he reaches her.
+  // Walk during the approach, run through the charge and plant the feet for the last step.
   frontera: { url: 'frontera/3d/soldado_animado.glb', drawn: 78, blow: { clip: 'bayoneta', lands: 22 / 62, hit: KINDS.frontera.blow.hit }, run: 'carrera',
     lunge: { clip: 'bayoneta', wind: 10 / 62, lands: 22 / 62, point: 0.2, ...KINDS.frontera.lunge } },
   // The plague-dead soldier (docs/personajes/apestado.md): Mixamo's zombie clips, his stench about him;
@@ -169,6 +168,16 @@ export interface Royalist {
 
 let loading: Promise<THREE.Group> | null = null;
 
+// The capture returns to guard by frame 36. Keep the extended pose at the
+// gameplay hit, with a moving anticipation instead of freezing it mid-run.
+function frontierPose(t: number, hit: number, duration: number): number {
+  const ease = THREE.MathUtils.smoothstep;
+  const draw = hit - .24;
+  if (t < draw) return 12 / 62 * ease(t, 0, draw);
+  if (t < hit) return (12 + 10 * ease(t, draw, hit)) / 62;
+  return (22 + 14 * ease(t, hit, duration)) / 62;
+}
+
 class Figure {
   readonly body: THREE.Group;
   private readonly motion: Motion;
@@ -191,6 +200,7 @@ class Figure {
   }));
   private facing = 0;
   private going = 0;
+  private running = false;
   private was = { x: 0, y: 0 };
   /** How long since his last shot, while its clip still plays. */
   private fired: number | null = null;
@@ -302,8 +312,13 @@ class Figure {
     if (alive(mode) && !alive(this.modeWas ?? 'stand')) { this.blood.clear(this.id); this.buried = false; }
     if (mode === 'aim') this.down = true;
     else if (mode === 'walk') this.down = false;
+    const frontier = this.look === LOOKS.frontera;
+    // Keep a full stride through the charge, then let the planted pose take over.
+    const charging = mode === 'lunge' && this.look?.lunge &&
+      t >= this.look.lunge.charge && t < this.look.lunge.hit - 0.12;
     // Keeping after her as he swings, his feet run under his blow rather than slide.
-    if ((mode === 'blow' || mode === 'lunge') && this.look?.run && this.going > 20) m.legs(this.look.run, this.runReach ? Math.max(0.35, this.going / this.runReach) : 1);
+    if (frontier && charging && over > 20 && this.runReach) m.legs('carrera', Math.min(1.7, over / this.runReach));
+    else if (!frontier && (mode === 'blow' || mode === 'lunge') && this.look?.run && this.going > 20) m.legs(this.look.run, this.runReach ? Math.max(0.35, this.going / this.runReach) : 1);
     else m.legs(null);
     if (mode === 'dying') m.play('muerte', { once: true, afresh, blend: 0.08 });
     else if (mode === 'gone') m.play('muerte', { once: true });
@@ -335,7 +350,8 @@ class Figure {
       // At the pace that lands his blow when his brain does.
       const { clip, lands, hit } = this.look.blow;
       // Eased in from his guard: the clip begins with the weapon already dropped back to be swung.
-      m.play(clip, { once: true, pace: (lands * m.seconds(clip)) / hit, afresh, blend: 0.2 });
+      if (frontier) m.hold(clip, frontierPose(t, hit, KINDS.frontera.blow.time), { blend: .16, afresh });
+      else m.play(clip, { once: true, pace: (lands * m.seconds(clip)) / hit, afresh, blend: 0.2 });
     } else if (mode === 'lunge' && this.look?.charge && KINDS.apestado.lunge) {
       // Roaring, then running at her, then his swipe landing as he reaches her.
       const { roar, run, blow, lands, swing } = this.look.charge, { charge, hit } = KINDS.apestado.lunge;
@@ -352,7 +368,8 @@ class Figure {
       // Held drawn back while he gathers himself, his point put out as he is about to go, held out as he
       // slides in, and the thrust played out from there once he has reached her.
       const { clip, wind, lands, point, charge, hit } = this.look.lunge;
-      if (t < hit) m.hold(clip, wind + (lands - wind) * Math.min(1, Math.max(0, (t - charge + point) / point)), { blend: 0.2 });
+      if (frontier) m.hold(clip, frontierPose(t, hit, this.look.lunge.time), { blend: .16, afresh });
+      else if (t < hit) m.hold(clip, wind + (lands - wind) * Math.min(1, Math.max(0, (t - charge + point) / point)), { blend: 0.2 });
       else m.play(clip, { once: true });
       // A cloud as he pushes off; sliding in, each boot tears up the ground behind him; a last burst
       // from each as he stops to thrust.
@@ -382,6 +399,14 @@ class Figure {
       const { clip, up } = this.look.rises;
       if (t < RISE.warn) m.hold(clip, 0, { afresh });
       else m.play(clip, { once: true, lasts: up, afresh: t - dt < RISE.warn, blend: 0 });
+    }
+    else if (frontier && (mode === 'walk' || mode === 'escape')) {
+      // Hysteresis keeps small changes of speed from restarting the gait.
+      this.running = this.going > (this.running ? 112 : 134);
+      const speed = this.running ? this.runReach : this.reach;
+      m.play(this.running ? 'carrera' : 'caminata_mixamo', {
+        pace: speed ? Math.max(.32, this.going / speed) : 1, blend: .18,
+      });
     }
     else if ((mode === 'walk' || mode === 'escape') && this.look?.run) m.play(this.look.run, { pace: this.runReach ? Math.max(0.35, this.going / this.runReach) : 1 });
     else if (mode === 'walk' || mode === 'escape') m.play(this.look?.walk ?? 'caminata_mixamo', { pace: this.reach ? Math.max(0.35, this.going / this.reach) : 1 });

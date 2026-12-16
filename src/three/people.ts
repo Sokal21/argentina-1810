@@ -1,12 +1,16 @@
 import * as THREE from 'three';
 import type { WorldMap } from '../world/zones';
 import { middle } from '../world/zones';
+import type { Wind } from './wind';
 import { asks } from './asks';
 import { MODELS } from './buildings';
 import { figure, model, type Dress } from './figure';
+import { blanket, BLANKET_HEIGHT } from './blanket';
+import { Dust } from './dust';
 import { Motion } from './motion';
 import { brokenWheel } from './wheel';
 import { seenThrough } from './xray';
+import { ISO_Y } from '../machi/data';
 import { ground, UPRIGHT } from './space';
 
 // Those standing about a map: whoever has a model of their own, breathing where they stand; the
@@ -85,7 +89,134 @@ export class People {
   /** How high over the ground each stands' line is said, by where they stand on the 2D ground. */
   private readonly heads: { at: { x: number; y: number }; over: number }[] = [];
 
-  constructor(map: WorldMap) {
+  stampFelt?: () => void;
+  private motherGaze?: (dt: number, target?: { x: number; y: number }) => void;
+  private animateChief?: (dt: number, distance: number) => void;
+
+  constructor(map: WorldMap, wind?: Wind) {
+    if (map.mother) this.group.add(blanket(map.mother));
+    const residents = [
+      { at: map.mother, who: 'madre', name: 'Madre e hija', file: 'abrazo', idle: 'Arrullo', drawn: 60, turn: -0.34, lift: BLANKET_HEIGHT },
+      { at: map.chief, who: 'cacique', name: 'Cacique', file: 'duelo', idle: 'Duelo', drawn: 90, turn: 0.22, lift: 0 },
+    ];
+    for (const { at, who, name, file, idle, drawn, turn, lift } of residents) {
+      if (!at) continue;
+      this.heads.push({ at, over: drawn * UPRIGHT + OVER });
+      void model(`gente/3d/${who}/${file}.glb`, drawn).then(body => {
+        body.name = name;
+        body.userData.gait = 'still';
+        body.position.copy(ground(at.x, at.y, lift));
+        body.rotation.y = turn;
+        const motion = new Motion(body);
+        motion.play(idle);
+        this.moving.push({ who, body, motion, reach: 0, at, idle, still: false, next: Infinity });
+        this.group.add(body);
+        if (who === 'madre') {
+          const head = body.getObjectByName('CabezaMadre')!;
+          const eyeMeshes = ['OjoDMesh', 'OjoIMesh'].map(name => body.getObjectByName(name)!);
+          const torso = body.getObjectByName('Abrazo')!;
+          const shoulders = new THREE.Group();
+          torso.parent!.add(shoulders);
+          shoulders.add(torso);
+          const eyes = ['OjoD', 'OjoI'].map(name => body.getObjectByName(name)!);
+          const { damp, clamp, smoothstep } = THREE.MathUtils;
+          let attention = 0, turnTo = 0, pitch = 0;
+          this.motherGaze = (dt, target) => {
+            const looking = !!target;
+            attention = damp(attention, looking ? 1 : 0, looking ? 7 : 4, dt);
+            if (target) {
+              const dx = target.x - at.x, dz = (target.y - at.y) / ISO_Y;
+              // Do not whip around when Inti crosses behind the seated figure.
+              const ahead = Math.max(12, dz);
+              const azimuth = Math.atan2(dx, ahead) - turn;
+              turnTo = damp(turnTo, clamp(azimuth, -1.04, 1.10), 8, dt);
+              const eyeHeight = ground(target.x, target.y, 73 * UPRIGHT).y - body.position.y - 0.84 * body.scale.y;
+              pitch = damp(pitch, clamp(Math.atan2(eyeHeight, Math.hypot(dx, dz)), -0.08, 0.26), 7, dt);
+            }
+            // The mother starts with her face inclined toward her daughter.
+            shoulders.rotation.y = 0.46 * turnTo * attention;
+            head.rotation.set(-(0.36 + pitch) * attention, (0.54 * turnTo - 0.16) * attention,
+              0.27 * attention, 'YXZ');
+            const open = smoothstep(attention, 0.22, 0.7);
+            for (const eye of eyes) eye.scale.y = Math.max(0.001, open);
+            for (const mesh of eyeMeshes) mesh.visible = open > 0.01;
+          };
+          this.motherGaze(0);
+        }
+        if (who === 'cacique') {
+          const head = body.getObjectByName('Mirada')!, cloth = body.getObjectByName('Poncho')!;
+          const neck = head.quaternion.clone(), shoulder = cloth.quaternion.clone();
+          const arm = body.getObjectByName('BrazoIzq')!, elbow = body.getObjectByName('CodoIzq')!;
+          const armRest = arm.quaternion.clone(), elbowRest = elbow.quaternion.clone();
+          const leg = ['Muslo', 'Rodilla', 'Bota'].map(name => {
+            const bone = body.getObjectByName(name)!;
+            return { bone, rest: bone.quaternion.clone() };
+          });
+          const dust = new Dust();
+          this.group.add(dust.group);
+          let attention = 0, elapsed = Infinity, ready = true;
+          // Keep breathing on the chest bone, with a separate pivot for the weight transfer.
+          const chest = body.getObjectByName('Pecho')!;
+          const waist = new THREE.Group();
+          const pivot = chest.position.clone();
+          waist.position.copy(pivot);
+          chest.parent!.add(waist);
+          const offset = new THREE.Group();
+          offset.position.copy(pivot).negate();
+          waist.add(offset);
+          offset.add(chest);
+          const impact = 0.68;
+          const angles = [-1.04, 1.99, -0.95];
+          const { smoothstep, clamp } = THREE.MathUtils;
+          this.animateChief = (dt, distance) => {
+            if (distance > 255) ready = true;
+            if (ready && distance <= 175 && elapsed > 1.5) {
+              elapsed = 0;
+              ready = false;
+            }
+            dust.update(dt);
+            const landed = elapsed < impact && elapsed + dt >= impact;
+            elapsed += dt;
+            const shift = smoothstep(elapsed, 0, 0.23) - smoothstep(elapsed, 0.55, impact);
+            const brace = smoothstep(elapsed, 0, 0.13) - smoothstep(elapsed, 0.13, 0.32);
+            // Hold the knee high, then accelerate into contact without easing out.
+            const drop = clamp((elapsed - 0.56) / (impact - 0.56), 0, 1);
+            const lift = smoothstep(elapsed, 0.13, 0.41) * Math.sqrt(1 - drop ** 3);
+            const recoil = smoothstep(elapsed, 0.57, impact + 0.04) - smoothstep(elapsed, 0.82, 1.23);
+            const snap = smoothstep(elapsed, impact, 0.74) - smoothstep(elapsed, 0.74, 0.97);
+            waist.rotation.set(0.10 * brace - 0.09 * lift + 0.22 * recoil,
+              -0.12 * shift + 0.09 * recoil, 0.18 * shift - 0.07 * recoil);
+            waist.position.y = pivot.y - 0.025 * brace - 0.055 * snap - 0.023 * recoil;
+            if (landed) {
+              const foot = body.localToWorld(new THREE.Vector3(0.15, 0.015, 0.06));
+              dust.kick(foot, new THREE.Vector3(1, 0, 0), 2.2);
+              dust.kick(foot, new THREE.Vector3(-1, 0, 0), 2.2);
+              this.stampFelt?.();
+            }
+            leg.forEach(({ bone, rest }, i) => {
+              bone.quaternion.copy(rest);
+              bone.rotateX(angles[i] * lift);
+            });
+            attention = THREE.MathUtils.damp(attention, 1 - THREE.MathUtils.smoothstep(distance, 110, 210), 4, dt);
+            head.quaternion.copy(neck);
+            head.rotateX(-0.14 - 0.13 * attention - 0.10 * recoil + 0.09 * snap);
+            // Lead with the shoulder. The forearm follows and settles after the boot lands.
+            const open = smoothstep(elapsed, 0.09, 0.48) - smoothstep(elapsed, 0.62, 1.14);
+            const follow = smoothstep(elapsed, 0.22, 0.58) - smoothstep(elapsed, 0.75, 1.35);
+            arm.quaternion.copy(armRest);
+            arm.rotateZ(0.055 + 0.28 * open + 0.04 * recoil);
+            arm.rotateX(0.08 * shift - 0.05 * recoil);
+            elbow.quaternion.copy(elbowRest);
+            elbow.rotateX(-0.07 - 0.20 * follow - 0.08 * snap);
+            elbow.rotateZ(0.06 * follow);
+            cloth.quaternion.copy(shoulder);
+            const gust = wind?.gust(body.position.x, body.position.z) ?? 0;
+            cloth.rotateZ(0.22 * gust);
+            cloth.rotateX(0.092 * gust + 0.30 * lift - 0.18 * snap + 0.09 * recoil);
+          };
+        }
+      });
+    }
     for (const { who, plot, faces, inside } of map.people ?? []) {
       const dress = DRESSES[who];
       if (!dress || inside) continue;
@@ -189,7 +320,7 @@ export class People {
     one.motion.update(dt);
   }
 
-  update(dt: number, near?: { x: number; y: number }): void {
+  update(dt: number, near?: { x: number; y: number }, speaker?: { x: number; y: number }): void {
     this.time += dt;
     // The sign over each who may be talked to, faded in and out; gone once whoever comes is near
     // enough to talk (the sign of what F does says the rest).
@@ -210,6 +341,13 @@ export class People {
         one.back = undefined;
       }
       one.motion.update(dt);
+      if (one.who === 'madre') {
+        const speaking = speaker && one.at.x === speaker.x && one.at.y === speaker.y;
+        this.motherGaze?.(dt, speaking ? near : undefined);
+      }
+      if (one.who === 'cacique') {
+        this.animateChief?.(dt, near ? Math.hypot(near.x - one.at.x, 2 * (near.y - one.at.y)) : Infinity);
+      }
     }
   }
 }

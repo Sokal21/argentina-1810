@@ -1,5 +1,5 @@
 import { chance } from './chance';
-import { letterAt, PLOT_H, PLOT_W, reachOf, type WorldMap } from './zones';
+import { banks, letterAt, PLOT_H, PLOT_W, reachOf, zoneAt, type Clearing, type WorldMap } from './zones';
 
 // Where a map's trees stand. Nobody places them one by one: the country too
 // thick to cross is walled with great trees where it meets the ground people
@@ -76,6 +76,38 @@ function depths(map: WorldMap): number[][] {
   return far;
 }
 
+// Clumps follow the curved lawn. Leave a gap between each pair of tall crowns
+// and keep the foreground low enough to see Inti approaching either trail.
+function campTrees(c: Clearing, young: number, random: () => number, trees: Tree[]) {
+  for (const side of [-1, 1]) {
+    let lastX = c.x, lastY = c.y - c.radiusY, spacing = random() * 60;
+    for (let n = 0; n <= 360; n++) {
+      const t = -Math.cos(Math.PI * n / 360);
+      const { left, right } = banks(c, t);
+      const x = side < 0 ? left : right, y = c.y + t * c.radiusY;
+      if (Math.hypot(x - lastX, 2 * (y - lastY)) < spacing) continue;
+      lastX = x;
+      lastY = y;
+      spacing = 46 + random() * 100;
+      const count = 2 + Math.floor(random() * 4);
+      for (let j = 0; j < count; j++) {
+        const depth = 10 + j * 67 + random() * 41;
+        const ty = y + t * depth * 0.5;
+        const slice = (ty - c.y) / c.radiusY;
+        const bounds = banks(c, slice);
+        const tx = x + side * (depth * Math.sqrt(1 - t * t) + random() * 50 - 25);
+        if (Math.abs(slice) <= 1 && tx >= bounds.left && tx <= bounds.right) continue;
+        if (Math.abs(ty - c.y - 112) < 58 && Math.abs(tx - c.x) > 1100) continue;
+        const front = t > 0.12;
+        const adult = front ? j === 0 && t > 0.6 && random() < 0.25 : j < 3 && random() < 0.46;
+        const size = front && adult ? 0.84 + random() * 0.48 : front ? 0.38 + random() * 0.65 + j * 0.15
+          : adult ? 0.88 + random() * 1.33 : 0.64 + random() * 1.6;
+        trees.push({ x: tx, y: ty, kind: adult ? 0 : young, size, flipped: random() < 0.5 });
+      }
+    }
+  }
+}
+
 /** Every tree of a map, the same each time for the same map. `kinds` is how many drawings there are. */
 export function plantTrees(map: WorldMap, kinds: number, seed = 1): Tree[] {
   const trees: Tree[] = [];
@@ -106,6 +138,40 @@ export function plantTrees(map: WorldMap, kinds: number, seed = 1): Tree[] {
   // A plot of thick country next to a clearing: young trees along each side of it that meets the
   // clearing, right at the edge (the youngest drawing, if there are several).
   const young = kinds > 1 ? 1 : 0;
+  // Follow the same banks as movement. Sample by distance so the trees stay close
+  // around tight bends. Leave the four trees that fall at the northern pass together.
+  for (const { clearing: c } of Object.values(map.zones)) {
+    if (!c) continue;
+    let i = 0;
+    const random = () => chance(c.x, i++, seed + 830);
+    if (c.camp) { campTrees(c, young, random, trees); continue; }
+    for (const dx of [-98, -33, 33, 98]) {
+      trees.push({ x: c.x + dx + random() * 12 - 6, y: c.y - c.radiusY - 6,
+        kind: young, size: 1.15 + 0.32 * random(), flipped: random() < 0.5 });
+    }
+    for (const side of [-1, 1]) {
+      let lastX = c.x, lastY = c.y - c.radiusY, spacing = 135;
+      for (let n = 1; n <= 240; n++) {
+        const t = -Math.cos(n * Math.PI / 240);
+        const { left, right } = banks(c, t);
+        const x = side < 0 ? left : right, y = c.y + c.radiusY * t;
+        if (Math.hypot(x - lastX, (y - lastY) * PLOT_W / PLOT_H) < spacing) continue;
+        lastX = x;
+        lastY = y;
+        spacing = 35 + random() * 34;
+        const foreground = t > 0.25;
+        const low = foreground ? 0.46 : 1.05;
+        for (let layer = 0; layer < 3; layer++) {
+          const out = 6 + random() * 20 + layer * (64 + 45 * random());
+          const tx = x + side * out;
+          const ty = y + t * out * PLOT_H / PLOT_W;
+          if (Math.abs(tx - c.x) <= 132 && t < 0) continue;
+          const size = low + random() * (foreground ? 0.44 : 0.88) + layer * (foreground ? 0.23 : 0.6);
+          trees.push({ x: tx, y: ty, kind: !foreground && random() < 0.32 ? 0 : young, size, flipped: random() < 0.5 });
+        }
+      }
+    }
+  }
   const edge = (col: number, row: number) => {
     let n = 0;
     const tree = (x: number, y: number, size: number) => {
@@ -129,7 +195,7 @@ export function plantTrees(map: WorldMap, kinds: number, seed = 1): Tree[] {
     }
   };
   const touches = (col: number, row: number) => {
-    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (open(col + dc, row + dr)) return true;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (open(col + dc, row + dr) && !map.zones[map.plots[row + dr][col + dc]].clearing) return true;
     return false;
   };
   // A round clearing (map.round) has its edge marked along its circle instead, and the monte about it (BELT).
@@ -190,5 +256,8 @@ export function plantTrees(map: WorldMap, kinds: number, seed = 1): Tree[] {
       if (d === 1 && chance(col, row, seed + 6) < TWICE) plant(col, row, WALL, 2);
     }
   }));
+  // Leave the front of the mound open, including the path to its steps.
+  const hill = map.arrayan;
+  if (hill) return trees.filter(t => !zoneAt(map, t.x, t.y)?.clearing && Math.hypot((t.x - hill.x) / 340, (t.y - hill.y) / 160) > 1);
   return trees;
 }

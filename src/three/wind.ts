@@ -126,6 +126,16 @@ export class Wind {
     for (let i = 0; i < count; i++) this.uniforms.nearbyXZ.value[i].set(close[i].x, close[i].y / ISO_Y);
   }
 
+  // CPU counterpart of gustAt for articulated cloth, including its shadow.
+  gust(x: number, z: number): number {
+    const u = this.uniforms, dir = u.windDir.value, t = u.windTime.value;
+    const along = x * dir.x + z * dir.y, across = -x * dir.y + z * dir.x;
+    const phase = along * 0.014 - t * 2.1 + Math.sin(across * 0.015 + t * 0.46);
+    const front = THREE.MathUtils.smoothstep(Math.sin(phase), -0.75, 0.93);
+    return u.windPower.value * (0.12 + 0.82 * front * front
+      + 0.13 * Math.sin(phase * 2.35 + across * 0.037) + 0.09 * Math.sin(along * 0.074 - t * 3.7));
+  }
+
   apply(look: Look, seconds: number): void {
     const u = this.uniforms;
     u.windTime.value = seconds;

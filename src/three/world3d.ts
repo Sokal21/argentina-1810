@@ -25,6 +25,9 @@ import { Battery3D } from './battery';
 import type { Blast, Mark } from '../tropa/battery';
 import { ground, heading, onTheGround, UPRIGHT } from './space';
 import { Cart } from './cart';
+import { Yards } from './yards';
+import { placeRukas } from './ruka';
+import { Arrayan } from './arrayan';
 import { Forest3D } from './forest';
 import { IntiFigure } from './inti';
 import { NahuelFigure } from './nahuel';
@@ -69,6 +72,9 @@ const CART_TURN = 2.5;
 type Chonchon = { readonly mind: ChonchonBrain; readonly struck: number; readonly burning: number };
 
 export class World3D {
+  readonly forest: Forest3D;
+  private readonly yards?: Yards;
+  private readonly arrayan?: Arrayan;
   readonly view: View;
   private readonly prints: Footprints;
   private readonly tracks: ActorTracks;
@@ -145,6 +151,10 @@ export class World3D {
     // The look's panel, while developing: L, since P shows the game's collision boxes.
     if (import.meta.env.DEV) mountPanel(this.view, { key: 'KeyL', hidden: true });
     const country = raiseCountry(map);
+    if (map.arrayan) {
+      this.arrayan = new Arrayan(map.arrayan, country.wind);
+      this.view.scene.add(this.arrayan.group);
+    }
     this.houses = country.houses;
     if (this.hero instanceof CabralFigure) this.prints = this.hero.leaveTracks(country.soil, this.houses);
     else {
@@ -154,7 +164,16 @@ export class World3D {
     this.tracks = new ActorTracks(this.prints);
     country.soil.reflections.excluded.add(this.tracks.shadows);
     this.plants = country.plants;
-    this.people = new People(map);
+    if (map.chief) this.plants.push({ ...map.chief, hw: 16, hh: 9 });
+    if (map.mother) this.plants.push({ ...map.mother, hw: 22, hh: 12 });
+    if (map.hearth) this.plants.push({ ...map.hearth, hw: 39, hh: 20 });
+    if (map.rukas?.length) {
+      this.yards = new Yards(map.rukas);
+      this.view.scene.add(this.yards.group);
+      this.plants.push(...placeRukas(this.view.scene, map.rukas), ...this.yards.obstacles);
+    }
+    this.people = new People(map, country.wind);
+    this.people.stampFelt = () => this.view.jolt(0.11, 2, true);
     this.strewn = new Strewn(map);
     this.view.wind = country.wind;
     this.view.soil = country.soil;
@@ -175,7 +194,7 @@ export class World3D {
     }
     this.sign.style.cssText = "opacity:0;transition:opacity 0.25s;position:fixed;left:0;top:0;z-index:12;pointer-events:none;width:max-content;max-width:300px;text-align:center;font:16px/1.25 'Silkscreen',ui-monospace,monospace;color:#f0e3c4;text-shadow:0 2px 0 #14110f,0 0 6px #14110f;transform:translate(-50%,-100%)";
     document.body.appendChild(this.sign);
-    const forest = new Forest3D(map, country.soil, country.wind);
+    const forest = this.forest = new Forest3D(map, country.soil, country.wind);
     // The sun's shadows are reckoned only as high as the tallest thing on this map (a man, at least).
     this.view.tallest = Math.max(120, country.tallest, forest.tallest);
     this.view.scene.add(country.group, forest.group, ...(this.nahuel ? [this.nahuel.group] : []), ...(this.orbs ? [this.orbs.group] : []), ...(this.lightning ? [this.lightning.group] : []), ...(this.healing ? [this.healing.group] : []), ...(this.calling ? [this.calling.group] : []), this.people.group, this.strewn.group, this.errands.group, this.hero.group, ...(this.hero instanceof IntiFigure ? [this.hero.around] : []), this.royalists.group, this.marks.group, this.lockRing.group);
@@ -298,9 +317,12 @@ export class World3D {
   private hud3d: Hud3D | null = null;
 
   /** Shows the HUD in the world, made the first time in the look given, with what the game reads now. */
+  prepareHud(look: HudLook): Hud3D {
+    return this.hud3d ??= new Hud3D(look, this.view.renderer.domElement);
+  }
+
   hud(look: HudLook, reading: HudReading, dt: number): void {
-    this.hud3d ??= new Hud3D(look, this.view.renderer.domElement);
-    this.hud3d.read(reading, dt, this.view.look);
+    this.prepareHud(look).read(reading, dt, this.view.look);
   }
 
   /** The ring under whom he is locked onto with the gamepad (R3), on the 2D ground; or none. */
@@ -418,7 +440,7 @@ export class World3D {
     // A house he is within has its roof lifted off.
     darkenRooms();
     for (const house of this.houses) house.update(dt, c);
-    this.people.update(dt, c);
+    this.people.update(dt, c, this.said?.at);
     this.errands.update(dt);
     shadeRooms();
     // His rage, about him and over the whole picture: eased in, and out as it ends.
@@ -657,8 +679,14 @@ export class World3D {
     return onTheGround(this.caster.ray);
   }
 
+  get treeReady() { return !this.arrayan || this.arrayan.ready; }
+
   /** Draws the world with a spot of the 2D ground in the middle of the screen. */
-  draw(centre: Vec, dt: number): void {
+  draw(centre: Vec, dt: number, rebirth = 1): void {
+    this.arrayan?.update(dt, centre, rebirth);
+    if (this.arrayan) this.hero.group.visible = rebirth >= .31;
+    this.yards?.update(dt, centre);
+    this.forest.update(dt);
     this.view.follow(ground(centre.x, centre.y), dt);
     // The trees between the camera and whoever plays are opened about them.
     Forest3D.seeThrough(this.hero.position.clone().setY(this.hero.position.y + 40), this.view.camera, this.view.sunward);

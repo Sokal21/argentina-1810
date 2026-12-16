@@ -28,7 +28,7 @@ const CLIPS = {
  * walks left and right are not used: walking while she casts she walks ahead or back, whichever turns
  * her legs least from her body, as Cabral does.
  */
-const LEG_TURN = 12;
+const LEG_TURN = 19;
 /** How much less one way of walking must turn her legs than the other before she changes to it. */
 const LEG_SWAP = 0.3;
 /** How tall she is drawn, in sprite pixels: as in the gallery. */
@@ -70,11 +70,14 @@ const SICK = { low: 0.12, high: 0.4, beat: 5 };
 /** How long her call to the lightning is shown, in seconds. */
 const STRIKE_TIME = 0.9;
 /** How fast she turns, per second; how quickly what she is taken to go at follows how fast she goes. */
-const TURN = 14, SETTLE = 10;
+const TURN = 23, SETTLE = 16;
+// Exponential damping keeps quick turns continuous even on slower frames.
+const follow = (dt: number, rate: number) => 1 - Math.exp(-dt * rate);
 /** The slowest her run or walks are played, as a share of their own pace. */
 const LEAST_PACE = 0.35;
 
 export class IntiFigure {
+  rebirth = 1;
   readonly group = new THREE.Group();
   private shaped: THREE.Group | null = null;
   private motion: Motion | null = null;
@@ -183,7 +186,7 @@ export class IntiFigure {
     const { from, fallen, dashTime } = doing;
     const moved = { x: c.x - from.x, y: c.y - from.y };
     const over = along(moved.x, moved.y).length() / Math.max(dt, 1e-3);
-    this.going += (over - this.going) * Math.min(1, dt * SETTLE);
+    this.going += (over - this.going) * follow(dt, SETTLE);
     const walking = Math.hypot(moved.x, moved.y) > 0.01;
     const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
     this.striking = Math.max(0, this.striking - dt);
@@ -193,15 +196,16 @@ export class IntiFigure {
     const look = this.aim ? Math.atan2(this.aim.x, this.aim.y) : c.steer ? Math.atan2(c.steer.x, c.steer.y) : Math.atan2(c.faces.x, c.faces.y);
     if (!fallen && !c.isChanneling && this.striking === 0) {
       const want = casting || (this.locked && this.aim) ? look : walking ? heading(moved.x, moved.y) : null;
-      if (want !== null) this.facing += wrap(want - this.facing) * Math.min(1, dt * TURN);
+      if (want !== null) this.facing += wrap(want - this.facing) * follow(dt, TURN);
     }
     const motion = this.motion;
     if (motion) {
       let legs = 0;
       // Just up from her slide, whatever comes next blends in slowly from it.
-      const out = this.sinceDash < SLIDE.blendOut ? { blend: SLIDE.blendOut } : {};
+      const out = { blend: this.sinceDash < SLIDE.blendOut ? SLIDE.blendOut : walking ? 0.12 : 0.18 };
       const paced = (name: string) => ({ pace: this.reach[name] ? Math.max(LEAST_PACE, this.going / this.reach[name]) : 1, ...out });
-      if (fallen) motion.play(CLIPS.death, { once: true, afresh: !this.wasFallen });
+      if (this.rebirth < .97) motion.hold('renacer', THREE.MathUtils.clamp((this.rebirth - .32) / .65, 0, 1));
+      else if (fallen) motion.play(CLIPS.death, { once: true, afresh: !this.wasFallen });
       else if (c.isDashing) motion.hold(CLIPS.dash, Math.min(1, this.dashed / dashTime) * SLIDE.until, { afresh: !(this.wasDashing && this.dashSeen === c.dashes), blend: 0.05 });
       else if (this.sinceDash < SLIDE.settle && !c.isAttacking) motion.hold(CLIPS.dash, SLIDE.until);
       else if (c.channelling === 'call') motion.play(CLIPS.call, { once: true, lasts: NAHUEL.call, afresh: !this.wasChanneling, blend: 0.08 });
@@ -224,7 +228,7 @@ export class IntiFigure {
       motion.update(dt);
       for (const bone of [pelvis, ...this.upper.map(u => u.bone)]) if (bone) this.asLeft.set(bone, bone.quaternion.clone());
       // Her legs turned from her pelvis, about the upright.
-      this.legTurn += wrap(legs - this.legTurn) * Math.min(1, dt * LEG_TURN);
+      this.legTurn += wrap(legs - this.legTurn) * follow(dt, LEG_TURN);
       if (pelvis?.parent && Math.abs(this.legTurn) > 1e-3) {
         const up = new THREE.Vector3(0, 1, 0).applyQuaternion(pelvis.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
         pelvis.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(up, this.legTurn));

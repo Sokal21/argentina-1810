@@ -1,0 +1,24 @@
+{
+  "type": "multiview_to_model",
+  "status": "success",
+  "progress": 100,
+  "input": {
+    "pbr": false,
+    "delight": false,
+    "texture": true,
+    "export_uv": true,
+    "face_limit": 8000,
+    "model_version": "v3.1-20260211",
+    "texture_quality": "standard",
+    "texture_version": "v3.5-20260815",
+    "geometry_quality": "standard"
+  },
+  "currency": "USD",
+  "task_id": "c9ec5936-152d-4872-91e9-e8b69ce1d076",
+  "created_at": "2026-12-15T22:48:17.705405Z",
+  "completed_at": "2026-12-15T22:49:22.398824Z",
+  "credits_consumed": 30,
+  "cost_amount": "0.30",
+  "files_expire_at": "2026-12-23T00:00:00Z",
+  "files_expired": false
+}

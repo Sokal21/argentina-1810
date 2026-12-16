@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from './loadModel';
 
 // The title's name and its Sol de Mayo in 3D: each modelled in Blender on the pixel art it was
 // drawn as (tools/blender/model_emblem.py: its outline a dark slab, its gold standing forward,
@@ -53,7 +53,7 @@ export class TitleEmblem {
     const key = new THREE.DirectionalLight('#ffd9a0', 0.9);
     key.position.set(-0.5, 0.8, 1);
     this.scene.add(key);
-    void new GLTFLoader().loadAsync(url).then(({ scene }) => {
+    void loadModel(url).then(({ scene }) => {
       scene.traverse(node => {
         if (!(node instanceof THREE.Mesh)) return;
         // Its own materials (the drawing on its face, gold or dark red on its sides), the drawing's pixels kept.

@@ -253,6 +253,8 @@ export interface Kit {
   melee?: Melee;
   /** Set for a character who does not walk at SPEED: sprite pixels per second. */
   speed?: number;
+  /** Movement is independent of aim and visual pivots, including while sprinting. */
+  freeMovement?: boolean;
   /** Set for a character who keeps another share of their speed than ATTACK_SLOW while attacking. */
   attackSlow?: number;
   /** Set for a character whose dash is not the usual length: seconds it lasts and ground it covers. */
@@ -419,5 +421,9 @@ export const CABRAL: Kit = {
   speed: 84,
 };
 
+export const INTI_3D: Kit = {
+  ...INTI, speed: 138, freeMovement: true, attackSlow: 0.75,
+  dash: { time: 1, distance: 200 },
+};
 export const KITS = { inti: INTI, cabral: CABRAL };
 export type Hero = keyof typeof KITS;

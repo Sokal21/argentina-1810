@@ -420,7 +420,7 @@ export class MachiController {
     this.retreating = !!this.snappedAim && RETREAT_BELOW >
       (vx * this.snappedAim[0] + vy * this.snappedAim[1]) / Math.hypot(...this.snappedAim);
     const pivot = this.turn && this.turn.table[this.turn.key];
-    if (this.turn && pivot && pivot.pivot) {
+    if (!this.kit.freeMovement && this.turn && pivot && pivot.pivot) {
       const p = this.turn.t / turnLength(pivot);
       if (p >= PIVOT_STOP) {
         const k = Math.sqrt((p - PIVOT_STOP) / (1 - PIVOT_STOP));
@@ -464,7 +464,7 @@ export class MachiController {
     this.dir = { x: vx, y: vy };
     const along = vx * aim.x + vy * aim.y;
     this.retreating = along < RETREAT_BELOW;
-    const share = along >= 0 ? STEER.side + (1 - STEER.side) * along : STEER.side + (STEER.side - STEER.back) * along;
+    const share = this.kit.freeMovement ? 1 : along >= 0 ? STEER.side + (1 - STEER.side) * along : STEER.side + (STEER.side - STEER.back) * along;
     const speed = (this.kit.speed ?? SPEED) * this.pace * share * (this.attack !== null ? this.kit.attackSlow ?? ATTACK_SLOW : 1);
     this.x += vx * speed * dt;
     this.y += vy * speed * ISO_Y * dt;

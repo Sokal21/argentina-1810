@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from './loadModel';
 import { flat, joined, part, placed } from './paint';
 import { UPRIGHT } from './space';
 
@@ -70,7 +70,7 @@ const SHINE = 4;
  * stepped light and grown to their drawn height.
  */
 export async function model(url: string, drawn: number): Promise<THREE.Group> {
-  const { scene, animations } = await new GLTFLoader().loadAsync(url);
+  const { scene, animations } = await loadModel(url);
   // Its clips go with it, for whoever animates it.
   scene.animations = animations;
   const actor = !!scene.getObjectByProperty('isSkinnedMesh', true);

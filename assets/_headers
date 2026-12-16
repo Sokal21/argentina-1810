@@ -1,0 +1,5 @@
+# Only content-hashed build outputs. HTML and stable URLs still revalidate.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/packed/*
+  Cache-Control: public, max-age=31536000, immutable

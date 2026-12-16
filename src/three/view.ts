@@ -78,6 +78,9 @@ export class View {
   private readonly glow: UnrealBloomPass;
   private readonly finisher: ShaderPass;
   private readonly sun = new THREE.DirectionalLight();
+  private atCamp = false;
+  private readonly twilight = new THREE.Color('#849bc3');
+  private readonly reflectedSky = new THREE.Color('#525674');
   private readonly sky = new THREE.HemisphereLight();
   /** The way to the sun. */
   /** The way toward the sun. */
@@ -179,9 +182,7 @@ export class View {
       this.sun.shadow.map = null;
     }
     this.sunward = sunWay(look);
-    this.sky.color.set(look.skyColour);
-    this.sky.groundColor.set(look.groundColour);
-    this.sky.intensity = look.skyStrength;
+    this.applySky();
     shadeIn(look.steps, look.darkest);
     if (pixelChanged || !this.sized) this.fit();
     // The sun moved: its shadows are reckoned over the same view from where it now stands.
@@ -189,6 +190,23 @@ export class View {
   }
 
   private sized = false;
+
+  campLighting(active: boolean): void {
+    if (this.atCamp === active) return;
+    this.atCamp = active;
+    this.applySky();
+  }
+
+  private applySky(): void {
+    this.sky.color.set(this.look.skyColour);
+    this.sky.groundColor.set(this.look.groundColour);
+    this.sky.intensity = this.look.skyStrength;
+    if (this.atCamp) {
+      this.sky.intensity *= 0.8;
+      this.sky.color.lerp(this.twilight, 0.55);
+      this.sky.groundColor.lerp(this.reflectedSky, 0.65);
+    }
+  }
 
   /**
    * Screen pixels to each pixel of the world: the look's, or fewer on a small screen, so that its
@@ -340,7 +358,7 @@ export class View {
     if (this.lamps) {
       this.camera.updateMatrixWorld();
       const now = performance.now() / 1000, focus = this.sun.target.position;
-      const outside = this.lamps.update(focus, now, this.look);
+      const outside = this.lamps.update(focus, now, this.look, this.sun.castShadow);
       const canopy = this.look.adaptation && this.soil ? this.soil.canopy(focus.x, focus.z) : 0;
       const exposure = this.eye.sample(now, 1 - outside, canopy);
       this.finisher.uniforms.exposure.value = 1 + this.look.adaptation * (exposure - 1);

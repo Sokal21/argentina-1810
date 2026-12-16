@@ -19,10 +19,23 @@ interface Source {
 // a bonfire is lit. The sources stay attached to the map, including off camera.
 export class Lamps {
   readonly group = new THREE.Group();
+  private readonly hearth?: THREE.PointLight;
   private readonly pool = Array.from({ length: 4 }, () => new THREE.PointLight('#ff9b48', 0, 240, 1.2));
   private readonly sources: Source[] = [];
 
   constructor(map: WorldMap, private readonly houses: House[]) {
+    // Keep the hearth separate: sorting the pooled lights must never move its shadow.
+    if (map.hearth) {
+      const fire = this.hearth = new THREE.PointLight('#ff963d', 0, 510, 0.45);
+      fire.position.copy(ground(map.hearth.x, map.hearth.y, 62));
+      fire.shadow.mapSize.setScalar(256);
+      fire.shadow.camera.near = 6;
+      fire.shadow.camera.far = fire.distance;
+      fire.shadow.camera.updateProjectionMatrix();
+      fire.shadow.bias = -0.0005;
+      fire.shadow.normalBias = 0.6;
+      this.group.add(fire);
+    }
     if (map.buildings?.length || map.spots?.some(s => s.fire)) this.group.add(...this.pool);
     let index = 0;
     for (const b of map.buildings ?? []) {
@@ -79,7 +92,15 @@ export class Lamps {
     Object.assign(light, { fixture, bulb, house });
   }
 
-  update(centre: THREE.Vector3, time: number, look: Look): number {
+  update(centre: THREE.Vector3, time: number, look: Look, shadows = look.shadows): number {
+    if (this.hearth) {
+      const fire = this.hearth;
+      fire.intensity = 66 * look.lamps * (1 + look.flicker * (0.6 * Math.sin(time * 7) + 0.4 * Math.sin(time * 13.7)));
+      fire.castShadow = shadows && fire.intensity > 0;
+      // Skip the six cube faces once the camera moves to a combat room.
+      fire.shadow.autoUpdate = false;
+      fire.shadow.needsUpdate = fire.castShadow && fire.position.distanceToSquared(centre) < 1800 ** 2;
+    }
     let inside = 0;
     for (const house of this.houses) inside = Math.max(inside, house.interior);
     for (const source of this.sources) {

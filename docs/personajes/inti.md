@@ -209,5 +209,6 @@ Magic Pack de Mixamo para elegir en `modelos.html`. Las elegidas por el usuario:
 | Nahuel (definitiva) | `2h_magic_area_attack_02` |
 | Derrape | `derrape` (Mixamo "Running Slide") |
 | Muerte | `react_death_forward` |
+| Regreso de Küyen | `renacer` (Standing Up, cuadros 105–264, con ajuste de muñeca para el kultrún) |
 
 No reacciona a los golpes (Cabral tampoco). Falta: el kultrún y la rama de canelo como objetos en sus manos.

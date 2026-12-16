@@ -170,13 +170,21 @@ qualityButton.addEventListener('click', () => { setQuality((quality + 1) % STEPS
 
 // The music: how loud, and silenced or not, kept for next time.
 const mute = document.getElementById('mute')!, volume = document.getElementById('volume') as HTMLInputElement, volumeShown = document.getElementById('volume-shown')!;
+const titleMute = document.getElementById('title-mute')!;
 const showMusic = () => {
+  titleMute.setAttribute('aria-pressed', String(music.muted));
+  titleMute.title = music.muted ? 'Activar música' : 'Silenciar música';
   mute.textContent = music.muted ? 'Activar' : 'Silenciar';
   volume.value = String(Math.round(music.volume * 100));
   volume.disabled = music.muted;
   volumeShown.textContent = music.muted ? 'sin' : `${volume.value}%`;
 };
-mute.addEventListener('click', () => { setMusic({ muted: !music.muted }); showMusic(); });
+const toggleMusic = () => { setMusic({ muted: !music.muted }); showMusic(); };
+mute.addEventListener('click', toggleMusic);
+titleMute.addEventListener('click', event => {
+  toggleMusic();
+  if (event.detail) titleMute.blur();
+});
 volume.addEventListener('input', () => { setMusic({ volume: Number(volume.value) / 100 }); showMusic(); });
 // Once let go it gives the keyboard back to the game.
 volume.addEventListener('change', () => volume.blur());
@@ -213,7 +221,7 @@ again.addEventListener('click', () => {
 document.getElementById('resume')!.addEventListener('click', () => key('Escape'));
 const togglePause = () => {
   // There is nothing to stop until the game itself is on.
-  if (!paused && !game.scene.isActive('game')) return;
+  if (!paused && (!game.scene.isActive('game') || !document.getElementById('loading')!.hidden)) return;
   paused = !paused;
   // What it says of the controls is what there is to hand: keys, or the buttons on the screen.
   document.getElementById('keys')!.hidden = touch.on || pad.on;

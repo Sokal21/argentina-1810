@@ -1,3 +1,4 @@
+import { loadingJob } from '../loading';
 import * as THREE from 'three';
 import { model } from './figure';
 import type { Look } from './look';
@@ -38,7 +39,7 @@ export const HUD_SHAPES: Record<'inti' | 'cabral', HudShape> = {
   // Her orbs are painted domes: the glasses lie over them, a little wider, and hide them (vistas_hud.png).
   inti: {
     url: 'hud/3d/hud_inti.glb', wide: 2.15,
-    glasses: [{ x: -0.729, y: 0.631, z: 0 }, { x: 0.742, y: 0.627, z: 0 }], radius: 0.152,
+    glasses: [{ x: -0.729, y: 0.631, z: 0.035 }, { x: 0.742, y: 0.627, z: 0.035 }], radius: 0.152,
     slots: { xs: [-0.349, -0.116, 0.12, 0.36], y: 0.603, z: 0.03, size: 0.15 },
     level: { from: -0.485, to: 0.6, y: 0.307, h: 0.05, z: 0.004, number: { x: -0.56, y: 0.31, w: 0.1, h: 0.05 } },
     stamina: { from: -0.445, to: 0.535, y: 0.162, h: 0.07, z: 0.004 },
@@ -48,7 +49,7 @@ export const HUD_SHAPES: Record<'inti' | 'cabral', HudShape> = {
   // (vistas_hud_cabral.png). The box is deep and the bars lie well before it.
   cabral: {
     url: 'hud/3d/hud_cabral.glb', wide: 2.46,
-    glasses: [{ x: -0.965, y: 0.54, z: -0.225 }, { x: 0.948, y: 0.545, z: -0.225 }], radius: 0.215,
+    glasses: [{ x: -0.965, y: 0.54, z: -0.213 }, { x: 0.948, y: 0.545, z: -0.213 }], radius: 0.215,
     slots: { xs: [-0.447, -0.145, 0.153, 0.453], y: 0.552, z: -0.14, size: 0.19 },
     level: { from: -0.447, to: 0.628, y: 0.213, h: 0.07, z: 0.215, number: { x: -0.6, y: 0.21, w: 0.12, h: 0.06 } },
     stamina: { from: -0.43, to: 0.603, y: 0.097, h: 0.07, z: 0.58 },
@@ -141,12 +142,17 @@ const ORB_FRAGMENT = unlitShader(/* glsl */ `
     // How square on it faces the camera: 1 in the middle, 0 at its rim.
     float facing = max(n.z, 0.0);
     // The surface: two waves crossing, flattening as the glass empties or fills.
-    float calm = smoothstep(0.0, 0.08, level) * smoothstep(1.0, 0.92, level);
+    float calm = smoothstep(0.0, 0.08, level) * (1.0 - smoothstep(0.92, 1.0, level));
     float wave = (sin(q.x * 7.0 + time * 2.1) + 0.6 * sin(q.x * 12.0 - time * 1.4)) * 0.035 * calm;
     float top = -1.0 + 2.0 * level + wave;
     // The empty glass, dark.
     vec3 colour = vec3(0.09, 0.08, 0.07) + 0.05 * facing;
-    if (q.y < top && level > 0.0) {
+    // Keep the meniscus continuous even on a small HUD. Sample derivatives
+    // before branching, and leave the rim and the metalwork in front.
+    float depth = top - q.y;
+    float aa = max(0.0001, 0.6 * fwidth(depth));
+    if (depth > -aa && level > 0.0) {
+      vec3 emptyGlass = colour;
       // Two layers of slow cloud moving against each other, cut into bands.
       float light = 0.6 * noise(q * 2.6 + vec2(time * 0.22, -time * 0.16)) + 0.4 * noise(q * 5.2 - vec2(time * 0.19, time * 0.27));
       float pulse = 0.5 + 0.5 * sin(time * 1.7);
@@ -154,16 +160,21 @@ const ORB_FRAGMENT = unlitShader(/* glsl */ `
       if (light > 0.56 - 0.05 * pulse) colour = lit;
       if (light < 0.34) colour = mix(body, deep, 0.55);
       if (facing < 0.45) colour = deep;
-      if (top - q.y < 0.07) colour = surface;
+
       // A few pixels catch the light for an instant.
       float spark = hash(floor(q * 30.0) + floor(time * 7.0) * 17.0);
       if (spark > 0.994 && facing > 0.5) colour = mix(colour, vec3(1.0), 0.75);
+      float band = max(0.065, 2.0 * aa);
+      colour = mix(colour, surface, (1.0 - smoothstep(band-aa, band+aa, depth)) * calm);
+      colour = mix(emptyGlass, colour, smoothstep(-aa, aa, depth));
     }
     // The glass's shine, over liquid and empty alike: a broad one from the upper left, and a glint.
     vec3 sun = normalize(vec3(-0.45, 0.6, 0.66)), glint = normalize(vec3(0.55, 0.25, 0.8));
     float shine = 0.0;
     if (dot(reflect(-sun, n), vec3(0.0, 0.0, 1.0)) > 0.93) shine = 0.5;
     if (dot(reflect(-glint, n), vec3(0.0, 0.0, 1.0)) > 0.985) shine = 0.42;
+    // Keep the glass reflections from erasing the narrow surface band.
+    shine *= mix(1.0, smoothstep(0.035, 0.12, abs(depth - 0.03)), calm);
     gl_FragColor = vec4(mix(colour, vec3(1.0), shine), 1.0);
   }`);
 
@@ -255,7 +266,8 @@ export class Hud3D {
     const square = new THREE.PlaneGeometry(slots.size, slots.size);
     const hanging = new THREE.PlaneGeometry(slots.size, 1).translate(0, -0.5, 0);
     look.icons.forEach((src, i) => {
-      const map = loader.load(src);
+      const finish = loadingJob();
+      const map = loader.load(src, () => finish(), undefined, () => finish(true));
       map.minFilter = map.magFilter = THREE.NearestFilter;
       map.colorSpace = THREE.SRGBColorSpace;
       const icon = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.5 });
@@ -300,7 +312,12 @@ export class Hud3D {
       const want = Math.max(0, Math.min(1, level));
       // The first time it is simply at its level; after that it slides.
       orb.shown = Number.isNaN(orb.shown) ? want : orb.shown + (want - orb.shown) * Math.min(1, dt * this.look.settle);
-      orb.material.uniforms.level.value = orb.shown;
+      // The middle strap covers about 17% of Cabral's flask. Fill the
+      // visible spans proportionally and cross the strap smoothly in between.
+      const visible = orb.shown * .83;
+      orb.material.uniforms.level.value = this.shape === HUD_SHAPES.cabral
+        ? visible + .17 * THREE.MathUtils.smoothstep(visible, .42, .49)
+        : orb.shown;
       orb.material.uniforms.time.value = this.time;
       // The fuller it is the more it lights what holds it, breathing slowly.
       const breath = 0.5 + 0.5 * Math.sin(this.time * 1.7);

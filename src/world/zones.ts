@@ -10,7 +10,31 @@ const FORESHORTENED = PLOT_H / PLOT_W;
 /** Marks a plot nobody walks through: country too thick to cross. */
 export const WILD = '.';
 
+export interface Clearing {
+  camp?: boolean;
+  x: number;
+  y: number;
+  radiusX: number;
+  radiusY: number;
+  bend: number;
+  waist: number;
+  phase: number;
+}
+
+// A horizontal slice of a clearing, from its northern tip (-1) to its southern tip (1).
+// The centreline bends and the two banks undulate independently. Keep the entrances centred.
+export function banks(c: Clearing, t: number) {
+  const envelope = Math.max(0, 1 - t * t);
+  const centre = c.x + c.bend * Math.sin(3.5 * t + c.phase) * envelope;
+  const width = c.radiusX * Math.sqrt(envelope) * (1 - c.waist * Math.exp(-9 * t * t));
+  return {
+    left: centre - width * (1 + 0.10 * Math.sin(7 * t + c.phase)),
+    right: centre + width * (1 + 0.09 * Math.cos(9 * t - c.phase)),
+  };
+}
+
 export interface Zone {
+  clearing?: Clearing;
   name: string;
   /** Nothing hunts here. */
   safe?: boolean;
@@ -168,6 +192,12 @@ export interface Building {
 }
 
 export interface WorldMap {
+  /** Centre of the rocky mound under the camp's arrayán, in world pixels. */
+  chief?: { x: number; y: number };
+  mother?: { x: number; y: number };
+  hearth?: { x: number; y: number };
+  rukas?: { x: number; y: number; angle: number; height: number; variant: 'tripo' | 'blender'; yard: 'burnt' | 'wood' | 'sick' | 'dry' }[];
+  arrayan?: { x: number; y: number };
   name: string;
   /** The colours its ground is patched from, the same all over it. */
   ground: string[];
@@ -185,7 +215,7 @@ export interface WorldMap {
    * (along the ground, not foreshortened) of this spot, in world pixels. Its plots cover the circle;
    * of them, only the circle is walked (a clearing of plots came out a square or a diamond).
    */
-  round?: { x: number; y: number; reach: number; wobble?: number };
+  round?: { x: number; y: number; reach: number; wobble?: number; letters?: string };
   buildings?: Building[];
   /** Who can be talked to, by the name the game knows them under, and the plot each stands in. */
   people?: {
@@ -237,11 +267,19 @@ export function zoneAt(map: WorldMap, x: number, y: number): Zone | undefined {
   const letter = letterAt(map, Math.floor(x / PLOT_W), Math.floor(y / PLOT_H));
   if (letter === undefined) return undefined;
   const r = map.round;
-  if (r) {
+  if (r && (!r.letters || r.letters.includes(letter))) {
     const dx = x - r.x, dy = (y - r.y) / FORESHORTENED;
     if (Math.hypot(dx, dy) > reachOf(r, Math.atan2(dy, dx))) return undefined;
   }
-  return map.zones[letter];
+  const zone = map.zones[letter];
+  const c = zone?.clearing;
+  if (c) {
+    const t = (y - c.y) / c.radiusY;
+    if (Math.abs(t) > 1) return undefined;
+    const { left, right } = banks(c, t);
+    if (x < left || x > right) return undefined;
+  }
+  return zone;
 }
 
 /**

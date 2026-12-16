@@ -23,6 +23,20 @@
      draws only the HUD (both positioned, so drawn in the order they come, and what comes after
      them over both). */
   #world { position: fixed; inset: 0; }
+  #loading:not([hidden]) {
+    position: fixed; inset: 0; z-index: 1000; display: grid; align-content: center; justify-items: center;
+    padding: 18px; gap: 14px; text-align: center; color: #f0e3c4; font: 18px Georgia, serif;
+    background: linear-gradient(#070e1c80,#070e1ce6), url('/titulo/cabildo.png') center/cover;
+  }
+  #loading img { width: min(58vw, 43vh, 320px); }
+  #loading { box-sizing: border-box; overflow-y: auto; background-color: #070e1c; }
+  #loading-status { width: min(74vw, 360px); display: flex; justify-content: space-between; font: 13px/1.4 "Silkscreen", monospace; text-shadow: 1px 2px 0 #09080a; }
+  #loading-percent { color: #ffd586; }
+  #loading-track { width: min(74vw, 360px); padding: 3px; border: 2px solid #c99a54; background: #120e11; box-shadow: 0 0 0 2px #09080a, inset 0 0 0 1px #503921; }
+  #loading-track::before { content: ''; display: block; height: 9px; width: var(--loaded, 0%); background: linear-gradient(#fff4b0 22%, #f3bc57 22% 70%, #b86126 70%); }
+  @media (max-height: 440px) { #loading:not([hidden]) { gap: 9px; } #loading img { max-width: 36vh; } }
+  #loading-help { max-width: 26em; line-height: 1.35; }
+  #loading-help button, #loading-help input { font: inherit; color: inherit; background: #21160f; border: 2px solid #dfbd74; padding: 10px; margin: 8px 4px; max-width: 80vw; }
   #world[hidden] { display: none; }
   #world canvas { display: block; }
   #game canvas { display: block; }
@@ -111,6 +125,15 @@
   /* Twice the size where there is room: it is only crisp at multiples of 21px. */
   @media (min-width: 900px) { #start { font-size: 42px; } }
   body.title #start { display: block; }
+  #title-mute {
+    display: none; position: fixed; z-index: 20; bottom: max(16px, env(safe-area-inset-bottom));
+    right: max(16px, env(safe-area-inset-right)); width: 44px; height: 44px;
+    place-items: center; cursor: pointer; color: #f0e3c4; background: #14110fdd;
+    border: 2px solid #dfbd74; box-shadow: 0 0 0 2px #14110f, inset 0 0 0 2px #413326;
+  }
+  body.title #title-mute { display: grid; }
+  #title-mute:hover, #title-mute:focus-visible { background: #513a25; color: white; }
+  #title-mute[aria-pressed=true] .waves, #title-mute[aria-pressed=false] .cross { display: none; }
   #start .taps, body.touch #start .keys { display: none; }
   body.touch #start .taps { display: inline; }
   @keyframes blink { 50% { opacity: 0; } }
@@ -203,8 +226,57 @@
 </script>
 </head>
 <body>
+<div id="loading">
+  <img src="/titulo/logo.png" alt="1810 Argentina">
+  <div id="loading-status"><span id="loading-label" role="status">Iniciando</span><span id="loading-percent">0%</span></div>
+  <div id="loading-track" role="progressbar" aria-labelledby="loading-label" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+  <div id="loading-help" hidden>
+    <span>Si sigue sin cargar, podés reintentar.</span>
+    <div><button type="button">Copiar enlace</button><button type="button">Reintentar</button></div>
+    <input readonly hidden aria-label="Enlace del juego">
+  </div>
+</div>
+<script>
+  // Keep the recovery controls independent of the game bundle and WebGL.
+  {
+    const help = document.getElementById('loading-help');
+    const [copy, retry] = help.querySelectorAll('button');
+    const instagram = /Instagram/i.test(navigator.userAgent) && /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (instagram) help.querySelector('span').textContent = 'Si no arranca, copiá el enlace y pegalo en Safari.';
+    copy.hidden = !instagram;
+    retry.onclick = () => location.reload();
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        copy.textContent = 'Enlace copiado';
+      } catch {
+        const input = help.querySelector('input');
+        input.value = location.href;
+        input.hidden = false;
+        input.focus();
+        input.select();
+      }
+    };
+    let slow;
+    function armHelp() {
+      clearTimeout(slow);
+      help.hidden = true;
+      slow = setTimeout(() => { help.hidden = false; }, 12000);
+    }
+    armHelp();
+    window.addEventListener('loading-start', armHelp);
+    window.addEventListener('game-painted', () => clearTimeout(slow));
+  }
+</script>
 <div id="world" hidden></div>
 <div id="game"></div>
+<button id="title-mute" type="button" aria-label="Silenciar música" aria-pressed="false">
+  <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+    <path d="M2 9h4V7h2V5h2V3h2v18h-2v-2H8v-2H6v-2H2z"/>
+    <path class="waves" d="M14 8h2v2h2v4h-2v2h-2v-2h2v-4h-2zM17 4h2v2h2v3h2v6h-2v3h-2v2h-2v-2h2v-3h2V9h-2V6h-2z"/>
+    <path class="cross" d="M15 9l7 7m0-7-7 7" stroke="currentColor" stroke-width="2"/>
+  </svg>
+</button>
 <div id="start"><span class="keys">Presioná cualquier tecla</span><span class="taps">Tocá para empezar</span></div>
 <div id="dialog" hidden>
   <div class="faces"><img id="dialog-hero" alt=""><img id="dialog-npc" alt=""></div>

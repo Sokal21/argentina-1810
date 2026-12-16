@@ -1,3 +1,4 @@
+import { packedModels } from './tools/packedModels';
 import { defineConfig } from 'vitest/config';
 import { claudeVoice } from './tools/claude_voice';
 
@@ -10,7 +11,7 @@ export default defineConfig({
   // modelos.html goes up with the game, to look at the models from anywhere.
   build: { chunkSizeWarningLimit: 2000, rollupOptions: { input: ['index.html', 'modelos.html', 'landing.html'] } },
   // And by Claude, through the command-line program on this machine: /claude.
-  plugins: [claudeVoice()],
+  plugins: [claudeVoice(), packedModels()],
   // While developing, the characters one can talk to are voiced by a model
   // running on this machine: /ollama is passed on to it.
   // A tunnel's address is let in too, to try the game on a phone from anywhere; what it may reach is

@@ -10,6 +10,21 @@ A diferencia del arco de Cabral (*El vado de las Vizcachas*, una historia de mis
 este arco es **un desafío**: se juega como un *roguelike* al estilo de Hades. Cabral fue una prueba
 técnica divertida; Inti es un arco más complejo y más mecánico, hecho con todo lo que aprendimos antes.
 
+La base elegida para el campamento es [La loma](campamento.md).
+
+## Recorrido jugable
+
+En `?jugar=inti`, caminá a la izquierda (A) para ir a Roca o a la derecha (D) para ir al Wekufe.
+Antes de la primera sala se reproduce una cinemática de cuatro segundos. A la izquierda se ve
+*La columna* y a la derecha, *La última esperanza*. Podés saltearla con Enter, clic o un toque.
+El destino queda fijo. Se sortean entre tres y seis salas, con más soldados en el camino a Roca y
+más chonchones en el del Wekufe. Los dos caminos pueden tener apestados desde la segunda sala.
+Al eliminar al último enemigo, caen los árboles del norte. Podés recoger los orbes y cruzar
+entre los troncos para pasar a la siguiente sala con la vida y el maná que te quedan. Al morir se recarga la partida en la bifurcación.
+
+Por ahora la bifurcación ocupa el lugar del pueblo y se llega al jefe final sin jefes intermedios
+ni mejoras de Ayelén. Para probar los finales directamente, agregá `&jefe=roca` o `&jefe=wekufe`.
+
 ## La situación (decidido)
 
 La campaña del ejército de Roca (1879) llega al sur. Con la columna viene **la peste**: las
@@ -27,16 +42,14 @@ combate.
 
 Todos están en el mismo pueblo. Dos personas le piden a Inti cosas distintas, y las dos tienen razón:
 
-- **El jefe de la tribu:** hay que **matar a Roca**. Sin él se acaba la guerra y se rompe el pacto.
-- **Una señora:** el monstruo está demasiado fuerte por todas las muertes. Para quitar la peste hay
+- **El cacique:** hay que **matar a Roca**. Sin él se acaba la guerra y se rompe el pacto.
+- **La madre del niño enfermo:** el monstruo está demasiado fuerte por todas las muertes. Para quitar la peste hay
   que **atacar al demonio**, y con eso el pueblo va a poder lograr lo demás.
 
 Son **dos arcos separados**: Inti elige un camino, y matar a Roca o matar al demonio termina el
 arco por ese lado.
 
-**Propuesta:** darle a cada pedido una cara chica y humana, como pide el método
-([como-se-arma-un-arco.md](../como-se-arma-un-arco.md)): la señora con un nieto enfermo de peste; el
-jefe con hijos en la guerra o gente perdida en un ataque.
+Inti escucha ambos pedidos en cualquier orden y elige al salir del campamento. El cacique espera a la izquierda y la madre sostiene a su hijo junto al camino de la derecha.
 
 ## Cómo se juega: un recorrido (decidido)
 
@@ -46,7 +59,7 @@ hay que aprender a pelear y llegar con recursos.
 Para empezar (el usuario, 27/10/2026), **un jefe intermedio de cada lado** y el final:
 
 ```
-Pueblo: el jefe (Roca) o la señora (el Wekufe) → elegís camino
+Pueblo: el cacique (Roca) o la madre (el Wekufe) → elegís camino
   │
   ├─ Tramo 1: 1 o 2 habitaciones → JEFE 1
   │                                  └─ mejora al matarlo
@@ -94,9 +107,7 @@ a empezar. Es la explicación del reinicio dentro de la historia: el ciclo de la
 empezar, y cada noche es otra oportunidad. Elegida por el usuario el 27/10/2026 entre Ñuke Mapu,
 Pillán y Küyen.
 
-**Propuesta, para pensar cómo se ve:** la pantalla oscurece sobre lo que pasó; sale la luna, su luz
-cae sobre Inti y la devuelve al pueblo, de noche. Podría ser su luz plateada la que marque todo lo
-de Küyen en el juego.
+La luna ilumina el pueblo y la luz recorre el arrayán. La [secuencia de regreso](campamento.md#el-regreso-de-küyen) se acorta después de la primera muerte en la pestaña. Inti vuelve sin conservar progreso.
 
 ## Los enemigos
 
@@ -224,4 +235,4 @@ Por definir. Propuestas: el kalku, cuya cabeza vuela como un chonchón gigante; 
 2. El próximo enemigo (baqueano, lancero o artilleros).
 3. Las recompensas: cuáles, cuántas por vez y cómo se eligen.
 4. Las habitaciones: cuántas, cómo son y cómo se pasa de una a la siguiente.
-5. Las caras humanas del jefe y de la señora.
+5. Los diálogos finales del cacique y de la madre.

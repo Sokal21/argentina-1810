@@ -26,8 +26,30 @@ export class Errands {
   readonly group = new THREE.Group();
   private readonly places = new Map<string, Place>();
   private clock = 0;
+  private readonly sparks?: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
 
   constructor(map: WorldMap, private readonly lamps: Lamps) {
+    if (map.hearth) {
+      const { x, y } = map.hearth;
+      const id = 'la-loma';
+      const ring = stones(id);
+      ring.scale.setScalar(1.95);
+      ring.position.copy(ground(x, y));
+      this.group.add(ring);
+      const place: Place = { x, y, ring };
+      this.places.set(id, place);
+      this.light(id);
+      place.built!.scale.set(1.32, 0.73, 1.32);
+      place.flames!.group.scale.set(1.85, 2.08, 1.85);
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(22 * 3), 3));
+      this.sparks = new THREE.Points(geometry, new THREE.PointsMaterial({
+        size: 2.6, sizeAttenuation: false, color: 0xffad45, depthWrite: false, blending: THREE.AdditiveBlending,
+      }));
+      this.sparks.position.copy(ring.position);
+      this.sparks.frustumCulled = false;
+      this.group.add(this.sparks);
+    }
     for (const { plot, thing } of map.objectives) {
       if (!thing) continue;
       const made = thing === 'pozo' ? well() : cannon();
@@ -71,7 +93,7 @@ export class Errands {
     this.build(id);
     const place = this.places.get(id);
     if (!place || place.flames) return;
-    this.lamps.bonfire(place.x, place.y);
+    if (id !== 'la-loma') this.lamps.bonfire(place.x, place.y);
     place.flames = flames(id);
     place.flames.group.position.copy(ground(place.x, place.y));
     this.group.add(place.flames.group);
@@ -79,6 +101,16 @@ export class Errands {
 
   update(dt: number): void {
     this.clock += dt;
+    if (this.sparks) {
+      const p = this.sparks.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const age = (this.clock * (0.45 + chance(i, 1, 9) * 0.6) + chance(i, 2, 9)) % 1;
+        const drift = age * age * 42 + Math.sin(i + age * 6) * 9;
+        const height = 16 + age * (50 + chance(i, 3, 9) * 85);
+        p.setXYZ(i, drift + 11 * Math.cos(i * 4), height, 14 * Math.sin(i * 8 + age * 3));
+      }
+      p.needsUpdate = true;
+    }
     for (const [id, place] of this.places) {
       const f = place.flames;
       if (!f) continue;
@@ -86,8 +118,9 @@ export class Errands {
       f.tongues.forEach((tongue, i) => {
         const leap = 0.75 + 0.25 * Math.sin(this.clock * FLAME.beat * (0.8 + chance(i, id.length, 3) * 0.6) + i * 1.7);
         tongue.scale.set(1, leap, 1);
+        if (id === 'la-loma') tongue.rotation.z = -0.12 + 0.18 * Math.sin(this.clock * 5 + i * 2);
       });
-      f.halo.material.opacity = 0.42 + 0.1 * Math.sin(this.clock * FLAME.beat * 0.5);
+      f.halo.material.opacity = (id === 'la-loma' ? 0.26 : 0.42) + 0.1 * Math.sin(this.clock * FLAME.beat * 0.5);
     }
   }
 }

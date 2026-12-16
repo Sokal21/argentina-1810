@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1810 · Estudio de planos</title><link rel="stylesheet" href="/tools/estudio/style.css"></head>
+<body>
+<header><strong>1810</strong><i></i> Estudio de planos <span class="spacer"></span>
+<button id="photo">Fotograma</button><button class="primary" id="video">↓ Exportar MP4</button></header>
+<main>
+<aside id="library"><div class="row"><h2>Mis planos</h2><button id="add" title="Guardar una copia">+ Copia</button></div>
+<div id="shots"></div><button id="meeting">+ Encuentro con la madre</button><p id="saveInfo">Guardado automático en este navegador</p>
+<div class="row"><button id="backup">Guardar JSON</button><button id="open">Abrir</button></div>
+<input hidden type="file" id="file" accept=".json">
+<hr><h2>Controles</h2>
+<p>Arrastrá para orbitar.<br>Botón derecho para desplazar.<br>Rueda para acercar o alejar.</p>
+<p>Espacio · Reproducir<br>← → · Cuadro a cuadro</p>
+</aside>
+<section>
+<div class="row toolbar"><input id="name" aria-label="Nombre del plano" maxlength="42">
+<button id="guides" aria-pressed="false">Tercios</button>
+<select id="ratio" aria-label="Formato"><option value="9">9:16 · Reel</option><option value="16">16:9 · Cine</option><option value="1">1:1</option></select></div>
+<div id="stage"><div id="frame"><canvas></canvas><div id="grid" hidden></div></div>
+<div id="status">Preparando el set…</div></div>
+<div id="transport"><div class="row"><button id="zero" title="Volver al inicio">|◀</button><button class="primary" id="play">▶</button>
+<output id="tc"></output><span class="spacer"></span><small id="spec"></small></div>
+<input id="time" aria-label="Línea de tiempo" type="range" min="0" max="120" step="1" value="0">
+<div id="ticks"></div></div>
+</section>
+<aside id="inspector">
+<h2>Cámara</h2>
+<div class="row"><select id="preset" aria-label="Encuadre"><option value="side">Perfil</option><option value="front">Frontal</option><option value="back">Desde atrás</option><option value="three">Tres cuartos</option><option value="duo">Encuentro</option><option value="wide">General</option><option value="close">Primer plano</option></select><button id="reset">Reencuadrar</button></div>
+<div id="lens"></div>
+<label class="check"><input type="checkbox" id="follow">Seguir al personaje</label>
+<label class="check"><input type="checkbox" id="move">Animar cámara</label>
+<div id="keys" hidden><div class="row"><button id="start">◆ Inicio</button><button id="end">◆ Final</button></div><p id="keyNote"></p></div>
+<hr><h2>Acción</h2>
+<div class="row"><select id="actor" aria-label="Personaje"><option>Inti</option><option>Cabral</option><option>Madre</option><option>Cacique</option></select>
+<select id="action" aria-label="Animación"></select></div>
+<label class="check"><input type="checkbox" id="props">Mostrar accesorios</label>
+<div id="motion"></div>
+<label class="check"><input type="checkbox" id="travel">Avanzar con los pasos</label>
+<label class="check"><input type="checkbox" id="stop">Frenar al llegar</label>
+<hr><h2>Set</h2>
+<select id="set" aria-label="Escenario"><option>Campamento</option><option>Estudio</option><option>Croma</option></select>
+<select style="margin-top:8px" id="guest" aria-label="Segundo personaje"><option>Sin acompañante</option><option>Madre</option><option>Cacique</option></select>
+<div id="light"></div>
+<hr><button id="remove">Eliminar plano</button>
+</aside>
+</main><script type="module" src="/tools/estudio/main.js"></script>
+</body></html>

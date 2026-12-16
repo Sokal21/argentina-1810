@@ -1,3 +1,4 @@
+import { beginLoading, loading, waitingForScene } from '../loading';
 import Phaser from 'phaser';
 import { BALL, Bolts, EMBER, SHOT } from '../bolts';
 import { Realista } from '../realista/Realista';
@@ -13,7 +14,7 @@ import { NAHUEL } from '../nahuel/brain';
 import { Nahuel } from '../nahuel/Nahuel';
 import { closedTo, openDialog } from '../npc/dialog';
 import type { Idle, Npc } from '../npc/npc';
-import { BYSTANDERS } from '../npc/bystanders';
+import { BYSTANDERS, type Bystander } from '../npc/bystanders';
 import { BRAULIO, PEOPLE } from '../npc/people';
 import { Chonchon } from '../chonchon/Chonchon';
 import { Enemy } from '../enemies';
@@ -25,7 +26,7 @@ import { controls, fx } from '../fx/settings';
 import { Keys } from '../input';
 import { Abilities, ground, HEAL, MANA, REGEN, STRIKE, type Ability } from '../machi/abilities';
 import { lands, MachiController, STEER, type Arm, type MachiInput, type Strike, type Vec } from '../machi/controller';
-import { BOLT_RANGE, FRAME, ISO_Y, KITS, type Hero } from '../machi/data';
+import { BOLT_RANGE, FRAME, ISO_Y, INTI_3D, KITS, type Hero } from '../machi/data';
 import { BLOW, FURY, Fury, WOUND } from '../machi/fury';
 import { Burning } from '../machi/burning';
 import { GRENADE } from '../machi/grenade';
@@ -38,6 +39,7 @@ import { playMusic } from '../music';
 import { RUN, Stamina } from '../machi/stamina';
 import { Water } from '../fx/water';
 import { Country, loadCountry, loadFences, raiseBuildings, raiseFences } from '../world/country';
+import { CHIEF, MOTHER, crossroads, destination, intiRun } from '../world/maps/intiRun';
 import { arenaDeRoca } from '../world/maps/arena';
 import { WekufeMind } from '../tropa/wekufe';
 import { WRAITH_REACH } from '../three/wekufe';
@@ -53,6 +55,9 @@ import { Sight } from '../world/sight';
 import { trail } from '../world/trail';
 import { Waves } from '../world/waves';
 import { Escort } from '../world/escort';
+import { beginReturn, preloadKuyen, moonrise, nextReturn, restartAtTree, type ReturnLength } from '../story/kuyen';
+import { IntiFigure } from '../three/inti';
+import { showIntiIntro } from '../story/intiIntro';
 import { showEnding } from '../story/ending';
 import { prompt, touch } from '../touch';
 import { glyphs, pad, push, rumble } from '../pad';
@@ -71,6 +76,7 @@ import { HUD_SHAPES, type HudLook } from '../three/hud3d';
 import { BREATH, LAYOUTS, SETTLE } from './HudScene';
 import { sunCursor } from '../three/cursor';
 import { MODELS } from '../three/buildings';
+import { compareRukas } from '../three/ruka';
 import { World3D } from '../three/world3d';
 import { heightAt, PITCH, UPRIGHT } from '../three/space';
 import { extent, letterAt, middle, PLOT_H, PLOT_W, walk, zoneAt, type Charge as Cargo, type Spot, type WorldMap } from '../world/zones';
@@ -81,14 +87,6 @@ import { Rival } from '../vs/rival';
 // Screen pixels per sprite pixel: drawn a little smaller than twice, so more of the country is seen
 // round the hero, as in Diablo.
 const ZOOM = 1.5;
-/** Inti's pace in 3D, in world units a second: Cabral's is 126 (three/look.ts). */
-const INTI_3D_SPEED = 115;
-/**
- * Her dash in 3D: as far as Cabral's roll (three/look.ts: 200), and over 1 s, her running slide (1.21 s
- * as made) played a little quick. At the 2D game's 84 over 0.32 s it was short, and her slide was
- * played as if it lasted 0.5 and cut off (the user, 25/10/2026).
- */
-const INTI_3D_DASH = { time: 1, distance: 200 };
 /**
  * The shake as a hero's greatest power is let go, in 3D (his rage, her nahuel come; the same for both):
  * how long it takes to die away, and how far at first (a blow is ~2).
@@ -301,8 +299,9 @@ const AIMING = 2;
 const AWAKE = { x: 760, y: 460 };
 
 // An orb left by something Inti killed.
+const FOREST_OPENING = 2.8;
 const ORB = { height: 12, reach: 22, warning: 1.2 };
-interface Orb extends Vec { t: number; glow: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse }
+interface Orb extends Vec { t: number; animation: number; glow: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse }
 
 // Those who can be talked to: how near one has to be, where the innkeeper stands from the
 // start on a map that names nobody, and the drawing that stands in for whoever has none
@@ -528,8 +527,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload(): void {
+    beginLoading(this);
     // Several animations share a sheet, so textures are keyed by file.
-    const sheets = Object.values(KITS).flatMap(kit => Object.values(kit.sheets));
+    // Only development (Tab) and duels can use both heroes in one scene.
+    const kits = import.meta.env.DEV || this.versusAsked ? Object.values(KITS) : [KITS[this.hero]];
+    const sheets = kits.flatMap(kit => Object.values(kit.sheets));
     for (const { src, w, h } of new Map(sheets.map(s => [s.src, s])).values()) {
       this.load.spritesheet(src, src, { frameWidth: w ?? FRAME, frameHeight: h ?? FRAME });
     }
@@ -538,34 +540,84 @@ export class GameScene extends Phaser.Scene {
     Trooper.preload(this);
     Nahuel.preload(this);
     loadScenery(this);
-    loadCountry(this);
-    loadFences(this);
+    const map = this.versusAsked ? VERSUS_MAPS[this.hero] : MAPS[this.hero];
+    if (map?.bare) {
+      loadCountry(this);
+      loadFences(this);
+    }
     const everyone = [...Object.values(PEOPLE), ...Object.values(BYSTANDERS)];
     for (const src of new Set([TALK.standIn, ...everyone.flatMap(p => p.sprite ?? [])])) this.load.image(src, src);
     for (const { idle } of everyone) if (idle) this.load.spritesheet(idle.sheet, idle.sheet, { frameWidth: idle.size, frameHeight: idle.size });
     for (const { sprite } of Object.values(THINGS)) this.load.image(sprite, sprite);
-    for (const sprite of new Set(Object.values(MAPS).flatMap(map => map?.charges ?? []).map(c => c.sprite))) this.load.image(sprite, sprite);
+    for (const sprite of new Set((map?.charges ?? []).map(c => c.sprite))) this.load.image(sprite, sprite);
     // The buildings that are drawn, and the rooms inside them.
-    for (const b of Object.values(MAPS).flatMap(map => map?.buildings ?? [])) {
+    for (const b of (map?.buildings ?? [])) {
       if (b.sprite) this.load.image(b.sprite, b.sprite);
       if (b.inside) this.load.image(b.inside.sprite, b.inside.sprite);
     }
-    for (const { walk, idle, side } of Object.values(MAPS).flatMap(map => map?.charges ?? [])) {
+    for (const { walk, idle, side } of (map?.charges ?? [])) {
       for (const sheet of [walk, idle, side?.walk, side?.idle]) if (sheet) this.load.spritesheet(sheet.sheet, sheet.sheet, { frameWidth: sheet.size, frameHeight: sheet.size });
       if (side) this.load.image(side.sprite, side.sprite);
     }
-    for (const sprite of new Set(Object.values(MAPS).flatMap(map => map?.spots ?? []).flatMap(spot => spot.sprite ?? []))) this.load.image(sprite, sprite);
+    for (const sprite of new Set((map?.spots ?? []).flatMap(spot => spot.sprite ?? []))) this.load.image(sprite, sprite);
   }
+
+  private paths?: ReturnType<typeof crossroads>;
+  private study?: { x: number; y: number };
+  private journey?: ReturnType<typeof intiRun>;
+  private roomIndex = 0;
+  private crossing = 0;
+  private returning?: ReturnLength;
+  private returnTime = 0;
+  private returnStarted = 0;
+  private awakening?: number;
+  private defeat?: (seconds: number) => boolean;
+  private curtain?: HTMLElement;
+  private fade = 0;
+  private leavingRoom = false;
 
   create(): void {
     // Whoever has a tune of their own plays to it; anyone else, to silence.
     playMusic(this.hero === 'cabral' ? 'cabral' : null);
     this.map = this.versusAsked ? VERSUS_MAPS[this.hero] : MAPS[this.hero];
+    const params = new URLSearchParams(location.search);
+    const direct = ['roca', 'wekufe'].includes(params.get('jefe') ?? '');
+    const ruka = params.get('ruka');
+    const preview = ruka === 'tripo' || ruka === 'blender';
+    this.journey = undefined;
+    this.defeat = this.returning = undefined;
+    this.returnTime = 0;
+    this.paths = !this.versusAsked && this.hero === 'inti' && !direct ? crossroads(preview) : undefined;
+    this.roomIndex = this.crossing = 0;
+    if (this.paths) {
+      this.map = this.paths.map;
+      this.fade = 0;
+      this.leavingRoom = false;
+      const curtain = document.createElement('div');
+      curtain.style.cssText = 'position:fixed;inset:0;background:#0c100e;opacity:0;pointer-events:none;z-index:24';
+      this.curtain = document.body.appendChild(curtain);
+      this.returning = beginReturn();
+      this.awakening = undefined;
+      this.returnStarted = performance.now();
+      if (this.returning) {
+        curtain.style.opacity = '1';
+        curtain.style.background = '#e1f3ff';
+      }
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => curtain.remove());
+    }
     this.size = this.map ? extent(this.map) : FIELD;
     this.start = this.map ? middle(this.map.start) : { x: FIELD.width / 2, y: FIELD.height / 2 };
     // Open country has no forest: what cannot be crossed is shaded, and what is built stands as blocks.
     this.sight = new Sight();
     this.three = this.map ? World3D.of(this.map, document.getElementById('world')!, this.hero) : undefined;
+    this.study = undefined;
+    if (this.paths && this.three && preview) {
+      const sign = document.createElement('div');
+      sign.style.cssText = "position:fixed;top:3%;left:50%;transform:translateX(-50%);z-index:14;pointer-events:none;text-align:center;color:#f0e3c4;background:#171913dc;border-block:1px solid #bc995c;padding:8px 18px;font:clamp(19px,3vw,30px)/1.2 'Jacquard 12',Georgia,serif;white-space:pre";
+      document.body.appendChild(sign);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => sign.remove());
+      this.study = compareRukas(this.three.view.scene, sign, this.start, ruka);
+    }
     // In 3D all this is still laid out, for the ground it takes up, though none of it is drawn.
     this.forest = this.map && !this.map.bare ? new Forest(this, this.map, this.three ? undefined : this.sight, !this.three) : undefined;
     if (this.map && !this.three) layGround(this, this.map);
@@ -595,7 +647,7 @@ export class GameScene extends Phaser.Scene {
     // In 3D, the plants as they stand there: an ombú stands round its middle.
     this.built.push(...(this.three?.plants ?? this.country?.feet ?? []));
 
-    this.machi = this.enter(this.hero, this.start);
+    this.machi = this.enter(this.hero, this.study ? { x: this.start.x - 119, y: this.start.y - 47 } : this.start);
     this.keys = new Keys();
 
     this.shadow = this.add.ellipse(0, 0, 22, 8, 0x000000, 0.28);
@@ -796,6 +848,21 @@ export class GameScene extends Phaser.Scene {
         // In 3D they stand at their true size, behind a counter: they are talked to from a little further.
         this.talkers.push({ name: npc.name, npc, x, y, hint, figure: [figure, shade], reach: this.three ? TALK.across : undefined, there: taken?.given ? () => !this.story?.has(taken.given!) : undefined });
       }
+      const hear = (one: Bystander, x: number, y: number, height: number, reach?: number) => {
+        const hint = this.add.text(x, y - height - 6, `«${one.says}»`, {
+          fontFamily: "'Silkscreen', ui-monospace, monospace", fontSize: '8px', color: '#f0e3c4', align: 'center',
+          stroke: '#14110f', strokeThickness: 3, wordWrap: { width: 150 },
+        }).setOrigin(0.5, 1).setDepth(1e6).setResolution(ZOOM * window.devicePixelRatio).setVisible(false).setAlpha(0);
+        this.talkers.push({ name: one.name, x, y, hint, reach, says: () => this.saying(one) });
+      };
+      if (this.map?.chief) {
+        const { x, y } = this.map.chief;
+        hear(CHIEF, x, y, 92, 175);
+      }
+      if (this.map?.mother) {
+        const { x, y } = this.map.mother;
+        hear(MOTHER, x, y, 70, 175);
+      }
       // Those who are not talked to: what each has to say shows over them when one comes near; in 3D
       // too, said over their model (or their figure of blocks), as the 2D game says it over their drawing.
       for (const { who, plot, faces } of this.map?.people ?? []) {
@@ -809,11 +876,7 @@ export class GameScene extends Phaser.Scene {
         const still = this.textures.get(drawn ? one.sprite! : TALK.standIn).getSourceImage();
         if (!drawn) figure.setTintFill(0x9a8f7a).setAlpha(0.85);
         this.add.ellipse(x, y, Math.max(22, still.width * 0.7), 8, 0x000000, 0.28).setDepth(y - 0.5);
-        const hint = this.add.text(x, y - still.height - 6, `«${one.says}»`, {
-          fontFamily: "'Silkscreen', ui-monospace, monospace", fontSize: '8px', color: '#f0e3c4', align: 'center',
-          stroke: '#14110f', strokeThickness: 3, wordWrap: { width: 150 },
-        }).setOrigin(0.5, 1).setDepth(1e6).setResolution(ZOOM * window.devicePixelRatio).setVisible(false).setAlpha(0);
-        this.talkers.push({ name: one.name, x, y, hint, says: () => this.saying(one) });
+        hear(one, x, y, still.height);
       }
       // What lies about to be picked up: it is taken by coming to it and saying so; in 3D, whatever
       // the 3D map draws lying there.
@@ -984,7 +1047,7 @@ export class GameScene extends Phaser.Scene {
       this.story = his && this.map === vadoDeLasVizcachas ? new Story(VADO, RULES) : new Story([]);
       // A game left earlier is taken up where it was, before anyone is listening to the story,
       // so nothing is paid or told a second time.
-      const saved = this.versusAsked ? undefined : load(this.hero);
+      const saved = this.versusAsked || this.paths ? undefined : load(this.hero);
       if (saved) this.resume(saved);
       this.board = mountBoard(this.story, FACTS);
       // A mission done is worth experience.
@@ -1074,6 +1137,7 @@ export class GameScene extends Phaser.Scene {
       this.look.pixel = ZOOM;
     }
 
+    if (this.hudIn3d) this.three?.prepareHud(HUD_LOOKS[this.playing]);
     if (this.versusAsked) this.beginVersus();
     this.draw();
   }
@@ -1187,13 +1251,59 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    if (loading() && (!this.scene.isActive('hud') || waitingForScene(this))) return;
     // A long frame (tab in the background) must not teleport her.
     const dt = Math.min(0.05, delta / 1000);
     if (this.vs) { this.vs.puppet.step(dt); this.vs.rival.follow(); }
-    if (this.vitals.update(dt)) this.rise();
-    const standing = this.vitals.standing;
+    if (this.defeat) {
+      this.returnTime = (performance.now() - this.returnStarted) / 1000;
+      if (this.defeat(this.returnTime)) {
+        this.defeat = () => false;
+        restartAtTree(nextReturn());
+      }
+      // Hold on the painting once it covers the battle.
+      if (this.returnTime >= 1.45) return;
+    } else if (this.vitals.update(dt)) this.rise();
+    let rebirth = 1;
+    if (this.returning && this.curtain) {
+      const now = performance.now();
+      if (!this.three || (this.three.hero.model && this.three.treeReady) || now - this.returnStarted > 30000) {
+        this.awakening ??= now;
+        this.returnTime = (now - this.awakening) / 1000;
+      }
+      // Shorten the sweep down the tree on repeat visits, keeping her rise at the same pace.
+      const descent = this.returning === 'long' ? 1.2 : .65;
+      rebirth = this.returnTime < descent ? .32 * this.returnTime / descent
+        : Math.min(1, .32 + .68 * (this.returnTime - descent) / 2.5);
+      this.curtain.style.opacity = String(1 - Phaser.Math.SmootherStep(rebirth, 0, .38));
+      if (rebirth === 1) {
+        this.returning = undefined;
+        this.returnTime = 0;
+        this.curtain.style.background = '#0c100e';
+      }
+    }
+    if (this.curtain && (this.leavingRoom || this.fade > 0)) {
+      this.fade = Phaser.Math.Clamp(this.fade + (this.leavingRoom ? dt : -dt) / 0.38, 0, 1);
+      this.curtain.style.opacity = String(this.fade);
+      if (this.fade === 1 && this.leavingRoom) {
+        this.leavingRoom = false;
+        if (this.roomIndex === -1 && this.journey) {
+          this.scene.pause();
+          const remove = showIntiIntro(this.journey.boss, this.curtain, () => {
+            this.events.off(Phaser.Scenes.Events.SHUTDOWN, remove);
+            this.enterRoom();
+            this.scene.resume();
+          });
+          this.events.once(Phaser.Scenes.Events.SHUTDOWN, remove);
+          return;
+        }
+        this.enterRoom();
+      }
+    }
+    const standing = this.vitals.standing && !this.returning;
     // Down, she takes no orders.
-    const input = standing ? this.readInput() : { dx: 0, dy: 0, attack: false };
+    const watching = this.openingForest;
+    const input = standing && !this.study && !this.leavingRoom && !watching ? this.readInput() : { dx: 0, dy: 0, attack: false };
     // With the musket up the attack is its trigger, not a cut: it is kept
     // from the sabre until it has been let go again.
     this.trigger = input.attack && !this.attackWas;
@@ -1202,17 +1312,17 @@ export class GameScene extends Phaser.Scene {
     if (!input.attack) this.spentAttack = false;
     if (this.spentAttack) input.attack = false;
     // In 3D, with a mouse, he looks where the pointer is, at any angle, and walks whichever way the
-    // keys say; never running backwards.
+    // keys say. Only Cabral needs to face ahead to sprint.
     let backing = false;
     // With the gamepad, locked on, he looks at whom he is locked onto the same way. Back on the mouse,
     // or the keys, the lock is let go.
     if (!pad.on) this.locked = null;
-    const lookAt = touch.on ? null : !pad.on ? this.underMouse() : this.hero === 'cabral' ? this.locked?.ground ?? null : null;
+    const lookAt = this.study || touch.on ? null : !pad.on ? this.underMouse() : this.hero === 'cabral' ? this.locked?.ground ?? null : null;
     if (this.shownIn3d && lookAt) {
       const at = lookAt, dx = at.x - this.machi.x, dy = (at.y - this.machi.y) / ISO_Y, far = Math.hypot(dx, dy);
       if (far > 4) this.machi.steer = { x: dx / far, y: dy / far };
       const goes = input.move ?? { x: input.dx, y: input.dy }, len = Math.hypot(goes.x, goes.y), steer = this.machi.steer;
-      backing = !!steer && len > 0 && (goes.x * steer.x + goes.y * steer.y) / len < STEER.runAhead;
+      backing = !this.machi.kit.freeMovement && !!steer && len > 0 && (goes.x * steer.x + goes.y * steer.y) / len < STEER.runAhead;
     } else this.machi.steer = null;
     const running = this.stamina.update(dt, standing && !this.machi.isDashing && !backing && (this.keys.running || touch.run || pad.run), this.machi.isMoving);
     // With the gamepad he walks as fast as the stick is pushed: all the way over, his full walk.
@@ -1226,13 +1336,6 @@ export class GameScene extends Phaser.Scene {
     this.machi.mayDash = this.stamina.canDodge;
     // In 3D his speed and his roll are the look's, which the panel may be changing.
     const in3d = this.shownIn3d;
-    // In 3D she goes a little slower than he does: at the 2D game's pace she crawled (the user, 25/10/2026).
-    if (in3d && this.hero === 'inti') {
-      this.machi.kit.speed = INTI_3D_SPEED;
-      this.machi.kit.dash = { ...INTI_3D_DASH };
-      // And keeps all her speed while she casts: in a fight like Roca's column's she was caught standing (the user, 27/10/2026).
-      this.machi.kit.attackSlow = 1;
-    }
     if (in3d && this.hero === 'cabral') {
       const { kit } = this.machi, look = this.three!.view.look;
       kit.speed = look.speed;
@@ -1318,7 +1421,16 @@ export class GameScene extends Phaser.Scene {
     if (this.indoors?.indoors) this.route?.toward(null);
     else this.route?.toward(this.machi);
     // Come somewhere safe, every one fallen is due to be up again.
-    if (!this.mustered) this.muster();
+    if (this.paths && !this.journey) {
+      const boss = destination(this.machi.x - this.start.x);
+      if (boss && standing && !this.machi.isDashing) {
+        preloadKuyen(boss);
+        this.journey = intiRun(boss, this.paths.layouts);
+        this.roomIndex = -1;
+        this.leavingRoom = true;
+      }
+    } else if (!this.mustered && !this.leavingRoom) this.muster();
+    else if (this.journey && standing) this.advanceRoom(dt);
     this.lurk(dt);
     this.retched(dt);
     this.shelled(dt);
@@ -1455,7 +1567,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.lightning.update(dt);
     this.updateGrenades(dt);
-    this.updateOrbs(dt);
+    this.updateOrbs(dt, watching || this.openingForest);
     // Only the nearest of those within reach offers to talk, or is heard. The sign over
     // them comes up as one draws near and goes out as one leaves, rather than snapping.
     let nearest: Talker | undefined;
@@ -1586,7 +1698,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     for (const { hint } of this.talkers) {
-      const shown = hint === nearest?.hint;
+      const shown = !this.three && hint === nearest?.hint;
       const alpha = Phaser.Math.Clamp(hint.alpha + (shown ? dt / HINT_FADE.in : -dt / HINT_FADE.out), 0, 1);
       if (alpha !== hint.alpha) hint.setAlpha(alpha).setVisible(alpha > 0);
     }
@@ -1599,6 +1711,7 @@ export class GameScene extends Phaser.Scene {
       const walkers = [...this.enemies, ...this.realistas].filter(actor => actor.alive).map(actor => actor.ground);
       if (this.nahuel.present) walkers.push(this.nahuel.ground);
       this.three.view.wind?.nearby(walkers, this.machi);
+      if (this.three.hero instanceof IntiFigure) this.three.hero.rebirth = rebirth;
       this.three.update(dt, this.machi, {
         from, aimed: this.machi.isShouldering ? this.shotAt : null, hurt: this.flash,
         // His rage, dying down over its last moments as the 2D game's glow does.
@@ -1618,7 +1731,7 @@ export class GameScene extends Phaser.Scene {
         return { x: o.x, y: o.y, up: o.y - o.glow.y, alpha: o.glow.alpha, scale: o.glow.scaleX };
       }), this.abilities.pending.map(p => ({ x: p.x, y: p.y, share: Math.min(1, p.t / STRIKE.delay) })), this.abilities.healShare,
         this.machi.channelling === 'call' ? this.machi.channelShare : null);
-      if (this.hudIn3d) {
+      if (this.hudIn3d && !this.returning && !this.defeat) {
         const growth = this.growth;
         const look = HUD_LOOKS[this.playing], [life, other] = LAYOUTS[this.playing].vessels;
         // Each glass reads what the 2D HUD's does: life, and her mana or his fury.
@@ -1630,7 +1743,45 @@ export class GameScene extends Phaser.Scene {
       }
       // A ring of brass under whom he is locked onto (hers is drawn in 2D, below).
       this.three.lockedOn(this.hero === 'cabral' ? this.locked?.ground ?? null : null, dt);
-      this.three.draw({ x: this.machi.x, y: this.machi.y - CHEST }, dt);
+      const centre = { x: this.machi.x, y: this.machi.y - CHEST };
+      const exit = this.journey?.rooms[this.roomIndex]?.exit;
+      if (exit && this.crossing) {
+        const pan = Phaser.Math.SmoothStep(this.crossing, 0, 0.65) * (1 - Phaser.Math.SmoothStep(this.crossing, 2.1, FOREST_OPENING));
+        centre.x += (exit.x - centre.x) * pan;
+        centre.y += (exit.y - 26 - centre.y) * pan;
+      }
+      if (this.paths) {
+        const camera = this.three.view.camera;
+        const atCamp = !this.journey || this.roomIndex < 0;
+        this.three.view.campLighting(atCamp);
+        let zoom = 1;
+        if (atCamp) {
+          // Use world distances so walking back out follows the same gentle curve.
+          const dx = this.machi.x - this.start.x;
+          const dy = this.machi.y - this.start.y;
+          const speaker = dx < 0 ? this.map?.chief : this.map?.mother;
+          const near = speaker ? 1 - Phaser.Math.SmootherStep(
+            Math.hypot(this.machi.x - speaker.x, 1.5 * (this.machi.y - speaker.y)), 90, 330) : 0;
+          const village = Phaser.Math.SmootherStep(Math.hypot(dx, dy), 30, 355);
+          const height = this.study ? 745 : 750 - 195 * village - 200 * near;
+          const width = this.study ? 910 : 690 - 180 * village - 145 * near;
+          zoom = Math.min((camera.top - camera.bottom) / height, (camera.right - camera.left) / width);
+          centre.x = this.machi.x + (speaker ? (speaker.x - this.machi.x) * 0.32 * near : 0);
+          centre.y = this.machi.y - height * 0.16 - 30 * (1 - village);
+        }
+        if (this.returning && this.map?.arrayan) {
+          const crown = 1 - Phaser.Math.SmootherStep(rebirth, .03, .43);
+          centre.y += 60 * (1 - Phaser.Math.SmootherStep(rebirth, .68, 1));
+          centre.y += (this.map.arrayan.y - 128 - centre.y) * crown;
+          zoom *= 1 + .39 * (1 - Phaser.Math.SmootherStep(rebirth, .56, 1));
+        }
+        if (this.defeat) zoom *= 1 + .3 * Phaser.Math.SmootherStep(this.returnTime, 0, 1.4);
+        if (camera.zoom !== zoom) {
+          camera.zoom = zoom;
+          camera.updateProjectionMatrix();
+        }
+      }
+      this.three.draw(this.study ?? centre, dt, rebirth);
       // What is still drawn in 2D, over it: on its pixels, about the same spot.
       if (this.overlaid) {
         // A ring of her light under whom she is locked onto.
@@ -1955,7 +2106,8 @@ export class GameScene extends Phaser.Scene {
     // In 3D he goes at the look's speed and rolls its roll, and takes longer over the musket, as its clips do.
     const look = this.three?.view.look;
     const kit = look && hero === 'cabral'
-      ? { ...KITS.cabral, speed: look.speed, dash: { time: look.rollTime, distance: look.rollDistance }, shoulder: DRAW, shot: SLING, musketTimes: MUSKET_TIMES } : KITS[hero];
+      ? { ...KITS.cabral, speed: look.speed, dash: { time: look.rollTime, distance: look.rollDistance }, shoulder: DRAW, shot: SLING, musketTimes: MUSKET_TIMES }
+      : look && hero === 'inti' ? INTI_3D : KITS[hero];
     const body = new MachiController({ minX: 12, maxX: this.size.width - 12, minY: FRAME, maxY: this.size.height + ROOMS }, kit);
     body.x = at.x;
     body.y = at.y;
@@ -2113,11 +2265,79 @@ export class GameScene extends Phaser.Scene {
     return at.x > view.x + inX && at.x < view.right - inX && at.y > view.y + inY && at.y < view.bottom - inY;
   }
 
-  /** Lays Roca's column about her where she is now (COLUMN): the riflemen at their posts, the plague-dead under the ground. */
+  private get openingForest(): boolean {
+    return this.crossing > 0 && this.crossing < FOREST_OPENING;
+  }
+
+  private advanceRoom(dt: number): void {
+    const room = this.journey?.rooms[this.roomIndex];
+    if (!room || this.leavingRoom || this.foes.some(foe => foe.alive)) return;
+    const { exit } = room;
+    if (!this.crossing) {
+      this.three?.forest.cut(exit);
+      this.shots.clear();
+      this.pools = [];
+      this.plague.cure();
+    }
+    const before = this.crossing;
+    this.crossing += dt;
+    if (this.crossing < FOREST_OPENING) {
+      if (this.three?.forest.fall(this.crossing - 0.65, dt)) this.three.jolt(0.16, 1.2, true);
+      return;
+    }
+    if (before < FOREST_OPENING) this.board?.say('Paso abierto ↑ Cruzá entre los troncos al norte.');
+    if (this.machi.y <= exit.y + 22 && Math.abs(this.machi.x - exit.x) <= 74 && !this.machi.isChanneling && !this.machi.isDashing) {
+      this.leavingRoom = true;
+    }
+  }
+
+  private enterRoom(): void {
+    const run = this.journey!;
+    this.crossing = 0;
+    this.three?.forest.resetCut();
+    for (const soldier of this.realistas) this.three?.bury(soldier);
+    this.realistas = [];
+    this.chonchones = [];
+    this.column.clear();
+    this.locked = null;
+    this.shots.clear();
+    this.embers.clear();
+    this.bolts.clear();
+    this.pools = [];
+    this.nahuel.dismiss();
+    for (const orb of this.orbs) { orb.glow.destroy(); orb.shadow.destroy(); }
+    this.orbs = [];
+    this.start = middle(run.rooms[++this.roomIndex]?.entry ?? run.final);
+    this.machi.x = this.start.x;
+    this.machi.y = this.start.y;
+    this.muster();
+  }
+
   private muster(): void {
     this.mustered = true;
-    // Inti's clearing is the Wekufe's for now, to try his fight out (the user, 30/10/2026); ?jefe=roca, Roca's.
-    if (new URLSearchParams(location.search).get('jefe') !== 'roca') { this.musterWekufe(); return; }
+    const run = this.journey;
+    const room = run?.rooms[this.roomIndex];
+    if (run && room) {
+      const bounds = { minX: 0, maxX: this.size.width, minY: 0, maxY: this.size.height };
+      for (const { kind, x, y } of room.enemies) {
+        if (kind === 'chonchon') {
+          const bird = new Chonchon(this, x, y, bounds);
+          bird.brain.returns = false;
+          this.chonchones.push(bird);
+          this.physics.add.overlap(this.bolts.bodies, bird.zone, this.struck);
+        } else {
+          const soldier = new Trooper(this, kind, x, y).sent(this.walkable);
+          this.realistas.push(soldier);
+          this.column.add(soldier);
+          this.physics.add.overlap(this.bolts.bodies, soldier.zone, this.struck);
+        }
+      }
+      const boss = run.boss === 'roca' ? 'Roca' : 'el Wekufe';
+      this.board?.say(`Sala ${this.roomIndex + 1}/${run.rooms.length} · ${room.name} · Rumbo a ${boss}`);
+      return;
+    }
+    const boss = run?.boss ?? new URLSearchParams(location.search).get('jefe');
+    if (boss !== 'roca') { this.musterWekufe(); return; }
     const bounds = { minX: 0, maxX: this.size.width, minY: 0, maxY: this.size.height };
     const near = ([dx, dy]: [number, number]): Vec | null => {
       // The nearest ground that can be walked, round about the spot, out to a few plots.
@@ -2387,6 +2607,13 @@ export class GameScene extends Phaser.Scene {
       this.tell({ kind: 'fell' });
       this.board?.say('Te tumbaron.');
     }
+    if (this.journey && this.curtain) {
+      this.returnTime = 0;
+      this.returnStarted = performance.now();
+      this.leavingRoom = false;
+      this.fade = 0;
+      this.defeat = moonrise(this.curtain, this.journey.boss, nextReturn());
+    }
     this.machi.fall();
     this.plague.cure();
     this.abilities.reset();
@@ -2615,7 +2842,7 @@ export class GameScene extends Phaser.Scene {
   /** How much of her life is left, from 0 to 1. */
   // Whatever Inti kills leaves an orb where it fell. It lies there a short
   // while, flickering before it goes out, and is hers if she reaches it.
-  private updateOrbs(dt: number): void {
+  private updateOrbs(dt: number, pauseLifetime: boolean): void {
     for (const foe of this.foes) {
       const was = this.standing.has(foe);
       if (foe.alive) this.standing.add(foe);
@@ -2623,19 +2850,21 @@ export class GameScene extends Phaser.Scene {
       if (!was || foe.alive || this.hero !== 'inti') continue;
       const { x, y } = foe.ground;
       this.orbs.push({
-        x, y, t: 0,
+        x, y, t: 0, animation: 0,
         glow: this.add.image(x, y, 'soul-orb').setBlendMode(Phaser.BlendModes.ADD),
         shadow: this.add.ellipse(x, y, 8, 3, 0x000000, 0.25),
       });
     }
     for (const orb of this.orbs) {
-      orb.t += dt;
+      // Keep the final drop visible while the camera takes control.
+      orb.animation += dt;
+      if (!pauseLifetime) orb.t += dt;
       const left = tune.orbLife - orb.t;
       // It hovers, bobbing, and blinks faster and faster at the end.
-      const up = ORB.height + Math.sin(orb.t * 4) * 2;
+      const up = ORB.height + Math.sin(orb.animation * 4) * 2;
       const blink = left < ORB.warning ? 0.5 + 0.5 * Math.sin(orb.t * (10 + (ORB.warning - left) * 12)) : 1;
       orb.glow.setPosition(Math.round(orb.x), Math.round(orb.y - up)).setDepth(orb.y)
-        .setAlpha(0.35 + 0.65 * blink).setScale(Math.min(1, orb.t / 0.25));
+        .setAlpha(0.35 + 0.65 * blink).setScale(Math.min(1, orb.animation / 0.25));
       orb.shadow.setPosition(Math.round(orb.x), Math.round(orb.y)).setDepth(orb.y - 0.5);
       const near = ground(orb, this.machi) <= ORB.reach;
       if (near && this.vitals.standing) {
@@ -3040,7 +3269,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Keeps the game as it stands, for the next time it is opened. */
   keep(): void {
-    if (!this.story || !this.stood || this.vs || this.versusAsked) return;
+    if (this.paths || !this.story || !this.stood || this.vs || this.versusAsked) return;
     keep(this.hero, {
       at: { x: Math.round(this.stood.x), y: Math.round(this.stood.y) },
       inside: this.indoors?.within,

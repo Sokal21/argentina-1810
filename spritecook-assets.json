@@ -2888,6 +2888,106 @@
       "asset_id": "9b4e5373-0726-4bd5-9c47-857c28926bef",
       "label": "lost soul's head (the Wekufe's cloud) concept, alma_c",
       "file": "assets/wekufe/concept/alma_c.png"
+    },
+    {
+      "asset_id": "b050007f-7c13-4307-973a-f31988fdeb2c",
+      "label": "La última esperanza — Inti, camino del Wekufe",
+      "file": "assets/historia/inti/la-ultima-esperanza.png"
+    },
+    {
+      "asset_id": "6cecc992-dc87-4352-924e-33f3a68a718a",
+      "label": "La última esperanza — El Wekufe entre las nubes",
+      "file": "assets/historia/inti/la-ultima-esperanza-cielo.png"
+    },
+    {
+      "asset_id": "33561eda-9d42-41b5-850a-ca078fc494a0",
+      "label": "La columna — Inti, camino de Roca",
+      "file": "assets/historia/inti/la-columna.png"
+    },
+    {
+      "asset_id": "4aaface6-f2f8-44c3-aa06-8e96d184ede6",
+      "label": "Campamento de Inti — claro",
+      "file": "docs/historia/inti/conceptos/claro.png"
+    },
+    {
+      "asset_id": "59a11b36-88e8-49e1-9fe9-711532d2471c",
+      "label": "Campamento de Inti — arroyo",
+      "file": "docs/historia/inti/conceptos/arroyo.png"
+    },
+    {
+      "asset_id": "351a88b6-4d0b-485d-8252-e6422ee57130",
+      "label": "Campamento de Inti — loma",
+      "file": "docs/historia/inti/conceptos/loma.png"
+    },
+    {
+      "asset_id": "664c43c7-eb46-4d03-8202-d72b4b87aa27",
+      "label": "Campamento de Inti — personajes",
+      "file": "docs/historia/inti/conceptos/personajes.png"
+    },
+    {
+      "asset_id": "d1f0cb2b-0cc7-4197-9041-c7c8dbfba200",
+      "label": "Campamento de Inti — rukas",
+      "file": "docs/historia/inti/conceptos/rukas.png"
+    },
+    {
+      "asset_id": "37426e5c-7a8c-4abc-a2d2-980fca31d24f",
+      "label": "Arrayán de La loma — vistas A",
+      "file": "docs/historia/inti/arrayan/giro_a.jpg"
+    },
+    {
+      "asset_id": "e8849a48-3ddc-41c2-9eb5-b91d2ed4f377",
+      "label": "Arrayán de La loma — vistas B",
+      "file": "docs/historia/inti/arrayan/giro_b.jpg"
+    },
+    {
+      "asset_id": "79e7f749-05c5-4747-ae4b-26cc4669ceb2",
+      "label": "Ruka familiar — vistas A",
+      "file": "docs/historia/inti/ruka/giro_0.jpg"
+    },
+    {
+      "asset_id": "c68676a4-7c9f-46f4-8291-654ce795bdae",
+      "label": "Ruka familiar — vistas B",
+      "file": "docs/historia/inti/ruka/giro_1.jpg"
+    },
+    {
+      "asset_id": "38c02718-d768-40b8-94e9-72bbced557f5",
+      "label": "La loma — madre e hijo, tres posturas",
+      "file": "docs/historia/inti/conceptos/madre-hijo.jpg"
+    },
+    {
+      "asset_id": "f2850912-113d-4cb5-bad9-d39352e614b8",
+      "label": "Madre e hijo — estudio previo 1",
+      "file": "docs/historia/inti/madre/giro_0.jpg"
+    },
+    {
+      "asset_id": "98d456fd-08da-4549-a2b7-159e4f78646f",
+      "label": "Madre e hijo — estudio previo 2",
+      "file": "docs/historia/inti/madre/giro_1.jpg"
+    },
+    {
+      "asset_id": "252c85f7-c149-4365-a8c7-fb05e9249a8d",
+      "label": "Madre e hijo — abrazo B",
+      "file": "docs/historia/inti/madre/abrazo.png"
+    },
+    {
+      "asset_id": "f3059fa9-293e-4543-96a9-f95d334b32c3",
+      "label": "Madre e hijo — vistas del abrazo B",
+      "file": "docs/historia/inti/madre/giro_b.jpg"
+    },
+    {
+      "asset_id": "0df8f141-0b74-483a-8809-ee6c9a542a3c",
+      "label": "La loma — cacique, tres posturas",
+      "file": "docs/historia/inti/conceptos/cacique.jpg"
+    },
+    {
+      "asset_id": "ba2fa229-bbbf-4bb0-8c89-9167a2cb4e3c",
+      "label": "Cacique — duelo B",
+      "file": "docs/historia/inti/cacique/duelo.png"
+    },
+    {
+      "asset_id": "10fa2145-1985-4712-ba3c-56fb22f54633",
+      "label": "Cacique — vistas del duelo B",
+      "file": "docs/historia/inti/cacique/giro_b.jpg"
     }
   ]
 }
