@@ -1,4 +1,5 @@
 import { beginLoading, loading, waitingForScene } from '../loading';
+import { touch } from '../touch';
 import Phaser from 'phaser';
 import { TitleEmblem } from '../three/emblem';
 import { SKY_RES, TitleCabildo } from '../three/title';
@@ -8,7 +9,8 @@ import { music, musicWaiting, playMusic } from '../music';
 
 const W = 960, H = 405;       // the background, which is the scene's whole world
 // The plaza by night, its Cabildo painted out and its sky cleared (tools/erase_cabildo.py): the 3D ones show there.
-const BACK = 'titulo/plaza.png';
+// On touch devices reuse the splash painting so the title needs no extra WebGL contexts or models.
+const BACK = touch.on ? 'titulo/cabildo.png' : 'titulo/plaza.png';
 const CABILDO_3D = 'titulo:cabildo3d', SKY_3D = 'titulo:cielo3d';
 const LOGO = 'titulo/logo.png';
 const SUN = 'titulo/sol.png';
@@ -89,22 +91,24 @@ export class TitleScene extends Phaser.Scene {
     if (new URLSearchParams(location.search).has('jugar')) { this.play(); return; }
 
     this.add.image(0, 0, BACK).setOrigin(0, 0).setDepth(-10);
-    // The Cabildo in 3D where the painted one stood, at the painting's size, under whoever crosses the plaza.
-    this.cabildo = new TitleCabildo(W, H);
-    if (this.textures.exists(CABILDO_3D)) this.textures.remove(CABILDO_3D);
-    this.cabildoTexture = this.textures.addCanvas(CABILDO_3D, this.cabildo.canvas) ?? undefined;
-    this.add.image(0, 0, CABILDO_3D).setOrigin(0, 0).setDepth(-8);
-    // And the sky in 3D behind the painted houses.
-    if (this.textures.exists(SKY_3D)) this.textures.remove(SKY_3D);
-    this.skyTexture = this.textures.addCanvas(SKY_3D, this.cabildo.skyCanvas) ?? undefined;
-    this.add.image(0, 0, SKY_3D).setOrigin(0, 0).setScale(1 / SKY_RES).setDepth(-11);
+    if (!touch.on) {
+      // The Cabildo in 3D where the painted one stood, at the painting's size, under whoever crosses the plaza.
+      this.cabildo = new TitleCabildo(W, H);
+      if (this.textures.exists(CABILDO_3D)) this.textures.remove(CABILDO_3D);
+      this.cabildoTexture = this.textures.addCanvas(CABILDO_3D, this.cabildo.canvas) ?? undefined;
+      this.add.image(0, 0, CABILDO_3D).setOrigin(0, 0).setDepth(-8);
+      // And the sky in 3D behind the painted houses.
+      if (this.textures.exists(SKY_3D)) this.textures.remove(SKY_3D);
+      this.skyTexture = this.textures.addCanvas(SKY_3D, this.cabildo.skyCanvas) ?? undefined;
+      this.add.image(0, 0, SKY_3D).setOrigin(0, 0).setScale(1 / SKY_RES).setDepth(-11);
+    }
 
     this.halo = this.add.image(SUN_AT.x, SUN_AT.y, this.haloTexture()).setDepth(900)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.sun = this.add.image(SUN_AT.x, SUN_AT.y, SUN).setDepth(901);
     this.logo = this.add.image(LOGO_AT.x, LOGO_AT.y, LOGO).setScale(LOGO_AT.scale).setDepth(902);
     // In 3D as soon as their solids have loaded; drawn till then.
-    this.emblems = [
+    this.emblems = touch.on ? [] : [
       { emblem: new TitleEmblem(LOGO_3D.url, LOGO_SIZE.w, LOGO_SIZE.h, LOGO_3D.res, LOGO_3D.sway), image: this.logo, key: 'titulo:logo3d', shown: false },
       { emblem: new TitleEmblem(SUN_3D.url, SUN_SIZE, SUN_SIZE, SUN_3D.res, SUN_3D.sway), image: this.sun, key: 'titulo:sol3d', shown: false },
     ];
