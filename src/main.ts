@@ -46,6 +46,9 @@ while (!innerWidth || !innerHeight) await new Promise(next => requestAnimationFr
 const chromeIOS = /CriOS\//.test(navigator.userAgent);
 const game = new Phaser.Game({
   type: chromeIOS ? Phaser.CANVAS : Phaser.AUTO,
+  // READY runs before Phaser installs its frame callback. Starting the loop
+  // there would lock returning players at 30 FPS into an empty callback.
+  fps: { limit: STEPS[quality].fps },
   parent: 'game',
   backgroundColor: '#14110f',
   // Clear, so that the world drawn in 3D under it shows through (see GameScene); the page is this colour.
@@ -117,7 +120,6 @@ const setQuality = (level: number) => {
   if (shownAs) shownAs.textContent = `Calidad: ${NAMES[level]}`;
 };
 View.economise(STEPS[quality].economy);
-game.events.once(Phaser.Core.Events.READY, () => { limit(STEPS[quality].fps); });
 const rates: number[] = [];
 let settling = 0;
 setInterval(() => {
