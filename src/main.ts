@@ -41,8 +41,11 @@ const sized = (k: number) => [Math.ceil(innerWidth / k), Math.ceil(innerHeight /
 // started that small never starts (the screen stays black): it waits for the window to have a size.
 while (!innerWidth || !innerHeight) await new Promise(next => requestAnimationFrame(next));
 
+// Keep the title and HUD off WebGL in Chrome on iOS. The 3D world
+// still uses its own Three.js renderer when the player enters the game.
+const chromeIOS = /CriOS\//.test(navigator.userAgent);
 const game = new Phaser.Game({
-  type: Phaser.AUTO,
+  type: chromeIOS ? Phaser.CANVAS : Phaser.AUTO,
   parent: 'game',
   backgroundColor: '#14110f',
   // Clear, so that the world drawn in 3D under it shows through (see GameScene); the page is this colour.
