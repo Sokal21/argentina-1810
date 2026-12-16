@@ -1,0 +1,100 @@
+#blessings {
+  position: fixed; inset: 0; z-index: 900; display: grid; place-items: center;
+  overflow: auto; color: #f7ebce; text-align: center; user-select: none;
+  background: rgb(0 0 0 / 34%);
+  text-shadow: 0 2px 3px #000, 0 0 8px #000;
+}
+#blessings section { width: min(94vw, 840px); padding: 18px 0; }
+#blessings .milestone, #blessings .number {
+  color: #edca80; font: 14px 'Silkscreen', monospace; letter-spacing: .07em;
+}
+#blessings h1 {
+  font: normal clamp(36px, 6vw, 65px)/1 'Jacquard 12', Georgia, serif;
+  margin: 3px 0; text-shadow: 0 3px #17100d;
+}
+#blessings .gifts { display: grid; grid-template-columns: repeat(3,1fr); gap: clamp(10px, 1.8vw, 22px); }
+#blessings button {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  padding: clamp(28px, 5vh, 42px) 11% 40px; gap: 9px; border: 0;
+  color: #f9ebce; background: url('/hud/iconos/ramas.png') center / 100% 100% no-repeat;
+  cursor: pointer; font: clamp(15px, 2.25vw, 17px)/1.27 Georgia, serif;
+  filter: drop-shadow(0 6px 5px #030706);
+}
+#blessings button::before {
+  content: ''; position: absolute; inset: 11% 10%; z-index: -1;
+  background: rgb(15 12 8 / 85%); border-radius: 10%;
+}
+#blessings button:is(:hover, :focus-visible, .pad-chosen) {
+  outline: 0 !important;
+}
+#blessings button:is(:hover, :focus-visible, .pad-chosen) .gift-icon {
+  box-shadow: 0 0 0 2px #231507, 0 0 0 4px #ffda82, 0 0 0 6px #442f15, 0 0 18px 4px #ffbe515c;
+}
+#blessings button:is(:hover, :focus-visible, .pad-chosen) strong {
+  color: #fff0bf;
+}
+#blessings .number { position: absolute; left: 13%; top: 13%; }
+#blessings .gift-icon {
+  position: relative; width: clamp(54px, 9vh, 78px);
+  margin: 5px 0 8px;
+  box-shadow: 0 0 0 2px #100e09, 0 0 0 4px #a98852, 0 0 0 6px #231b10, 0 5px 8px 4px #0009;
+}
+#blessings .gift-icon::after {
+  content: ''; position: absolute; inset: -5px;
+  background: linear-gradient(#ffe1a2 0 0) left top, linear-gradient(#ffe1a2 0 0) right top,
+    linear-gradient(#ffe1a2 0 0) left bottom, linear-gradient(#ffe1a2 0 0) right bottom;
+  background-repeat: no-repeat; background-size: 5px 5px; }
+#blessings strong { color: #ffdc94; font: normal clamp(26px, 3vw, 36px)/1 'Jacquard 12', Georgia, serif; }
+#blessings footer { color: #d6cdb9; margin-top: 14px; font: italic 16px Georgia, serif; }
+@media (max-height: 500px) {
+  #blessings section { padding: 9px 0; }
+  #blessings h1 { font-size: 34px; margin: 3px 0 12px; }
+  #blessings .gift-icon { width: 42px; }
+  #blessings button { padding: 18px 10% 24px; gap: 4px; font-size: 14px; }
+  #blessings footer { margin-top: 12px; font-size: 14px; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  #blessings section { width: 88vw; }
+  #blessings .gifts { grid-template-columns: 1fr; gap: 15px; }
+  #blessings button { display: grid; grid-template-columns: 56px 1fr; gap: 5px 18px; text-align: left; font-size: 15px; padding: 22px 29px; background: none;
+    border-image: url('/hud/iconos/ramas.png') 46 fill / 38px / 0 stretch; }
+  #blessings .gift-icon { grid-row: span 2; width: 54px; }
+  #blessings .number { display: none; }
+}
+
+.gift-icon { display: inline-block; aspect-ratio: 1; image-rendering: pixelated; flex: none; }
+#sheet .gift-icon { width: 1.4em; margin-right: .4em; vertical-align: middle; }
+#blessings header { margin-bottom: clamp(14px, 3vh, 26px); }
+#blessings .voice { font: italic 18px/1.25 Georgia, serif; }
+@media (max-height: 500px), (max-width: 600px) {
+  #blessings .voice { font-size: 15px; }
+  #blessings .milestone { font-size: 11px; }
+}
+@media (max-height: 360px) {
+  #blessings footer { margin-top: 3px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #blessings .gift-icon { transition: transform .2s ease-out, box-shadow .2s; }
+  #blessings button:is(:hover, :focus-visible, .pad-chosen) .gift-icon {
+    transform: translateY(-3px) scale(1.05);
+  }
+  #blessings .gift-icon::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(115deg, transparent 39%, #fff5bf33 45%, #fffdddac 49%, #fff9d65c 51%, transparent 56%) 100% 0 / 320% 100% no-repeat;
+    animation: gift-glint 6s ease-in-out 1.2s infinite;
+  }
+  #blessings button:nth-child(2) .gift-icon::before { animation-delay: 1.65s; }
+  #blessings button:nth-child(3) .gift-icon::before { animation-delay: 2.1s; }
+  #blessings { animation: reveal-gifts .4s ease-out both; }
+  #blessings button { animation: lift-gift .32s ease-out backwards; }
+  #blessings button:nth-child(2) { animation-delay: .06s; }
+  #blessings button:nth-child(3) { animation-delay: .12s; }
+}
+@keyframes reveal-gifts { from { opacity: 0; } }
+@keyframes lift-gift { from { opacity: 0; transform: translateY(10px); } }
+
+@keyframes gift-glint {
+  from { background-position: 100% 0; }
+  13%, to { background-position: 0 0; }
+}

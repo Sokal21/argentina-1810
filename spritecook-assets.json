@@ -2988,6 +2988,26 @@
       "asset_id": "10fa2145-1985-4712-ba3c-56fb22f54633",
       "label": "Cacique — vistas del duelo B",
       "file": "docs/historia/inti/cacique/giro_b.jpg"
+    },
+    {
+      "asset_id": "609abf61-8ca9-41bf-8845-6a5cc3491f4e",
+      "label": "Inti — viajero mapuche",
+      "file": "assets/hud/iconos/viajero.png"
+    },
+    {
+      "asset_id": "cf3bf1a0-cb2c-4596-9f7e-cae4038c3887",
+      "label": "Inti — objetos del viajero, atlas 3x3",
+      "file": "assets/hud/iconos/bendiciones.png"
+    },
+    {
+      "asset_id": "8b1897e6-52b2-4584-b342-47e0abc76559",
+      "label": "El viajero — vistas para Tripo",
+      "file": "docs/historia/inti/viajero/giro.jpg"
+    },
+    {
+      "asset_id": "6c994a7b-2d15-4282-a3b9-806c98fb3ad0",
+      "label": "El viajero — marco de ramas y hongos",
+      "file": "assets/hud/iconos/ramas.png"
     }
   ]
 }

@@ -1,3 +1,5 @@
+import { Motion } from './motion';
+import { model } from './figure';
 import { Footprints } from './footprints';
 import { ActorTracks } from './actorTracks';
 import * as THREE from 'three';
@@ -118,6 +120,35 @@ export class World3D {
   readonly plants: Footprint[];
   /** Those standing about the map, outdoors. */
   private readonly people: People;
+  private readonly traveler = new THREE.Group();
+
+  private travelerWalk?: { motion: Motion; stride: number };
+
+  visit(at: Vec | null, time = 0, dt = 0) {
+    const actor = this.traveler, walk = this.travelerWalk;
+    const elapsed = time - .65;
+    // Already waiting behind the trees when the camera starts panning.
+    actor.visible = !!at;
+    if (!at || !actor.visible || !walk) return;
+
+    // Five steps from beyond the clearing. Slow the pose and the distance together as the last foot plants.
+    const duration = 3.08, braking = .34, steps = 2.5;
+    const t = THREE.MathUtils.clamp(elapsed, 0, duration);
+    const decel = Math.max(0, t - (duration - braking));
+    const cycles = steps * (t - decel * decel / (2 * braking)) / (duration - braking / 2);
+    const remaining = (steps - cycles) * walk.stride;
+    const angle = -.21;
+    actor.position.copy(ground(at.x - Math.sin(angle) * remaining, at.y - Math.cos(angle) * remaining * ISO_Y));
+    actor.rotation.y = angle;
+    if (elapsed >= 0 && elapsed < duration) {
+      walk.motion.hold('paso', cycles % 1, { blend: .17 });
+      walk.motion.update(dt);
+    } else {
+      walk.motion.play('espera', { blend: .32 });
+      walk.motion.update(dt);
+    }
+  }
+
   /** What lies about on it. */
   private readonly strewn: Strewn;
   /** What the story has one do about the map: its rings, its bonfires. */
@@ -173,6 +204,24 @@ export class World3D {
       this.plants.push(...placeRukas(this.view.scene, map.rukas), ...this.yards.obstacles);
     }
     this.people = new People(map, country.wind);
+    if (map.arrayan) {
+      this.traveler.visible = false;
+      this.people.group.add(this.traveler);
+      void model('gente/3d/viajero/viajero.glb', 87).then(body => {
+        body.name = 'El viajero';
+        // Keep his face and poncho readable under the canopy at the northern edge.
+        body.traverse(part => {
+          if (part instanceof THREE.Mesh && part.material.map) {
+            part.material.emissiveMap = part.material.map;
+            part.material.emissive.setRGB(.42, .35, .29);
+          }
+        });
+        const motion = new Motion(body);
+        const stride = motion.reach('paso', 'L_Foot') * body.scale.x * motion.seconds('paso');
+        this.travelerWalk = { motion, stride };
+        this.traveler.add(body);
+      });
+    }
     this.people.stampFelt = () => this.view.jolt(0.11, 2, true);
     this.strewn = new Strewn(map);
     this.view.wind = country.wind;

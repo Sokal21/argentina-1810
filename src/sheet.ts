@@ -1,3 +1,5 @@
+import { giftIcon } from './story/chooseBlessing';
+import { GIFTS, RunGrowth } from './machi/blessings';
 import type Phaser from 'phaser';
 import type { Hero } from './machi/data';
 import { NAMES, STATS, STEP, toNext } from './machi/growth';
@@ -172,7 +174,13 @@ export function mountSheet(game: Phaser.Game): void {
     const wide = single ? Math.min(page.w, leafAt.w + 2 * edge, Math.floor(innerWidth * 0.98 / k)) : page.w;
     const from = single ? Math.max(0, Math.min(page.w - wide, Math.round(leafAt.x + leafAt.w / 2 - wide / 2))) : 0;
     const click = touch.on ? 'Tocá de nuevo' : 'Clic';
-    const stats = STATS.map(stat => {
+    const run = growth instanceof RunGrowth ? growth : undefined;
+    const stats = run ? run.chosen.map(key => {
+      const gift = GIFTS[key];
+      const row = el('div', { className: 'stat', title: gift.text }, el('span', {}, giftIcon(key), gift.name));
+      row.onclick = () => { said = gift.text; draw(); };
+      return row;
+    }) : STATS.map(stat => {
       // What it has come to, as so much more than it began at.
       const more = Math.round(STEP[stat] * growth.spent[stat] * 100);
       const add = el('button', { disabled: !growth.can(stat), ariaLabel: `Un punto en ${names[stat].name}` });
@@ -273,7 +281,9 @@ export function mountSheet(game: Phaser.Game): void {
         el('div', { className: 'bar' }, el('i', { style: `width:${Math.min(100, growth.share * 100)}%` } as never)),
         // How far along, and beside it the points still to give out.
         el('div', { className: 'top' },
-          el('span', { className: 'xp' }, `${Math.floor(growth.xp)} de ${toNext(growth.level)}`),
+          el('span', { className: 'xp' }, run
+            ? run.nextRoom ? `Mejora en sala ${run.nextRoom}` : 'Nivel máximo'
+            : `${Math.floor(growth.xp)} de ${toNext(growth.level)}`),
           el('span', { className: 'points' }, growth.points ? `${growth.points} ${growth.points === 1 ? 'punto' : 'puntos'}` : '')),
         ...stats),
       side(1,

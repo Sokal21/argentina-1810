@@ -1,3 +1,5 @@
+import { GIFTS, RunGrowth } from '../machi/blessings';
+import { chooseBlessing } from '../story/chooseBlessing';
 import { beginLoading, loading, waitingForScene } from '../loading';
 import Phaser from 'phaser';
 import { BALL, Bolts, EMBER, SHOT } from '../bolts';
@@ -300,6 +302,8 @@ const AWAKE = { x: 760, y: 460 };
 
 // An orb left by something Inti killed.
 const FOREST_OPENING = 2.8;
+const GREETING = 4.1;
+const RETURN_PAN = .7;
 const ORB = { height: 12, reach: 22, warning: 1.2 };
 interface Orb extends Vec { t: number; animation: number; glow: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse }
 
@@ -564,6 +568,7 @@ export class GameScene extends Phaser.Scene {
 
   private paths?: ReturnType<typeof crossroads>;
   private study?: { x: number; y: number };
+  private runGrowth?: RunGrowth;
   private journey?: ReturnType<typeof intiRun>;
   private roomIndex = 0;
   private crossing = 0;
@@ -584,6 +589,7 @@ export class GameScene extends Phaser.Scene {
     const direct = ['roca', 'wekufe'].includes(params.get('jefe') ?? '');
     const ruka = params.get('ruka');
     const preview = ruka === 'tripo' || ruka === 'blender';
+    this.runGrowth = undefined;
     this.journey = undefined;
     this.defeat = this.returning = undefined;
     this.returnTime = 0;
@@ -686,6 +692,24 @@ export class GameScene extends Phaser.Scene {
     this.plague.cure();
     // Hers is laid about her once she is where the game begins (muster), wherever that is.
     this.mustered = his || !map || this.versusAsked;
+    if (import.meta.env.DEV && this.paths && params.get('ir') === 'viajero') {
+      const run = this.journey = intiRun('roca', this.paths.layouts);
+      this.runGrowth = new RunGrowth(run.rooms.length);
+      this.runGrowth.clear(1);
+      this.roomIndex = 1;
+      this.mustered = true;
+      const exit = run.rooms[1].exit;
+      this.machi.x = exit.x;
+      this.machi.y = exit.y + 172;
+      const start = document.createElement('button');
+      start.textContent = 'Ver encuentro';
+      start.style.cssText = "position:fixed;z-index:25;left:50%;top:18%;transform:translateX(-50%);padding:9px 24px;background:#211911;color:#ffe4aa;border:2px solid #b69454;font:30px 'Jacquard 12',serif;cursor:pointer";
+      document.body.appendChild(start);
+      this.waitingForVisit = true;
+      const release = () => { start.remove(); this.waitingForVisit = false; };
+      start.onclick = release;
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, release);
+    }
     this.realistas = !his || this.versusAsked ? [] : held.length && map
       ? held.map(post => {
         const soldier = this.enlist(post.kind, post.x, post.y, bounds).hold(this.walkable);
@@ -1426,6 +1450,7 @@ export class GameScene extends Phaser.Scene {
       if (boss && standing && !this.machi.isDashing) {
         preloadKuyen(boss);
         this.journey = intiRun(boss, this.paths.layouts);
+        this.runGrowth = new RunGrowth(this.journey.rooms.length);
         this.roomIndex = -1;
         this.leavingRoom = true;
       }
@@ -1745,16 +1770,26 @@ export class GameScene extends Phaser.Scene {
       this.three.lockedOn(this.hero === 'cabral' ? this.locked?.ground ?? null : null, dt);
       const centre = { x: this.machi.x, y: this.machi.y - CHEST };
       const exit = this.journey?.rooms[this.roomIndex]?.exit;
+      let visitZoom = 0;
+      const guest = this.guest;
+      if (guest) this.three.visit(guest, this.crossing, dt);
       if (exit && this.crossing) {
-        const pan = Phaser.Math.SmoothStep(this.crossing, 0, 0.65) * (1 - Phaser.Math.SmoothStep(this.crossing, 2.1, FOREST_OPENING));
+        const back = 1 - Phaser.Math.SmoothStep(this.crossing, this.openingEnd - RETURN_PAN, this.openingEnd);
+        const pan = Phaser.Math.SmoothStep(this.crossing, 0, 0.65) * back;
         centre.x += (exit.x - centre.x) * pan;
         centre.y += (exit.y - 26 - centre.y) * pan;
+        if (guest) {
+          visitZoom = Phaser.Math.SmootherStep(this.crossing, 1.85, 3.4) * back;
+          centre.x += (guest.x - centre.x) * visitZoom;
+          centre.y += (guest.y - 44 - centre.y) * visitZoom;
+        }
       }
       if (this.paths) {
         const camera = this.three.view.camera;
         const atCamp = !this.journey || this.roomIndex < 0;
         this.three.view.campLighting(atCamp);
-        let zoom = 1;
+        const close = Math.min((camera.top - camera.bottom) / 265, (camera.right - camera.left) / 300);
+        let zoom = 1 + (close - 1) * visitZoom;
         if (atCamp) {
           // Use world distances so walking back out follows the same gentle curve.
           const dx = this.machi.x - this.start.x;
@@ -2154,14 +2189,14 @@ export class GameScene extends Phaser.Scene {
     if (events.cast && this.shownIn3d) this.three?.strike(this.machi, events.cast);
     if (events.cast) this.tell({ kind: 'strike', cx: this.machi.x, cy: this.machi.y, ax: events.cast.x, ay: events.cast.y });
     for (const patch of events.struck) {
-      this.lightning.strike(patch.x, patch.y, STRIKE.radius);
+      this.lightning.strike(patch.x, patch.y, this.strikeRadius);
       // In 3D it falls there, lighting what stands about; the 3D camera is shaken instead.
-      if (this.overlaid) { this.three?.bolt(patch.x, patch.y, STRIKE.radius); this.shake(140, 0.004); }
-      this.tell({ kind: 'bolt', x: patch.x, y: patch.y, r: STRIKE.radius });
+      if (this.overlaid) { this.three?.bolt(patch.x, patch.y, this.strikeRadius); this.shake(140, 0.004); }
+      this.tell({ kind: 'bolt', x: patch.x, y: patch.y, r: this.strikeRadius });
       // Whatever stands on the patch, or flies over it, takes the bolt.
       for (const enemy of this.foes) {
         const spot = enemy.ground;
-        if (!exposed(enemy) || ground(patch, spot) > STRIKE.radius + enemy.girth) continue;
+        if (!exposed(enemy) || ground(patch, spot) > this.strikeRadius + enemy.girth) continue;
         this.wound(enemy, spot.x - patch.x || 1, spot.y - patch.y, STRIKE.damage, 'first');
       }
     }
@@ -2195,16 +2230,16 @@ export class GameScene extends Phaser.Scene {
       // Her reach, and the patch the pointer picks inside it; dull when it cannot be cast.
       const colour = this.abilities.ready('strike') ? 0x46e6fa : 0x8a8478;
       this.marks.lineStyle(1, colour, 0.35).strokeEllipse(...ring(at.x, at.y, STRIKE.range));
-      this.marks.fillStyle(colour, 0.14).fillEllipse(...ring(aim.x, aim.y, STRIKE.radius));
-      this.marks.lineStyle(1, colour, 0.9).strokeEllipse(...ring(aim.x, aim.y, STRIKE.radius));
+      this.marks.fillStyle(colour, 0.14).fillEllipse(...ring(aim.x, aim.y, this.strikeRadius));
+      this.marks.lineStyle(1, colour, 0.9).strokeEllipse(...ring(aim.x, aim.y, this.strikeRadius));
     }
     for (const patch of this.abilities.pending) {
       // A ring closes in on the patch and it brightens as the bolt nears.
       const p = patch.t / STRIKE.delay;
-      this.marks.fillStyle(0x46e6fa, 0.1 + 0.3 * p).fillEllipse(...ring(patch.x, patch.y, STRIKE.radius));
-      this.marks.lineStyle(1, 0xbef8fc, 0.9).strokeEllipse(...ring(patch.x, patch.y, STRIKE.radius));
+      this.marks.fillStyle(0x46e6fa, 0.1 + 0.3 * p).fillEllipse(...ring(patch.x, patch.y, this.strikeRadius));
+      this.marks.lineStyle(1, 0xbef8fc, 0.9).strokeEllipse(...ring(patch.x, patch.y, this.strikeRadius));
       this.marks.lineStyle(1, 0xffffff, 0.4 + 0.6 * p)
-        .strokeEllipse(...ring(patch.x, patch.y, STRIKE.radius * (2.2 - 1.2 * p)));
+        .strokeEllipse(...ring(patch.x, patch.y, this.strikeRadius * (2.2 - 1.2 * p)));
     }
   }
 
@@ -2265,13 +2300,34 @@ export class GameScene extends Phaser.Scene {
     return at.x > view.x + inX && at.x < view.right - inX && at.y > view.y + inY && at.y < view.bottom - inY;
   }
 
-  private get openingForest(): boolean {
-    return this.crossing > 0 && this.crossing < FOREST_OPENING;
+  private get guest() {
+    const exit = this.journey?.rooms[this.roomIndex]?.exit;
+    return exit && this.runGrowth?.milestones.includes(this.roomIndex + 1)
+      ? { x: exit.x + 39, y: exit.y + 46 } : undefined;
   }
 
+  private get openingEnd() {
+    return this.guest ? GREETING + RETURN_PAN : FOREST_OPENING;
+  }
+
+  private get openingForest(): boolean {
+    return this.crossing > 0 && this.crossing < this.openingEnd;
+  }
+
+  private get strikeRadius(): number {
+    return STRIKE.radius * (this.runGrowth?.radiusScale ?? 1);
+  }
+
+  private waitingForVisit = false;
+
   private advanceRoom(dt: number): void {
+    if (this.waitingForVisit) return;
     const room = this.journey?.rooms[this.roomIndex];
-    if (!room || this.leavingRoom || this.foes.some(foe => foe.alive)) return;
+    if (!room || this.leavingRoom) return;
+    const remaining = this.foes.reduce((n, foe) => n + Number(foe.alive), 0);
+    const run = this.runGrowth;
+    run?.progress(this.roomIndex + 1, remaining, room.enemies.length);
+    if (remaining) return;
     const { exit } = room;
     if (!this.crossing) {
       this.three?.forest.cut(exit);
@@ -2285,7 +2341,27 @@ export class GameScene extends Phaser.Scene {
       if (this.three?.forest.fall(this.crossing - 0.65, dt)) this.three.jolt(0.16, 1.2, true);
       return;
     }
-    if (before < FOREST_OPENING) this.board?.say('Paso abierto ↑ Cruzá entre los troncos al norte.');
+    const reveal = this.guest ? GREETING : FOREST_OPENING;
+    if (this.crossing < reveal) return;
+    if (before < reveal) {
+      if (run?.clear(this.roomIndex + 1, Math.random, this.flask.left)) {
+        this.scene.pause();
+        const remove = chooseBlessing(run, key => {
+          this.events.off(Phaser.Scenes.Events.SHUTDOWN, remove);
+          if (run.choose(key)) {
+            if (key === 'refill') this.flask.refill();
+            this.grown();
+            this.mend(0xffe08a);
+            this.board?.say(`Nivel ${run.level} · ${GIFTS[key].name} · Norte ↑`);
+          }
+          this.scene.resume();
+        });
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, remove);
+        return;
+      }
+      this.board?.say('Paso abierto ↑ Cruzá entre los troncos al norte.');
+    }
+    if (this.openingForest) return;
     if (this.machi.y <= exit.y + 22 && Math.abs(this.machi.x - exit.x) <= 74 && !this.machi.isChanneling && !this.machi.isDashing) {
       this.leavingRoom = true;
     }
@@ -2294,6 +2370,7 @@ export class GameScene extends Phaser.Scene {
   private enterRoom(): void {
     const run = this.journey!;
     this.crossing = 0;
+    this.three?.visit(null);
     this.three?.forest.resetCut();
     for (const soldier of this.realistas) this.three?.bury(soldier);
     this.realistas = [];
@@ -2855,30 +2932,37 @@ export class GameScene extends Phaser.Scene {
         shadow: this.add.ellipse(x, y, 8, 3, 0x000000, 0.25),
       });
     }
+    const scale = this.runGrowth?.orbScale ?? 1;
+    const lifetime = tune.orbLife * scale;
     for (const orb of this.orbs) {
       // Keep the final drop visible while the camera takes control.
       orb.animation += dt;
       if (!pauseLifetime) orb.t += dt;
-      const left = tune.orbLife - orb.t;
+      const left = lifetime - orb.t;
       // It hovers, bobbing, and blinks faster and faster at the end.
       const up = ORB.height + Math.sin(orb.animation * 4) * 2;
       const blink = left < ORB.warning ? 0.5 + 0.5 * Math.sin(orb.t * (10 + (ORB.warning - left) * 12)) : 1;
       orb.glow.setPosition(Math.round(orb.x), Math.round(orb.y - up)).setDepth(orb.y)
         .setAlpha(0.35 + 0.65 * blink).setScale(Math.min(1, orb.animation / 0.25));
       orb.shadow.setPosition(Math.round(orb.x), Math.round(orb.y)).setDepth(orb.y - 0.5);
-      const near = ground(orb, this.machi) <= ORB.reach;
+      const near = ground(orb, this.machi) <= ORB.reach * scale;
       if (near && this.vitals.standing) {
+        if (this.runGrowth) {
+          const gift = this.runGrowth.collect();
+          if (gift.mana) this.abilities.mana = Math.min(MANA, this.abilities.mana + gift.mana);
+          if (gift.life) { this.vitals.heal(gift.life); this.mend(MEND.life); }
+        }
         // While the nahuel is out she is not yet gathering for the next.
-        if (!this.nahuel.present) this.charge.add(ULTIMATE / tune.orbs);
+        if (!this.nahuel.present) this.charge.add(ULTIMATE * (this.runGrowth?.chargeScale ?? 1) / tune.orbs);
         this.sparks.emitParticleAt(orb.glow.x, orb.glow.y, 8);
         orb.t = Infinity;
       }
     }
-    for (const orb of this.orbs.filter(o => o.t >= tune.orbLife)) {
+    for (const orb of this.orbs.filter(o => o.t >= lifetime)) {
       orb.glow.destroy();
       orb.shadow.destroy();
     }
-    this.orbs = this.orbs.filter(o => o.t < tune.orbLife);
+    this.orbs = this.orbs.filter(o => o.t < lifetime);
   }
 
   // R lets a hero's greatest power go once it is charged. Cabral's is his
@@ -3214,7 +3298,7 @@ export class GameScene extends Phaser.Scene {
 
   /** How the hero being played has grown. */
   get growth(): Growth {
-    return GROWTHS[this.hero];
+    return this.hero === 'inti' && this.runGrowth ? this.runGrowth : GROWTHS[this.hero];
   }
 
   /**
@@ -3247,7 +3331,7 @@ export class GameScene extends Phaser.Scene {
 
   /** The hero earns experience, and is told when it comes to a level. */
   private earn(xp: number): void {
-    if (!this.growth.earn(xp)) return;
+    if (this.growth instanceof RunGrowth || !this.growth.earn(xp)) return;
     this.board?.say(`Nivel ${this.growth.level}. Tenés ${this.growth.points === 1 ? 'un punto' : `${this.growth.points} puntos`} para repartir${touch.on ? ', en tu hoja' : ': I'}.`);
     this.mend(0xffe08a);
   }

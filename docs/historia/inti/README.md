@@ -20,10 +20,9 @@ Antes de la primera sala se reproduce una cinemática de cuatro segundos. A la i
 El destino queda fijo. Se sortean entre tres y seis salas, con más soldados en el camino a Roca y
 más chonchones en el del Wekufe. Los dos caminos pueden tener apestados desde la segunda sala.
 Al eliminar al último enemigo, caen los árboles del norte. Podés recoger los orbes y cruzar
-entre los troncos para pasar a la siguiente sala con la vida y el maná que te quedan. Al morir se recarga la partida en la bifurcación.
+entre los troncos para pasar a la siguiente sala con la vida y el maná que te quedan. Al morir Küyen te devuelve al campamento.
 
-Por ahora la bifurcación ocupa el lugar del pueblo y se llega al jefe final sin jefes intermedios
-ni mejoras de Ayelén. Para probar los finales directamente, agregá `&jefe=roca` o `&jefe=wekufe`.
+Todavía no hay jefes intermedios. Para probar los finales directamente, agregá `&jefe=roca` o `&jefe=wekufe`.
 
 ## La situación (decidido)
 
@@ -56,24 +55,9 @@ Inti escucha ambos pedidos en cualquier orden y elige al salir del campamento. E
 No es por misiones: es desafío. Lo difícil es **atravesar el camino** hasta Roca o el demonio:
 hay que aprender a pelear y llegar con recursos.
 
-Para empezar (el usuario, 27/10/2026), **un jefe intermedio de cada lado** y el final:
+Desde el campamento, la madre señala el camino al Wekufe y el cacique el de Roca.
+Los jefes intermedios y la entrega de mejoras por Ayelén quedan como ideas para más adelante.
 
-```
-Pueblo: el cacique (Roca) o la madre (el Wekufe) → elegís camino
-  │
-  ├─ Tramo 1: 1 o 2 habitaciones → JEFE 1
-  │                                  └─ mejora al matarlo
-  ├─ Tramo 2: 2 a 4 habitaciones (dificultad en aumento)
-  │            └─ mejora en el medio
-  │                                  └─ mejora antes de entrar al jefe
-  └─ JEFE FINAL: ROCA / EL WEKUFE
-Si morís → Küyen te devuelve al pueblo, todo de cero
-```
-
-- **Tres mejoras por recorrido:** al matar al primer jefe, a mitad del segundo tramo y antes de
-  entrar al jefe final.
-- **Las mejoras te las da siempre Ayelén** («alegría»), una mujer mapuche que te ayuda, por ahora la
-  misma en los dos caminos. Elegido por el usuario: un nombre mapuche muy usado hoy.
 - **Las habitaciones son escenarios fijos que se repiten con enemigos al azar**, y la cantidad de
   cada tramo también sale al azar dentro de lo dicho. Algunos lugares se hacen más estrechos (un
   apestado tapando el paso, un charco que cubre todo el ancho).
@@ -85,19 +69,27 @@ Si morís → Küyen te devuelve al pueblo, todo de cero
 crece (la primera vale «3 fusileros», la última «2 apestados, 4 fusileros y chonchones»), y el
 juego lo gasta al azar entre los enemigos que tocan.
 
-## Las recompensas (a pensar mejor)
+## Niveles y bendiciones
 
-Al estilo de Hades: te ofrecen elegir entre algunas cosas, que van alternando. Por ahora son tres por
-recorrido (ver arriba) y te las da Ayelén. Lo dicho hasta ahora:
-una curación, maná, un arma. **Propuesta**, para ordenar ideas:
+Inti sale en nivel 1. Cada sala aporta media barra, repartida entre sus enemigos.
+Cuando se abre el bosque en las salas pares, la partida se pausa y el viajero mapuche te ofrece tres objetos. Elegís uno gratis y retomás el camino.
+Con 3 salas llegás al jefe en nivel 2, con 4 o 5 en nivel 3 y con 6 en nivel 4.
+
+Cada oferta mezcla objetos que mejoran atributos y objetos con efectos especiales. Las bendiciones elegidas quedan fuera del sorteo hasta el próximo recorrido.
+
+- Los atributos mejoran el ataque básico, el rayo, la curación, la vida máxima, la regeneración de maná o la duración del Nahuel.
+- Trueno del sur aumenta el radio del rayo un 30%. Muday fresco repone los tres tragos de la calabaza y solo aparece si falta alguno.
+- Colmillo de Nahuel aumenta un 50% la carga de invocación por orbe.
+- Manantial da 8 de maná por orbe. Savia recupera 1 de vida cada tres orbes. Luz de Küyen duplica su duración y la distancia de recolección.
+
+Elegí con 1, 2 o 3, flechas y Enter, clic, toque o mando. Consultá tus bendiciones en la hoja (I).
+
+### Ideas para futuras bendiciones
 
 - **Lo inmediato:** curación, maná lleno, más vida máxima por lo que queda del recorrido.
 - **Mejoras de sus poderes:** el rayo más grande o más seguido, orbes que atraviesan, la curación
   que además da maná, inmunidad al veneno.
 - **Armas o formas de ataque nuevas:** orbes que se dividen, un golpe cuerpo a cuerpo con la rama.
-
-Falta decidir cuántas se ofrecen por vez, cómo se eligen (con el mouse y con el joystick) y cómo
-conviven con el crecimiento (experiencia, niveles) y los ítems que ya existen.
 
 ## Cuando Inti muere: Küyen (decidido)
 
