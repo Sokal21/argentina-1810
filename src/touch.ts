@@ -265,7 +265,8 @@ export function mountTouch(game: Phaser.Game): void {
       pad.style.setProperty('--square', `url(hud/cuadro_${hero}.png)`);
       pad.style.setProperty('--page', `url(hud/hoja_${hero}.png)`);
       for (const name of ['attack', 'first', 'second', 'power', 'flask'] as const) {
-        icons[name].src = look[name];
+        if (look[name]) icons[name].src = look[name];
+        else icons[name].removeAttribute('src');
         icons[name].hidden = !look[name];
       }
       orb.hidden = !!look.attack;
