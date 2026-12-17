@@ -98,3 +98,6 @@
   from { background-position: 100% 0; }
   13%, to { background-position: 0 0; }
 }
+
+#blessings button.lunar strong { color: #bcf6ff; text-shadow: 0 0 9px #528ad8, 0 2px 2px #101028; }
+#blessings button.lunar .gift-icon { filter: drop-shadow(0 0 8px #75cbffac); }

@@ -122,15 +122,16 @@ export class World3D {
   private readonly people: People;
   private readonly traveler = new THREE.Group();
 
-  private travelerWalk?: { motion: Motion; stride: number };
+  private travelerWalk?: { motion: Motion; stride: number; bow: (time: number) => void };
 
-  visit(at: Vec | null, time = 0, dt = 0) {
+  visit(at: Vec | null, time = 0, dt = 0, bowTime = 0) {
     const actor = this.traveler, walk = this.travelerWalk;
     const elapsed = time - .65;
     // Already waiting behind the trees when the camera starts panning.
     actor.visible = !!at;
     if (!at || !actor.visible || !walk) return;
 
+    walk.bow(0);
     // Five steps from beyond the clearing. Slow the pose and the distance together as the last foot plants.
     const duration = 3.08, braking = .34, steps = 2.5;
     const t = THREE.MathUtils.clamp(elapsed, 0, duration);
@@ -146,6 +147,7 @@ export class World3D {
     } else {
       walk.motion.play('espera', { blend: .32 });
       walk.motion.update(dt);
+      if (bowTime > 0 && bowTime < 1.25) walk.bow(bowTime);
     }
   }
 
@@ -157,7 +159,7 @@ export class World3D {
   private readonly sign = document.createElement('div');
   private said: { text: string; at: Vec } | null = null;
   /** Where it was last shown, kept while it fades out; how high over the ground. */
-  private signAt: { at: Vec; over: number } | null = null;
+  private signAt: { at: Vec; over: number; traveler: boolean } | null = null;
   /** What his ball is tested against: set by whoever plays on this map. */
   strikes: Strikes = () => null;
   private readonly caster = new THREE.Raycaster();
@@ -218,7 +220,28 @@ export class World3D {
         });
         const motion = new Motion(body);
         const stride = motion.reach('paso', 'L_Foot') * body.scale.x * motion.seconds('paso');
-        this.travelerWalk = { motion, stride };
+        // Layer the bow over the idle pose, restoring it before the next mixer tick.
+        const joints = ['Waist', 'Spine02', 'Head'].map(name => body.getObjectByName(name)!);
+        const rest = joints.map(joint => joint.quaternion.clone());
+        const axis = new THREE.Vector3(), rotation = new THREE.Quaternion();
+        let bent = false;
+        const bow = (time: number) => {
+          if (!time) {
+            if (bent) joints.forEach((joint, i) => joint.quaternion.copy(rest[i]));
+            bent = false;
+            return;
+          }
+          bent = true;
+          joints.forEach((joint, i) => {
+            rest[i].copy(joint.quaternion);
+            const t = time - i * .045;
+            const weight = THREE.MathUtils.smootherstep(t, 0, .44) * (1 - THREE.MathUtils.smootherstep(t, .63, 1.16));
+            joint.getWorldQuaternion(rotation);
+            axis.set(1, 0, 0).applyQuaternion(this.traveler.quaternion).applyQuaternion(rotation.invert());
+            joint.rotateOnAxis(axis, weight * [.22, .14, .21][i]);
+          });
+        };
+        this.travelerWalk = { motion, stride, bow };
         this.traveler.add(body);
       });
     }
@@ -619,18 +642,21 @@ export class World3D {
   }
 
   /** What can be done with someone near, said over them (null: nothing), as the 2D game's sign over them. */
-  hint(text: string | null, at: Vec | null): void {
+  hint(text: string | null, at: Vec | null, traveler = false): void {
     // Whoever stands about and is newly come near says their thing with what they do now and then.
     const was = this.said?.at;
     this.said = text && at ? { text, at } : null;
     if (at && text && (!was || Math.hypot(was.x - at.x, was.y - at.y) >= 1)) this.people.heard(at);
     // It fades in and out, keeping what it said and where while it fades.
     if (this.said) {
-      if (this.sign.textContent !== this.said.text) this.sign.textContent = this.said.text;
+      if (this.sign.textContent !== this.said.text) {
+        this.sign.textContent = this.said.text;
+        this.sign.style.maxWidth = traveler ? 'min(360px, 90vw)' : '300px';
+      }
       // Just under the question mark of whoever is in a house (lower over one who sits); over the head of
       // whoever stands about (lower over one who lies); else as high as a man.
       const { x, y } = this.said.at, near = [...this.keepers, ...this.abed].find(k => Math.hypot(k.x - x, k.y - y) < 1);
-      this.signAt = { at: this.said.at, over: near ? near.over - SIGN_UNDER : this.people.over(this.said.at) ?? this.strewn.over(this.said.at) ?? 100 * UPRIGHT };
+      this.signAt = { at: this.said.at, traveler, over: traveler ? 95 * UPRIGHT : near ? near.over - SIGN_UNDER : this.people.over(this.said.at) ?? this.strewn.over(this.said.at) ?? 100 * UPRIGHT };
     }
     this.sign.style.opacity = this.said ? '1' : '0';
   }
@@ -744,8 +770,16 @@ export class World3D {
       this.view.camera.updateMatrixWorld();
       const p = ground(this.signAt.at.x, this.signAt.at.y, this.signAt.over).project(this.view.camera);
       const box = this.view.renderer.domElement.getBoundingClientRect();
-      this.sign.style.left = `${Math.round(box.left + (p.x + 1) / 2 * box.width)}px`;
-      this.sign.style.top = `${Math.round(box.top + (1 - p.y) / 2 * box.height)}px`;
+      let x = box.left + (p.x + 1) / 2 * box.width;
+      let y = box.top + (1 - p.y) / 2 * box.height;
+      if (this.signAt.traveler) {
+        // Keep the farewell readable as the camera pulls back to Inti.
+        const inset = this.sign.offsetWidth / 2 + 8;
+        x = THREE.MathUtils.clamp(x, inset, window.innerWidth - inset);
+        y = THREE.MathUtils.clamp(y, this.sign.offsetHeight + 50, window.innerHeight - 12);
+      }
+      this.sign.style.left = `${Math.round(x)}px`;
+      this.sign.style.top = `${Math.round(y)}px`;
     }
     const tracks = this.tracks;
     tracks.begin(dt, centre, this.view.camera, this.view.look.bootShade);

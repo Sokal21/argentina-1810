@@ -93,9 +93,9 @@ export class Abilities {
     return this.waits[ability] / SPEC[ability].cooldown;
   }
 
-  update(dt: number, input: AbilityInput): AbilityEvents {
+  update(dt: number, input: AbilityInput, regenScale = 1): AbilityEvents {
     const events: AbilityEvents = { struck: [], healing: false, healed: false, cast: null };
-    this.mana = Math.min(MANA, this.mana + REGEN * dt);
+    this.mana = Math.min(MANA, this.mana + REGEN * regenScale * dt);
     this.waits.strike = Math.max(0, this.waits.strike - dt);
     this.waits.heal = Math.max(0, this.waits.heal - dt);
 

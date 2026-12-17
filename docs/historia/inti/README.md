@@ -69,20 +69,28 @@ Los jefes intermedios y la entrega de mejoras por Ayelén quedan como ideas para
 crece (la primera vale «3 fusileros», la última «2 apestados, 4 fusileros y chonchones»), y el
 juego lo gasta al azar entre los enemigos que tocan.
 
-## Niveles y bendiciones
+## Objetos del recorrido
 
-Inti sale en nivel 1. Cada sala aporta media barra, repartida entre sus enemigos.
+La **Bendición de la Luna** tiene un 1% de probabilidad por visita al viajero hasta que la elegís. Al caer, revivís en el lugar con vida y maná completos, sin plaga y con tres segundos de protección contra golpes. Se consume una sola vez por recorrido.
+
+Inti sale del campamento sin objetos del viajero. Cada objeto aplica su efecto al elegirlo.
 Cuando se abre el bosque en las salas pares, la partida se pausa y el viajero mapuche te ofrece tres objetos. Elegís uno gratis y retomás el camino.
-Con 3 salas llegás al jefe en nivel 2, con 4 o 5 en nivel 3 y con 6 en nivel 4.
+Con 3 salas llegás al jefe con un objeto, con 4 o 5 con dos y con 6 con tres.
 
-Cada oferta mezcla objetos que mejoran atributos y objetos con efectos especiales. Las bendiciones elegidas quedan fuera del sorteo hasta el próximo recorrido.
+Cada oferta mezcla objetos que mejoran atributos y objetos con efectos especiales. Los objetos elegidos quedan fuera del sorteo hasta el próximo recorrido.
 
 - Los atributos mejoran el ataque básico, el rayo, la curación, la vida máxima, la regeneración de maná o la duración del Nahuel.
 - Trueno del sur aumenta el radio del rayo un 30%. Muday fresco repone los tres tragos de la calabaza y solo aparece si falta alguno.
-- Colmillo de Nahuel aumenta un 50% la carga de invocación por orbe.
-- Manantial da 8 de maná por orbe. Savia recupera 1 de vida cada tres orbes. Luz de Küyen duplica su duración y la distancia de recolección.
+- Los orbes duran 5,5 segundos. El Nahuel se carga con 6 orbes o con 4 si elegís Colmillo de Nahuel (+50% por orbe).
+- Manantial da 8 de maná por orbe. Savia recupera 1 de vida al elegirla y al completar cada sala siguiente. Luz de Küyen duplica su duración y la distancia de recolección.
 
-Elegí con 1, 2 o 3, flechas y Enter, clic, toque o mando. Consultá tus bendiciones en la hoja (I).
+Elegí con 1, 2 o 3, flechas y Enter, clic, toque o mando. Consultá tus objetos en la hoja (I).
+
+### Prueba del 17 de diciembre de 2026
+
+Inti llegó a la batalla final con el Nahuel cargado. Antes de volver a ajustar el costo, registrar en qué sala se completa la primera carga y si se puede volver a invocar tras usarlo en el camino.
+
+En la pelea con el Wekufe, revisar la muerte de un huésped durante la embestida. Las piernas deben acompañar la caída y permanecer quietas cuando el espíritu pasa al siguiente cuerpo.
 
 ### Ideas para futuras bendiciones
 

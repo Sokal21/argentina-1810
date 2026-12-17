@@ -1,3 +1,4 @@
+import { hearth } from './hearth';
 import type { Lamps } from './lamps';
 import * as THREE from 'three';
 import { chance } from '../world/chance';
@@ -26,25 +27,22 @@ export class Errands {
   readonly group = new THREE.Group();
   private readonly places = new Map<string, Place>();
   private clock = 0;
+  private readonly camp?: ReturnType<typeof hearth>;
   private readonly sparks?: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
 
   constructor(map: WorldMap, private readonly lamps: Lamps) {
     if (map.hearth) {
       const { x, y } = map.hearth;
-      const id = 'la-loma';
-      const ring = stones(id);
-      ring.scale.setScalar(1.95);
+      const ring = stones('la-loma');
+      ring.scale.setScalar(2.12);
       ring.position.copy(ground(x, y));
-      this.group.add(ring);
-      const place: Place = { x, y, ring };
-      this.places.set(id, place);
-      this.light(id);
-      place.built!.scale.set(1.32, 0.73, 1.32);
-      place.flames!.group.scale.set(1.85, 2.08, 1.85);
+      this.camp = hearth();
+      this.camp.group.position.copy(ring.position);
+      this.group.add(ring, this.camp.group);
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(22 * 3), 3));
       this.sparks = new THREE.Points(geometry, new THREE.PointsMaterial({
-        size: 2.6, sizeAttenuation: false, color: 0xffad45, depthWrite: false, blending: THREE.AdditiveBlending,
+        size: 1.6, sizeAttenuation: false, color: 0xffad45, depthWrite: false, blending: THREE.AdditiveBlending,
       }));
       this.sparks.position.copy(ring.position);
       this.sparks.frustumCulled = false;
@@ -93,7 +91,7 @@ export class Errands {
     this.build(id);
     const place = this.places.get(id);
     if (!place || place.flames) return;
-    if (id !== 'la-loma') this.lamps.bonfire(place.x, place.y);
+    this.lamps.bonfire(place.x, place.y);
     place.flames = flames(id);
     place.flames.group.position.copy(ground(place.x, place.y));
     this.group.add(place.flames.group);
@@ -101,6 +99,7 @@ export class Errands {
 
   update(dt: number): void {
     this.clock += dt;
+    this.camp?.update(this.clock);
     if (this.sparks) {
       const p = this.sparks.geometry.attributes.position;
       for (let i = 0; i < p.count; i++) {
@@ -118,9 +117,8 @@ export class Errands {
       f.tongues.forEach((tongue, i) => {
         const leap = 0.75 + 0.25 * Math.sin(this.clock * FLAME.beat * (0.8 + chance(i, id.length, 3) * 0.6) + i * 1.7);
         tongue.scale.set(1, leap, 1);
-        if (id === 'la-loma') tongue.rotation.z = -0.12 + 0.18 * Math.sin(this.clock * 5 + i * 2);
       });
-      f.halo.material.opacity = (id === 'la-loma' ? 0.26 : 0.42) + 0.1 * Math.sin(this.clock * FLAME.beat * 0.5);
+      f.halo.material.opacity = 0.42 + 0.1 * Math.sin(this.clock * FLAME.beat * 0.5);
     }
   }
 }
@@ -130,7 +128,7 @@ function stones(seed: string): THREE.Group {
   const ring = new THREE.Group(), shape = new THREE.IcosahedronGeometry(1, 0);
   for (let n = 0; n < RING.stones; n++) {
     const r = (k: number) => chance(n, seed.length + k, 13);
-    const stone = new THREE.Mesh(shape, flat(RING.greys[n % RING.greys.length]));
+    const stone = new THREE.Mesh(shape, flat(seed === 'la-loma' ? ['#51433c', '#463735', '#635248'][n % 3] : RING.greys[n % RING.greys.length]));
     const a = (n / RING.stones) * Math.PI * 2 + r(1) * 0.3, size = RING.size[0] + r(2) * (RING.size[1] - RING.size[0]);
     stone.position.set(Math.cos(a) * RING.radius, size * 0.45, Math.sin(a) * RING.radius);
     stone.scale.set(size, size * 0.75, size * (0.8 + r(3) * 0.4));

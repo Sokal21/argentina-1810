@@ -101,5 +101,5 @@ export class Growth {
   }
 }
 
-/** Each hero's growth, for as long as the page is open. */
-export const GROWTHS: Record<Hero, Growth> = { inti: new Growth(), cabral: new Growth() };
+/** Cabral keeps his progression for as long as the page is open. */
+export const GROWTHS = { cabral: new Growth() };

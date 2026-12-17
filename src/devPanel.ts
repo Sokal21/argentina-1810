@@ -55,7 +55,7 @@ export function mountDevPanel(game: Phaser.Game): void {
     const b = Object.assign(document.createElement('button'), { textContent: text });
     keepFocus(b);
     b.addEventListener('click', () => { const s = scene(); if (s) act(s); });
-    into.appendChild(b);
+    return into.appendChild(b);
   };
 
   // One slider to a dial, in the groups they are listed under.
@@ -156,7 +156,8 @@ export function mountDevPanel(game: Phaser.Game): void {
   const hero = row();
   button(hero, 'Curar y llenar', s => s.restore());
   button(hero, 'Cargar definitiva', s => s.chargeUp());
-  button(hero, 'Subir un nivel', s => s.levelUp());
+  const levelUp = button(hero, 'Subir un nivel', s => s.levelUp());
+  gear.addEventListener('click', () => { levelUp.hidden = scene()?.playing !== 'cabral'; });
   button(hero, 'Guardar ya', s => s.keep());
   const check = Object.assign(document.createElement('label'), { className: 'check' });
   const box = Object.assign(document.createElement('input'), { type: 'checkbox' });

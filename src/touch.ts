@@ -285,7 +285,7 @@ export function mountTouch(game: Phaser.Game): void {
     deed.hidden = !offer;
     if (offer && deed.textContent !== offer) deed.textContent = offer;
     buy.hidden = !scene.seller;
-    const owed = scene.growth.points ? `+${scene.growth.points}` : '';
+    const owed = scene.growth?.points ? `+${scene.growth.points}` : '';
     if (points.textContent !== owed) points.textContent = owed;
   });
   addEventListener('blur', letGo);

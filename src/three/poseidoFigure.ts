@@ -111,6 +111,9 @@ export class PoseidoFigure {
     body.position.copy(ground(b.x, b.y));
     body.rotation.y = this.facing;
     const k = b.kind;
+    // Only the running swipe below may renew the leg overlay this frame.
+    if (mode === 'dying' || mode === 'gone') motion.stopLegs();
+    else motion.legs(null);
     switch (mode) {
       case 'gone':
         // Lying where he fell; or, the Wekufe not yet come into him, lying as a dead apestado.

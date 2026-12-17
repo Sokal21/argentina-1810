@@ -1,5 +1,5 @@
 import { giftIcon } from './story/chooseBlessing';
-import { GIFTS, RunGrowth } from './machi/blessings';
+import { GIFTS } from './machi/blessings';
 import type Phaser from 'phaser';
 import type { Hero } from './machi/data';
 import { NAMES, STATS, STEP, toNext } from './machi/growth';
@@ -53,6 +53,11 @@ const STYLE = `
   #sheet .points { color: var(--good); }
   #sheet .stat { display: grid; grid-template-columns: 1fr auto auto; gap: 0 6px; align-items: baseline; min-height: calc(11px * var(--k) + 2px); }
   #sheet .stat span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sheet .travel-item {
+    all: unset; display: flex; align-items: center; cursor: pointer;
+    width: 100%; line-height: 1; padding: 4px 0; overflow-wrap: anywhere;
+  }
+  #sheet .travel-item:is(:focus-visible, :hover, .pad-chosen) { color: var(--good); }
   #sheet .stat em { font-style: normal; color: var(--good); }
   /* A stud drawn for each hero, eleven pixels square: its second drawing, brighter, is shown when pointed at. */
   #sheet .stat button {
@@ -165,7 +170,8 @@ export function mountSheet(game: Phaser.Game): void {
     if (!s) return;
     const hero = s.playing, growth = s.growth, names = NAMES[hero], page = PAGES[hero];
     // As large as the window lets it be, in whole pixels of its own.
-    const open2 = Math.floor(Math.min(innerWidth * 0.96 / page.w, (innerHeight - 40) * 0.96 / page.h));
+    const fit = Math.min(innerWidth * 0.96 / page.w, (innerHeight - 40) * 0.96 / page.h);
+    const open2 = hero === 'inti' && fit < 2 ? fit : Math.floor(fit);
     // Where the open book would be too small to read, on a screen held upright, one of its two
     // pages is shown at a time, through a window as wide as the page and a little of its edges.
     const single = open2 < 2 && innerHeight > innerWidth;
@@ -174,11 +180,13 @@ export function mountSheet(game: Phaser.Game): void {
     const wide = single ? Math.min(page.w, leafAt.w + 2 * edge, Math.floor(innerWidth * 0.98 / k)) : page.w;
     const from = single ? Math.max(0, Math.min(page.w - wide, Math.round(leafAt.x + leafAt.w / 2 - wide / 2))) : 0;
     const click = touch.on ? 'Tocá de nuevo' : 'Clic';
-    const run = growth instanceof RunGrowth ? growth : undefined;
-    const stats = run ? run.chosen.map(key => {
+    const run = s.journeyItems;
+    const stats = !growth ? (run?.chosen ?? []).map(key => {
       const gift = GIFTS[key];
-      const row = el('div', { className: 'stat', title: gift.text }, el('span', {}, giftIcon(key), gift.name));
-      row.onclick = () => { said = gift.text; draw(); };
+      const used = key === 'lunar' && run?.lunarSpent;
+      const title = used ? 'La Luna ya te devolvió la vida en este recorrido.' : gift.text;
+      const row = el('button', { className: 'travel-item', title }, giftIcon(key), used ? gift.name + ' (usada)' : gift.name);
+      row.onclick = () => { said = title; draw(); };
       return row;
     }) : STATS.map(stat => {
       // What it has come to, as so much more than it began at.
@@ -276,16 +284,18 @@ export function mountSheet(game: Phaser.Game): void {
     const look = `width:${wide * k}px;height:${page.h * k}px;background-image:url(${page.src});background-size:${page.w * k}px ${page.h * k}px;background-position:${-from * k}px 0;--k:${touch.on ? 3 : Math.min(k, 2)};--kk:${k};--plus:url(hud/mas_${hero}.png);--square:url(hud/cuadro_${hero}.png);--ink:${page.ink};--accent:${page.accent};--good:${page.good};--faint:${page.faint}`;
     if (book.getAttribute('style') !== look) book.setAttribute('style', look);
     book.replaceChildren(
-      side(0,
+      growth ? side(0,
         el('div', { className: 'top' }, el('h1', {}, HEROES[hero]), el('span', {}, `Nivel ${growth.level}`)),
         el('div', { className: 'bar' }, el('i', { style: `width:${Math.min(100, growth.share * 100)}%` } as never)),
-        // How far along, and beside it the points still to give out.
         el('div', { className: 'top' },
-          el('span', { className: 'xp' }, run
-            ? run.nextRoom ? `Mejora en sala ${run.nextRoom}` : 'Nivel máximo'
-            : `${Math.floor(growth.xp)} de ${toNext(growth.level)}`),
+          el('span', { className: 'xp' }, `${Math.floor(growth.xp)} de ${toNext(growth.level)}`),
           el('span', { className: 'points' }, growth.points ? `${growth.points} ${growth.points === 1 ? 'punto' : 'puntos'}` : '')),
-        ...stats),
+        ...stats)
+      : side(0,
+        el('div', { className: 'top' }, el('h1', {}, HEROES[hero])),
+        el('div', { className: 'top' }, 'Objetos del recorrido'),
+        ...stats,
+        el('div', { className: 'xp' }, run?.nextRoom ? `Viajero en sala ${run.nextRoom}` : run ? '' : 'Elegí un camino para empezar.')),
       side(1,
         // The two leaves of this side, and at the end of the line what they have to spend.
         el('div', { className: 'tabs' },

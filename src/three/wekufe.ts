@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FireballFlight, RED_FIRE } from './fireballFlight';
 import { Billboards } from './billboards';
 import { model } from './figure';
 import { unlitShader, unoutlinedShader } from './pixels';
@@ -122,12 +123,11 @@ const CLAW_PATH = { kept: 40, points: 24 };
 const WRAITHS = { at: 40 / 68, lasts: 6, grows: 0.7, fades: 0.8, souls: 38, tongues: 3, points: 14, wave: 0.05, flicker: 0.2, lights: 0.5, trail: [0.7, 1.3], wind: [2.5, 3.9],
   out: [0.72, 1], high: [0.1, 0.85], bob: 0.06, wide: 0.05, head: [0.1, 0.145], red: [new THREE.Color(0.22, 0.015, 0.008), new THREE.Color(2.6, 0.45, 0.25)], see: [0.55, 0.95], looks: 1.6, clear: 0.9, ring: 0.4, colours: ['#000000', '#060507', '#0c0a0d'] };
 /**
- * His red fire: when in his throw it gathers between his hands and when it leaves them (shares of the
- * clip), how big a ball, how fast it goes (his heights a second), how fast it turns toward what it hunts (radians a second, little, so a late
- * roll beats it), how long it lasts, how near is a hit (his heights); the black smoke it trails (how many a second, how long each lasts, how
+ * His red fire: when it gathers and leaves his hands (shares of the clip), its size,
+ * the black smoke it trails (how many a second, how long each lasts, how
  * big, how much it swells), the tongues streaming off it, and what bursts when it ends.
  */
-const FIREBALL = { from: 18 / 50, at: 25 / 50, size: 0.2, speed: 1.5, turns: 2.2, lasts: 3.5, near: 0.2, lumps: 14,
+const FIREBALL = { from: 18 / 50, at: 25 / 50, size: 0.2, lumps: 14,
   colours: ['#000000', '#060506', '#0c0a0d', '#141216'], veils: 5, glow: new THREE.Color('#ff2a12'),
   smoke: { kept: 130, each: 40, life: [1, 1.9], size: [0.1, 0.17], swell: 2.2, rise: [0.05, 0.14], clear: 0.75, colours: ['#000000', '#060506', '#0c0a0d', '#141216'] },
   tongues: { kept: 8, points: 10, long: [0.13, 0.26], wide: [0.016, 0.03], wave: 0.025, waves: [1, 2], run: [8, 13], clear: 0.7, colour: new THREE.Color('#050405') },
@@ -628,7 +628,7 @@ class Fireball {
   private readonly at = new THREE.Vector3();
   private readonly way = new THREE.Vector3();
   private readonly behind = new THREE.Vector3(0, 1, 0);
-  private readonly wanted = new THREE.Vector3();
+  private readonly flight = new FireballFlight();
   private readonly point = new THREE.Vector3();
   private readonly across = new THREE.Vector3();
   private readonly v = new THREE.Vector3();
@@ -704,6 +704,7 @@ class Fireball {
           // Off straight at what it hunts: off the way his hands thrust it went wide of her (the user, 30/10/2026).
           this.way.subVectors(this.prey, this.at).normalize();
           this.throwing = null;
+          this.flight.launch();
           this.flying = 0;
         }
       }
@@ -727,14 +728,10 @@ class Fireball {
   /** On, turning little toward what it hunts, the smoke left behind it. */
   private fly(dt: number): void {
     this.flying += dt;
-    this.wanted.subVectors(this.prey, this.at);
-    const far = this.wanted.length();
-    const reached = !this.dodging && far < FIREBALL.near * this.tall;
+    const reached = !this.dodging && this.at.distanceTo(this.prey) < RED_FIRE.near * this.tall;
     if (reached) this.hit = true;
-    if (this.flying >= FIREBALL.lasts || reached) { this.burst(); return; }
-    const angle = this.way.angleTo(this.wanted.normalize());
-    if (angle > 0) this.way.lerp(this.wanted, Math.min(1, FIREBALL.turns * dt / angle)).normalize();
-    this.at.addScaledVector(this.way, FIREBALL.speed * this.tall * dt);
+    if (this.flying >= RED_FIRE.lasts || reached) { this.burst(); return; }
+    this.flight.advance(dt, this.tall, this.at, this.way, this.prey);
     this.behind.lerp(this.v.copy(this.way).negate(), Math.min(1, dt * 8)).normalize();
     this.owed += FIREBALL.smoke.each * dt;
     for (; this.owed >= 1; this.owed--) this.puff(this.at, 0);

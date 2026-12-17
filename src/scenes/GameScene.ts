@@ -1,4 +1,5 @@
-import { GIFTS, RunGrowth } from '../machi/blessings';
+import { Traveler } from '../story/traveler';
+import { GIFTS, RunItems } from '../machi/blessings';
 import { chooseBlessing } from '../story/chooseBlessing';
 import { beginLoading, loading, waitingForScene } from '../loading';
 import Phaser from 'phaser';
@@ -26,7 +27,7 @@ import { Lightning } from '../fx/lightning';
 import { LookFX } from '../fx/LookFX';
 import { controls, fx } from '../fx/settings';
 import { Keys } from '../input';
-import { Abilities, ground, HEAL, MANA, REGEN, STRIKE, type Ability } from '../machi/abilities';
+import { Abilities, ground, HEAL, MANA, STRIKE, type Ability } from '../machi/abilities';
 import { lands, MachiController, STEER, type Arm, type MachiInput, type Strike, type Vec } from '../machi/controller';
 import { BOLT_RANGE, FRAME, ISO_Y, INTI_3D, KITS, type Hero } from '../machi/data';
 import { BLOW, FURY, Fury, WOUND } from '../machi/fury';
@@ -568,10 +569,13 @@ export class GameScene extends Phaser.Scene {
 
   private paths?: ReturnType<typeof crossroads>;
   private study?: { x: number; y: number };
-  private runGrowth?: RunGrowth;
+  private runItems?: RunItems;
+  get journeyItems() { return this.runItems; }
   private journey?: ReturnType<typeof intiRun>;
   private roomIndex = 0;
   private crossing = 0;
+  private traveler = new Traveler();
+  private farewell?: ReturnType<Traveler['farewell']>;
   private returning?: ReturnLength;
   private returnTime = 0;
   private returnStarted = 0;
@@ -589,8 +593,10 @@ export class GameScene extends Phaser.Scene {
     const direct = ['roca', 'wekufe'].includes(params.get('jefe') ?? '');
     const ruka = params.get('ruka');
     const preview = ruka === 'tripo' || ruka === 'blender';
-    this.runGrowth = undefined;
+    this.runItems = undefined;
     this.journey = undefined;
+    this.traveler = new Traveler();
+    this.farewell = undefined;
     this.defeat = this.returning = undefined;
     this.returnTime = 0;
     this.paths = !this.versusAsked && this.hero === 'inti' && !direct ? crossroads(preview) : undefined;
@@ -693,9 +699,9 @@ export class GameScene extends Phaser.Scene {
     // Hers is laid about her once she is where the game begins (muster), wherever that is.
     this.mustered = his || !map || this.versusAsked;
     if (import.meta.env.DEV && this.paths && params.get('ir') === 'viajero') {
-      const run = this.journey = intiRun('roca', this.paths.layouts);
-      this.runGrowth = new RunGrowth(run.rooms.length);
-      this.runGrowth.clear(1);
+      const run = this.journey = intiRun(params.get('camino') === 'wekufe' ? 'wekufe' : 'roca', this.paths.layouts);
+      this.runItems = new RunItems(run.rooms.length);
+      this.runItems.clear(1);
       this.roomIndex = 1;
       this.mustered = true;
       const exit = run.rooms[1].exit;
@@ -1450,7 +1456,7 @@ export class GameScene extends Phaser.Scene {
       if (boss && standing && !this.machi.isDashing) {
         preloadKuyen(boss);
         this.journey = intiRun(boss, this.paths.layouts);
-        this.runGrowth = new RunGrowth(this.journey.rooms.length);
+        this.runItems = new RunItems(this.journey.rooms.length);
         this.roomIndex = -1;
         this.leavingRoom = true;
       }
@@ -1620,7 +1626,9 @@ export class GameScene extends Phaser.Scene {
     }
     this.beside = nearest;
     // In 3D what can be done with whoever is near is said over them there.
-    this.three?.hint(nearest ? glyphs(nearest.hint.text) : null, nearest ?? null);
+    const guest = this.farewell && this.crossing - GREETING < this.farewell.duration ? this.guest : undefined;
+    if (guest && this.farewell) this.three?.hint(this.farewell.text, guest, true);
+    else this.three?.hint(nearest ? glyphs(nearest.hint.text) : null, nearest ?? null);
     // What is being brought somewhere comes along behind the hero, worn down by whoever gets near it.
     this.orders?.clear();
     for (const charge of this.led) {
@@ -1704,8 +1712,6 @@ export class GameScene extends Phaser.Scene {
     this.flask.update(dt);
     if (this.vitals.standing) this.stood = { x: this.machi.x, y: this.machi.y };
     if (this.keeping > 0 && (this.keeping -= dt) <= 0) { this.keep(); this.keeping = KEEP; }
-    // What mana comes back by itself comes back faster for every point put into it.
-    if (this.hero === 'inti') this.abilities.mana = Math.min(MANA, this.abilities.mana + REGEN * (this.growth.gives('flow') - 1) * dt);
     this.mending?.update(dt, this.machi);
     if (this.map && zoneAt(this.map, this.machi.x, this.machi.y)?.safe && this.flask.refill()) {
       this.board?.say(`${FLASKS[this.hero].name}: lleno otra vez.`);
@@ -1761,7 +1767,7 @@ export class GameScene extends Phaser.Scene {
         const look = HUD_LOOKS[this.playing], [life, other] = LAYOUTS[this.playing].vessels;
         // Each glass reads what the 2D HUD's does: life, and her mana or his fury.
         this.three.hud(look, {
-          life: life.read(this), mana: other.read(this), level: growth.level, growth: growth.share,
+          life: life.read(this), mana: other.read(this), level: growth?.level ?? 0, growth: growth?.share ?? 0,
           breath: this.breath.share, winded: this.breath.winded,
           skills: LAYOUTS[this.playing].skills.map(s => this.skill(s.ability)), ultimate: this.ultimate, draughts: this.draughts.left,
         }, dt);
@@ -1772,7 +1778,7 @@ export class GameScene extends Phaser.Scene {
       const exit = this.journey?.rooms[this.roomIndex]?.exit;
       let visitZoom = 0;
       const guest = this.guest;
-      if (guest) this.three.visit(guest, this.crossing, dt);
+      if (guest) this.three.visit(guest, this.crossing, dt, this.farewell?.lunar ? this.crossing - GREETING : 0);
       if (exit && this.crossing) {
         const back = 1 - Phaser.Math.SmoothStep(this.crossing, this.openingEnd - RETURN_PAN, this.openingEnd);
         const pan = Phaser.Math.SmoothStep(this.crossing, 0, 0.65) * back;
@@ -2088,7 +2094,7 @@ export class GameScene extends Phaser.Scene {
         spark.velocityY += blow.dy * 45;
       }
       struck = true;
-      this.fury.gain(BLOW * this.growth.gives('flow'));
+      this.fury.gain(BLOW * this.bonus('flow'));
     }
     if (struck && brimming && !this.wrath.active) this.charge.add(ULTIMATE / tune.blows);
     // A blow that connects is felt.
@@ -2161,6 +2167,8 @@ export class GameScene extends Phaser.Scene {
     const at = { x: this.machi.x, y: this.machi.y };
     const confirm = pad.on && this.hero === 'inti' ? this.strikeConfirm : undefined;
     this.strikeConfirm = false;
+    const regenScale = this.hero === 'inti' && this.foes.some(foe => foe.alive)
+      ? this.bonus('flow') : 0;
     const events = this.abilities.update(dt, {
       ...keys,
       confirm,
@@ -2169,14 +2177,14 @@ export class GameScene extends Phaser.Scene {
       free: standing && !this.machi.isDashing,
       // Plagued, she may heal to be rid of it, whatever her life.
       hurt: this.vitals.life < this.vitals.max || this.plague.on,
-    });
+    }, regenScale);
 
     if (events.healing) this.machi.channel(HEAL.time);
     if (this.abilities.isHealing && !this.overlaid && Math.random() < dt * 40) {
       this.motes.emitParticleAt(at.x + Phaser.Math.Between(-10, 10), at.y - Phaser.Math.Between(10, 70), 1);
     }
     if (events.healed) {
-      this.vitals.heal(HEAL.amount * this.growth.gives('second'));
+      this.vitals.heal(HEAL.amount * this.bonus('second'));
       // Her power rids her of the plague (the user, 27/10/2026).
       this.plague.cure();
       // In 3D it is seen there (three/healing.ts), as she heals and as it is done.
@@ -2249,7 +2257,7 @@ export class GameScene extends Phaser.Scene {
     // While she heals no blow nor ball hurts her (the user, 27/10/2026): she stands still a second for it.
     if (cheats.unhurt || this.machi.isDashing || this.abilities.isHealing || !this.vitals.hit(this.wrath.active, amount)) return false;
     // Being hurt angers him.
-    if (this.hero === 'cabral') this.fury.gain(WOUND * this.growth.gives('flow'));
+    if (this.hero === 'cabral') this.fury.gain(WOUND * this.bonus('flow'));
     this.flash = 1;
     if (!this.vitals.standing) this.fall();
     return true;
@@ -2302,12 +2310,12 @@ export class GameScene extends Phaser.Scene {
 
   private get guest() {
     const exit = this.journey?.rooms[this.roomIndex]?.exit;
-    return exit && this.runGrowth?.milestones.includes(this.roomIndex + 1)
+    return exit && this.runItems?.milestones.includes(this.roomIndex + 1)
       ? { x: exit.x + 39, y: exit.y + 46 } : undefined;
   }
 
   private get openingEnd() {
-    return this.guest ? GREETING + RETURN_PAN : FOREST_OPENING;
+    return this.guest ? GREETING + RETURN_PAN + (this.farewell?.lunar ? 1.2 : 0) : FOREST_OPENING;
   }
 
   private get openingForest(): boolean {
@@ -2315,19 +2323,24 @@ export class GameScene extends Phaser.Scene {
   }
 
   private get strikeRadius(): number {
-    return STRIKE.radius * (this.runGrowth?.radiusScale ?? 1);
+    return STRIKE.radius * (this.runItems?.radiusScale ?? 1);
   }
 
   private waitingForVisit = false;
+
+  private healClearedRoom(): void {
+    const life = this.runItems?.takeRoomHealing();
+    if (!life || this.vitals.life >= this.vitals.max) return;
+    this.vitals.heal(life);
+    this.mend(MEND.life);
+  }
 
   private advanceRoom(dt: number): void {
     if (this.waitingForVisit) return;
     const room = this.journey?.rooms[this.roomIndex];
     if (!room || this.leavingRoom) return;
-    const remaining = this.foes.reduce((n, foe) => n + Number(foe.alive), 0);
-    const run = this.runGrowth;
-    run?.progress(this.roomIndex + 1, remaining, room.enemies.length);
-    if (remaining) return;
+    if (this.foes.some(foe => foe.alive)) return;
+    const run = this.runItems;
     const { exit } = room;
     if (!this.crossing) {
       this.three?.forest.cut(exit);
@@ -2345,20 +2358,27 @@ export class GameScene extends Phaser.Scene {
     if (this.crossing < reveal) return;
     if (before < reveal) {
       if (run?.clear(this.roomIndex + 1, Math.random, this.flask.left)) {
+        const params = new URLSearchParams(location.search);
+        if (import.meta.env.DEV && params.get('ir') === 'viajero' && params.has('luna') && !run.items.includes('lunar')) {
+          run.items[2] = 'lunar';
+        }
         this.scene.pause();
         const remove = chooseBlessing(run, key => {
           this.events.off(Phaser.Scenes.Events.SHUTDOWN, remove);
           if (run.choose(key)) {
+            this.farewell = this.traveler.farewell(this.journey!.boss, key);
             if (key === 'refill') this.flask.refill();
             this.grown();
+            this.healClearedRoom();
             this.mend(0xffe08a);
-            this.board?.say(`Nivel ${run.level} · ${GIFTS[key].name} · Norte ↑`);
+            this.board?.say(`Recibiste ${GIFTS[key].name} · Norte ↑`);
           }
           this.scene.resume();
         });
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, remove);
         return;
       }
+      this.healClearedRoom();
       this.board?.say('Paso abierto ↑ Cruzá entre los troncos al norte.');
     }
     if (this.openingForest) return;
@@ -2370,6 +2390,7 @@ export class GameScene extends Phaser.Scene {
   private enterRoom(): void {
     const run = this.journey!;
     this.crossing = 0;
+    this.farewell = undefined;
     this.three?.visit(null);
     this.three?.forest.resetCut();
     for (const soldier of this.realistas) this.three?.bury(soldier);
@@ -2678,6 +2699,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private fall(): void {
+    if (this.runItems?.tryRevive(this.vitals, this.abilities, this.plague)) {
+      this.flash = 0;
+      this.mend(0x99edff);
+      this.board?.say('La Luna te devolvió la vida.');
+      return;
+    }
     if (this.vs) {
       this.vs.lost++;
       this.showScore();
@@ -2932,7 +2959,7 @@ export class GameScene extends Phaser.Scene {
         shadow: this.add.ellipse(x, y, 8, 3, 0x000000, 0.25),
       });
     }
-    const scale = this.runGrowth?.orbScale ?? 1;
+    const scale = this.runItems?.orbScale ?? 1;
     const lifetime = tune.orbLife * scale;
     for (const orb of this.orbs) {
       // Keep the final drop visible while the camera takes control.
@@ -2947,13 +2974,10 @@ export class GameScene extends Phaser.Scene {
       orb.shadow.setPosition(Math.round(orb.x), Math.round(orb.y)).setDepth(orb.y - 0.5);
       const near = ground(orb, this.machi) <= ORB.reach * scale;
       if (near && this.vitals.standing) {
-        if (this.runGrowth) {
-          const gift = this.runGrowth.collect();
-          if (gift.mana) this.abilities.mana = Math.min(MANA, this.abilities.mana + gift.mana);
-          if (gift.life) { this.vitals.heal(gift.life); this.mend(MEND.life); }
-        }
+        const mana = this.runItems?.manaPerOrb;
+        if (mana) this.abilities.mana = Math.min(MANA, this.abilities.mana + mana);
         // While the nahuel is out she is not yet gathering for the next.
-        if (!this.nahuel.present) this.charge.add(ULTIMATE * (this.runGrowth?.chargeScale ?? 1) / tune.orbs);
+        if (!this.nahuel.present) this.charge.add(ULTIMATE * (this.runItems?.chargeScale ?? 1) / tune.orbs);
         this.sparks.emitParticleAt(orb.glow.x, orb.glow.y, 8);
         orb.t = Infinity;
       }
@@ -2979,7 +3003,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.calling !== null && (this.calling -= dt) <= 0) {
       this.calling = null;
-      this.nahuel.summon({ x: this.machi.x + 34, y: this.machi.y + 6 }, tune.beast * this.growth.gives('ultimate'));
+      this.nahuel.summon({ x: this.machi.x + 34, y: this.machi.y + 6 }, tune.beast * this.bonus('ultimate'));
       // In 3D a shaft of her light runs to where it comes out, and flares there, and the world shakes
       // with it, hard and then dying away (the user wanted it felt as something great).
       if (this.overlaid) this.three?.summoned({ x: this.machi.x + 34, y: this.machi.y + 6 });
@@ -2995,7 +3019,7 @@ export class GameScene extends Phaser.Scene {
       this.sparks.emitParticleAt(foe.body.x, foe.body.y, 8);
     }
     if (free && this.hero === 'cabral' && !this.wrath.active && this.charge.spend()) {
-      this.wrath.start(tune.rage * this.growth.gives('ultimate'));
+      this.wrath.start(tune.rage * this.bonus('ultimate'));
       this.readying = null;
       this.machi.lower();
       this.machi.channel(RAGE.roar, 'roar');
@@ -3025,10 +3049,10 @@ export class GameScene extends Phaser.Scene {
   /** How near their greatest power is, from 0 to 1. */
   get ultimate(): number {
     // While it lasts the slot shows what is left of it instead.
-    if (this.wrath.active) return this.wrath.share(tune.rage * this.growth.gives('ultimate'));
+    if (this.wrath.active) return this.wrath.share(tune.rage * this.bonus('ultimate'));
     // The HUD asks before this scene has finished loading, when there is no nahuel yet.
     const nahuel = this.nahuel as Nahuel | undefined;
-    if (nahuel?.present) return nahuel.share(tune.beast * this.growth.gives('ultimate'));
+    if (nahuel?.present) return nahuel.share(tune.beast * this.bonus('ultimate'));
     return this.charge.value / ULTIMATE;
   }
 
@@ -3297,8 +3321,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** How the hero being played has grown. */
-  get growth(): Growth {
-    return this.hero === 'inti' && this.runGrowth ? this.runGrowth : GROWTHS[this.hero];
+  get growth(): Growth | undefined {
+    return this.hero === 'cabral' ? GROWTHS.cabral : undefined;
+  }
+
+  private bonus(stat: Stat): number {
+    return (this.growth ?? this.runItems)?.gives(stat) ?? 1;
   }
 
   /**
@@ -3309,14 +3337,14 @@ export class GameScene extends Phaser.Scene {
     if (!foe.alive) return;
     // The other player: it is sent to them, and is worth neither experience nor money.
     if (foe instanceof Rival) {
-      foe.hit(dx, dy, amount * (stat ? this.growth.gives(stat) * this.pack.gives(stat) : 1));
+      foe.hit(dx, dy, amount * (stat ? this.bonus(stat) * this.pack.gives(stat) : 1));
       return;
     }
     // A soldier struck comes after the hero wherever they are, and so does any of his own nearby.
     if (foe instanceof Realista || foe instanceof Trooper) {
       for (const other of this.realistas) if (other === foe || ground(other.ground, foe.ground) <= ALARM) other.provoke(PROVOKED);
     }
-    foe.hit(dx, dy, amount * (stat ? this.growth.gives(stat) * this.pack.gives(stat) : 1));
+    foe.hit(dx, dy, amount * (stat ? this.bonus(stat) * this.pack.gives(stat) : 1));
     if (foe.alive) return;
     // Bringing it down is worth experience, and it leaves what it had on it.
     if (foe instanceof Trooper) {
@@ -3331,21 +3359,21 @@ export class GameScene extends Phaser.Scene {
 
   /** The hero earns experience, and is told when it comes to a level. */
   private earn(xp: number): void {
-    if (this.growth instanceof RunGrowth || !this.growth.earn(xp)) return;
+    if (!this.growth?.earn(xp)) return;
     this.board?.say(`Nivel ${this.growth.level}. Tenés ${this.growth.points === 1 ? 'un punto' : `${this.growth.points} puntos`} para repartir${touch.on ? ', en tu hoja' : ': I'}.`);
     this.mend(0xffe08a);
   }
 
   /** Puts one of the hero's points into something, and makes it so at once. Says whether it did. */
   spend(stat: Stat): boolean {
-    if (!this.growth.put(stat)) return false;
+    if (!this.growth?.put(stat)) return false;
     this.grown();
     return true;
   }
 
   // What the hero's points come to, laid on whatever of theirs is kept as a number of its own.
   private grown(): void {
-    const max = LIFE * this.growth.gives('life'), more = max - this.vitals.max;
+    const max = LIFE * this.bonus('life'), more = max - this.vitals.max;
     this.vitals.max = max;
     // Life gained is life had: a point does not leave them wounded.
     if (more > 0) this.vitals.heal(more);
@@ -3357,7 +3385,7 @@ export class GameScene extends Phaser.Scene {
     keep(this.hero, {
       at: { x: Math.round(this.stood.x), y: Math.round(this.stood.y) },
       inside: this.indoors?.within,
-      growth: grownOf(this.growth),
+      growth: this.growth && grownOf(this.growth),
       pack: ownedOf(this.pack),
       flask: this.flask.left,
       happened: [...this.story.happened],
@@ -3369,7 +3397,7 @@ export class GameScene extends Phaser.Scene {
   // Takes up a game left earlier: growth, what is owned, the flask, the conversations, and
   // everything that happened, with what it left on the map.
   private resume(saved: Saved): void {
-    regrow(this.growth, saved.growth);
+    if (this.growth && saved.growth) regrow(this.growth, saved.growth);
     repack(this.pack, saved.pack);
     this.flask.left = saved.flask;
     restoreTalks(this.hero, saved.talks);
@@ -3458,7 +3486,7 @@ export class GameScene extends Phaser.Scene {
 
   /** For trying things out: just enough experience to reach the next level. */
   levelUp(): void {
-    this.earn(toNext(this.growth.level) - this.growth.xp);
+    if (this.growth) this.earn(toNext(this.growth.level) - this.growth.xp);
   }
 
   /** For trying things out: full life, and mana or fury to the brim. */

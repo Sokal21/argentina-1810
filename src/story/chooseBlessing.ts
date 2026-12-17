@@ -1,4 +1,4 @@
-import { GIFTS, type Blessing, type RunGrowth } from '../machi/blessings';
+import { GIFTS, type Blessing, type RunItems } from '../machi/blessings';
 import './chooseBlessing.css';
 
 const atlas = ['basic', 'life', 'flow', 'storm', 'moon', 'harvest', 'spring', 'second', 'ultimate'];
@@ -11,10 +11,11 @@ export function giftIcon(key: Blessing) {
   art.style.background = index < 0
     ? `url("hud/iconos/${icon}.png") center / contain no-repeat`
     : `url("hud/iconos/bendiciones.png") ${index % 3 * 50}% ${Math.floor(index / 3) * 50}% / 300% 300% no-repeat`;
+  if (key === 'lunar') art.style.backgroundColor = '#06212d';
   return art;
 }
 
-export function chooseBlessing(run: RunGrowth, done: (item: Blessing) => void) {
+export function chooseBlessing(run: RunItems, done: (item: Blessing) => void) {
   const root = document.createElement('div');
   root.id = 'blessings';
   root.setAttribute('role', 'dialog');
@@ -22,12 +23,12 @@ export function chooseBlessing(run: RunGrowth, done: (item: Blessing) => void) {
   root.setAttribute('aria-labelledby', 'gift-title');
   root.innerHTML = `<section>
     <header>
-      <div class="milestone">Sala ${run.nextRoom} de ${run.rooms} · Nivel ${run.level + 1}</div>
+      <div class="milestone">Sala ${run.nextRoom} de ${run.rooms}</div>
       <h1 id="gift-title">Elegí un objeto</h1>
-      <div class="voice">El viajero · «${['El bosque me avisó que venías, Inti.', 'Otra vez se cruzan nuestros pasos.', 'Ya falta poco. Confiá en tu fuerza.'][run.level - 1]}»</div>
+      <div class="voice">El viajero · «${['El bosque me avisó que venías, Inti.', 'Otra vez se cruzan nuestros pasos.', 'Ya falta poco. Confiá en tu fuerza.'][run.chosen.length]}»</div>
     </header>
     <div class="gifts"></div>
-    <footer>Un solo regalo por nivel</footer>
+    <footer>Elegí uno para este recorrido</footer>
   </section>`;
   const clear = () => {
     window.removeEventListener('keydown', keys, true);
@@ -37,6 +38,7 @@ export function chooseBlessing(run: RunGrowth, done: (item: Blessing) => void) {
     const gift = GIFTS[key];
     const card = document.createElement('button');
     card.type = 'button';
+    if (key === 'lunar') card.className = 'lunar';
     card.innerHTML = `<span class="number">${i + 1}</span>
       <strong>${gift.name}</strong><span class="effect">${gift.text}</span>`;
     card.querySelector('strong')!.before(giftIcon(key));

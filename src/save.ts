@@ -17,7 +17,7 @@ export interface Saved {
   at: { x: number; y: number };
   /** The building they were inside, if they were. */
   inside?: string;
-  growth: { level: number; xp: number; points: number; spent: Record<Stat, number> };
+  growth?: { level: number; xp: number; points: number; spent: Record<Stat, number> };
   pack: { gold: number; bag: Record<string, number>; worn: Partial<Record<Place, string>>; owned: string[] };
   flask: number;
   happened: string[];
@@ -56,11 +56,11 @@ export function forget(hero: Hero): void {
   try { localStorage.removeItem(KEY(hero)); } catch { /* nothing was kept */ }
 }
 
-export function grownOf(growth: Growth): Saved['growth'] {
+export function grownOf(growth: Growth): NonNullable<Saved['growth']> {
   return { level: growth.level, xp: growth.xp, points: growth.points, spent: { ...growth.spent } };
 }
 
-export function regrow(growth: Growth, saved: Saved['growth']): void {
+export function regrow(growth: Growth, saved: NonNullable<Saved['growth']>): void {
   growth.level = saved.level;
   growth.xp = saved.xp;
   growth.points = saved.points;

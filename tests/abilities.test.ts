@@ -116,6 +116,18 @@ describe('healing', () => {
 });
 
 describe('mana', () => {
+  it('stops passive recovery between fights while cooldowns keep ticking', () => {
+    const a = new Abilities();
+    a.update(DT, { ...idle, heal: true }, 0);
+    const afterCast = a.mana;
+    expect(afterCast).toBe(MANA - HEAL.cost);
+    a.update(30, idle, 0);
+    expect(a.mana).toBe(afterCast);
+    expect(a.cooldown('heal')).toBe(0);
+    a.update(1, idle, 1.2);
+    expect(a.mana).toBeCloseTo(afterCast + REGEN * 1.2);
+  });
+
   it('comes back on its own, up to full', () => {
     const a = new Abilities();
     a.mana = 0;

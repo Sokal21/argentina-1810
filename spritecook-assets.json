@@ -3000,6 +3000,11 @@
       "file": "assets/hud/iconos/bendiciones.png"
     },
     {
+      "asset_id": "84445b2c-9efd-4889-8850-45f43e332420",
+      "label": "Inti — Bendición de la Luna",
+      "file": "assets/hud/iconos/luna.png"
+    },
+    {
       "asset_id": "8b1897e6-52b2-4584-b342-47e0abc76559",
       "label": "El viajero — vistas para Tripo",
       "file": "docs/historia/inti/viajero/giro.jpg"

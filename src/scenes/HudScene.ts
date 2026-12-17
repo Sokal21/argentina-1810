@@ -243,7 +243,7 @@ export class HudScene extends Phaser.Scene {
     const coin = this.add.image(right, xy - 3, 'cosas/moneda_chica.png').setOrigin(1, 1);
     // The channels are drawn dark and solid, so what fills them is laid over them.
     box.add([this.add.image(bx, by, lung.src).setOrigin(0, 0), breathBar, breathTop,
-      this.add.image(drawn.x, xy, drawn.src).setOrigin(0, 0), bar, top, level, points, gold, coin]);
+      this.add.image(drawn.x, xy, drawn.src).setOrigin(0, 0).setVisible(hero === 'cabral'), bar, top, level, points, gold, coin]);
     // Pointing at a slot brings up a note on what it does.
     for (let i = 0; i <= layout.skills.length + 1; i++) {
       const zone = this.add.zone(layout.slot.x + layout.slot.step * i, layout.slot.y, ICON, ICON)
@@ -284,11 +284,13 @@ export class HudScene extends Phaser.Scene {
       }
       // How far along they are, and a mark when there are points to give out.
       const growth = game.growth;
-      const { channel } = panel.layout.bar, filled = Math.round(channel.w * Math.min(1, growth.share));
-      panel.growth.bar.setSize(filled, channel.h);
-      panel.growth.top.setSize(filled, 1);
-      panel.growth.level.setText(String(growth.level));
-      panel.growth.points.setText(growth.points ? (touch.on ? `+${growth.points}` : `+${growth.points} · I`) : '');
+      if (growth) {
+        const { channel } = panel.layout.bar, filled = Math.round(channel.w * Math.min(1, growth.share));
+        panel.growth.bar.setSize(filled, channel.h);
+        panel.growth.top.setSize(filled, 1);
+        panel.growth.level.setText(String(growth.level));
+        panel.growth.points.setText(growth.points ? (touch.on ? `+${growth.points}` : `+${growth.points} · I`) : '');
+      }
       panel.growth.gold.setText(String(game.pack.gold));
       // The breath slides to where it is, quickly, and turns red when it is spent.
       const breath = game.breath, b = panel.breath;

@@ -287,7 +287,8 @@ export class Hud3D {
     const { number } = shape.level;
     const written = new THREE.Mesh(new THREE.PlaneGeometry(number.w, number.h), new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.5 }));
     written.position.set(number.x, number.y, shape.level.z + 0.01);
-    this.add(written);
+    this.levelBar.visible = shape === HUD_SHAPES.cabral;
+    if (this.levelBar.visible) this.add(written);
     this.number = { canvas: board, texture, shown: NaN };
   }
 
@@ -347,7 +348,7 @@ export class Hud3D {
     }
     // The flask, dull when nothing is left in it.
     this.slots[3]?.icon.color.setScalar(r.draughts > 0 ? 1 : 0.3);
-    if (r.level !== this.number.shown) {
+    if (this.levelBar.visible && r.level !== this.number.shown) {
       this.number.shown = r.level;
       const c = this.number.canvas.getContext('2d')!;
       c.clearRect(0, 0, 32, 16);

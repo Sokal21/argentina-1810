@@ -154,6 +154,12 @@ export class Motion {
     action.timeScale = pace;
   }
 
+  /** A fall takes over the whole skeleton immediately, without the usual gait fade. */
+  stopLegs(): void {
+    this.feet?.action.stop();
+    this.feet = null;
+  }
+
   /** Moves the clip playing on by so many seconds: two of one kind side by side, not in step. */
   shift(seconds: number): void {
     if (this.playing) this.playing.time = (this.playing.time + seconds) % this.playing.getClip().duration;

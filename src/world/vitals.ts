@@ -54,9 +54,13 @@ export class Vitals {
     if (this.fallen === null) return false;
     this.fallen += dt;
     if (this.fallen < this.recover) return false;
+    this.revive(this.grace);
+    return true;
+  }
+
+  revive(protection: number): void {
     this.fallen = null;
     this.life = this.max;
-    this.mercy = this.grace;
-    return true;
+    this.mercy = protection;
   }
 }

@@ -1,6 +1,6 @@
 # El viajero
 
-Aparece junto a la salida del bosque al subir de nivel. El poncho naranja con guardas, la vincha y la manta enrollada permiten reconocerlo desde la cámara alta.
+Aparece junto a la salida del bosque al completar cada par de salas. El poncho naranja con guardas, la vincha y la manta enrollada permiten reconocerlo desde la cámara alta.
 
 La lámina de SpriteCook parte del retrato del menú. Para Tripo se usaron el frente y el perfil derecho de `giro.jpg`. La espalda omitía la mochila. Tarea `14db9dad-a766-4a99-9ecf-f8b597cb5046`, modelo v3.1 con textura estándar y límite de 8.000 caras. Blender normalizó la altura y la paleta con `tools/blender/prepare_model.py`, opciones `--colors 40 --texture 512`. El saludo se aplica en Three.js al grupo del personaje.
 
