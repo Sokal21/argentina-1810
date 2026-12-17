@@ -11,7 +11,7 @@ import { inBlast, plan, SALVO, type Blast, type SalvoKind } from '../tropa/batte
 import { KINDS, possessed, type Kind, type KindName } from '../tropa/brain';
 import type { Flames } from '../machi/flames';
 import { cheats, tune } from '../tuning';
-import { Charge, ULTIMATE } from '../machi/ultimate';
+import { Charge, reachesOrb, ULTIMATE } from '../machi/ultimate';
 import { RAGE, Rage } from '../machi/rage';
 import { NAHUEL } from '../nahuel/brain';
 import { Nahuel } from '../nahuel/Nahuel';
@@ -306,7 +306,7 @@ const AWAKE = { x: 760, y: 460 };
 const FOREST_OPENING = 2.8;
 const GREETING = 4.1;
 const RETURN_PAN = .7;
-const ORB = { height: 12, reach: 22, warning: 1.2 };
+const ORB = { height: 12, warning: 1.2 };
 interface Orb extends Vec { t: number; animation: number; glow: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse }
 
 // Those who can be talked to: how near one has to be, where the innkeeper stands from the
@@ -2995,7 +2995,7 @@ export class GameScene extends Phaser.Scene {
       orb.glow.setPosition(Math.round(orb.x), Math.round(orb.y - up)).setDepth(orb.y)
         .setAlpha(0.35 + 0.65 * blink).setScale(Math.min(1, orb.animation / 0.25));
       orb.shadow.setPosition(Math.round(orb.x), Math.round(orb.y)).setDepth(orb.y - 0.5);
-      const near = ground(orb, this.machi) <= ORB.reach * scale;
+      const near = reachesOrb(orb, this.machi, scale);
       if (near && this.vitals.standing) {
         const mana = this.runItems?.manaPerOrb;
         if (mana) this.abilities.mana = Math.min(MANA, this.abilities.mana + mana);

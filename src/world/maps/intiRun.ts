@@ -105,7 +105,7 @@ export function destination(dx: number) {
 
 export function intiRun(boss: 'roca' | 'wekufe', layouts: ReturnType<typeof crossroads>['layouts'], random = Math.random) {
   const pick = (n: number) => Math.floor(random() * n);
-  const first = 1 + pick(2), total = first + 2 + pick(3);
+  const first = 1 + pick(2), total = 4 + pick(3);
   let previous = -1;
   const rooms = Array.from({ length: total }, (_, i) => {
     const options = layouts.filter((_, n) => n !== previous);

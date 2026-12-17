@@ -20,11 +20,10 @@ it('connects both marked exits to the starting point', () => {
 it('keeps the chosen boss and draws distinct, walkable spawn points', () => {
   const { map, layouts } = crossroads();
   for (const boss of ['roca', 'wekufe'] as const) {
-    for (const value of [0, 0.4, 0.7, 0.999]) {
+    for (const [value, rooms] of [[0, 4], [0.4, 5], [0.7, 6], [0.999, 6]]) {
       const run = intiRun(boss, layouts, () => value);
       expect(run.boss).toBe(boss);
-      expect(run.rooms.length).toBeGreaterThanOrEqual(3);
-      expect(run.rooms.length).toBeLessThanOrEqual(6);
+      expect(run.rooms).toHaveLength(rooms);
       let cost = 0;
       for (const [i, room] of run.rooms.entries()) {
         expect(room.name).not.toEqual(run.rooms[i - 1]?.name);

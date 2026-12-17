@@ -167,7 +167,8 @@ Las dos fases (el usuario):
   - **Revólver:** una ráfaga en cono, varios tiros abiertos que se esquivan saliendo del cono.
   - **Sable:** de cerca, con un **alcance considerable**, y una **carga con el destello rojo** de los
     realistas (la estocada a fondo del capitán realista: el aviso rojo, y se tira encima).
-  - **Llama a la batería:** levanta el sable y cae una salva, chica, sobre donde está ella.
+  - **Persecución.** Mientras recarga avanza a 126, más rápido que Inti atacando. Con 20 de vida o menos avanza a 163,8. Da un paso al cortar y carga desde más lejos, con el mismo aviso rojo.
+  - **Batería.** Levanta el sable y pide una salva chica sobre Inti. A mitad de vida alterna una desperdigada y una chica, empezando por la desperdigada.
   - **Pendiente (el usuario, 29/10/2026):** cuando Roca habla, primero aparece su retrato con el
     texto, como en las conversaciones (beads arg-f8r); y el camino por donde ella entra al claro se
     cierra con fuego (arg-2j6).

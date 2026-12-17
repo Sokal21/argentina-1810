@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { DIALS } from '../src/tuning';
+import { DASH_DISTANCE, DASH_TIME, ISO_Y, INTI_3D } from '../src/machi/data';
 import { DYING, KINDS, QUICKENED, TroopBrain, possessed, type Deed } from '../src/tropa/brain';
 
 const DT = 0.02;
@@ -432,6 +434,51 @@ describe('fire on the ground', () => {
 });
 
 describe('Roca', () => {
+  it('closes on a casting Inti between bursts and catches her walk at half life', () => {
+    const pace = (life: number) => {
+      const b = brain('roca');
+      b.life = life;
+      run(b, { x: 330, y: 0 }, .5);
+      return b.x / .5;
+    };
+    const walk = INTI_3D.speed! * DIALS.speed.value;
+    expect(pace(40)).toBeGreaterThan(walk * INTI_3D.attackSlow!);
+    expect(pace(21)).toBeLessThan(walk);
+    expect(pace(20)).toBeGreaterThan(walk);
+  });
+
+  it('switches to scattered fire at half life and alternates with small salvos', () => {
+    const b = brain('roca');
+    const calls: string[] = [];
+    for (let t = 0; t < 35 && calls.length < 3; t += DT) {
+      const salvo = b.update(DT, { x: b.x + 500, y: 0 }).salvo;
+      if (salvo) {
+        calls.push(salvo.kind);
+        b.life = b.max / 2;
+      }
+    }
+    expect(calls).toEqual(['small', 'scattered', 'small']);
+  });
+
+  it('commits to the charge so a late sidestep still avoids his thrust', () => {
+    const charge = (sidestep: boolean) => {
+      const b = brain('roca');
+      // Stay beyond pistol range through his first signal, then bait a charge.
+      for (let t = 0; t < 5; t += DT) b.update(DT, { x: b.x + 500, y: 0 });
+      const target = { x: b.x + 290, y: 0 };
+      b.update(DT, target);
+      expect(b.mode).toBe('lunge');
+      run(b, target, KINDS.roca.lunge.charge);
+      for (let t = DT; t < 1; t += DT) {
+        if (sidestep) target.y = DASH_DISTANCE * ISO_Y * Math.min(1, t / DASH_TIME);
+        const deed = b.update(DT, target);
+        if (deed.cut !== undefined) return deed.cut;
+      }
+    };
+    expect(charge(false)).toBe(true);
+    expect(charge(true)).toBe(false);
+  });
+
   it('fires a burst of five balls swept across a cone from his right to his left', () => {
     const b = brain('roca');
     // Kept from lunging and signalling, at the edge of his shot.

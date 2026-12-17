@@ -19,7 +19,7 @@ export interface Kind {
   /** Further than this he does not notice anyone. */
   sight: number;
   /** He shoots: from how far, how long he aims (the warning), how long before the shot his aim stops following, how long until he can again, how high the ball leaves from, and how long he stands after it (lowering his pistol: walking, his feet slid). */
-  shot?: { range: number; aim: number; lock: number; reload: [number, number]; muzzle: number; after?: number; damage?: number; first?: [number, number]; burst?: Burst };
+  shot?: { range: number; aim: number; lock: number; reload: [number, number]; muzzle: number; after?: number; damage?: number; first?: [number, number]; reloadPace?: number; burst?: Burst };
   /** Once whoever he is after is within his shot he walks no more: down on one knee, he stays, and no blow moves him. */
   stays?: boolean;
   /** No blow moves him, nor puts him off his aim. */
@@ -79,7 +79,7 @@ export interface Kind {
    * seconds, the salvo called at `at` of it, aimed where she stands then; its kind chosen in turn
    * from `kinds`. (tropa/battery.ts's salvoes.)
    */
-  signals?: { every: [number, number]; time: number; at: number; kinds: string[] };
+  signals?: { every: [number, number]; time: number; at: number; kinds: string[]; woundedKinds?: string[] };
   /** How much of what fire does (a grenade's blast, burning) he takes; all of it if not said. */
   fire?: number;
   /** When his life runs out he does not fall: he gets away from her, at `pace`, and is gone after `time` seconds. */
@@ -200,14 +200,14 @@ export const KINDS = {
   // he does is his own mind's (tropa/wekufe.ts), so of a soldier he has nothing but his life.
   wekufe: { id: 'wekufe', name: 'El Wekufe', life: 40, girth: 22, pace: 0, sight: 4000, steady: true, worth: 200, spoils: 100 },
   roca: {
-    // Nearly at her walk (115), and quicker still once hurt: at 60 he was easily left behind (the user, 28/10/2026).
-    id: 'roca', name: 'Julio Argentino Roca', life: 40, girth: 11, pace: 100, sight: 2000, steady: true, rushes: true,
+    // Close on a casting Inti (119), but let her walk away (159) until half life.
+    id: 'roca', name: 'Julio Argentino Roca', life: 40, girth: 11, pace: 126, sight: 2000, steady: true, rushes: true,
     // His burst from further and closer about her, kept on her as it sweeps: from 260 across 50°, its aim fixed
     // 0.2 s before, it was too easily got out of (the user, 28/10/2026).
-    shot: { range: 420, aim: 0.7, lock: 0.1, reload: [3, 4.5], muzzle: 38, burst: { shots: 5, apart: 0.09, cone: 24, follows: true } },
-    blow: { near: 75, time: 1.1, hit: 0.55, reach: 100, rest: 0.6, damage: 2 },
-    lunge: { from: 110, to: 260, charge: 0.6, dash: 220, hit: 0.95, reach: 70, time: 1.95, every: 4.5 },
-    signals: { every: [7, 10], time: 1.6, at: 0.87, kinds: ['small'] },
+    shot: { range: 420, aim: 0.7, lock: 0.1, reload: [2.6, 3.6], reloadPace: 1, muzzle: 38, burst: { shots: 5, apart: 0.09, cone: 24, follows: true } },
+    blow: { near: 75, time: 1.1, hit: 0.55, reach: 100, rest: 0.45, damage: 2, press: 0.6 },
+    lunge: { from: 95, to: 295, charge: 0.6, dash: 260, hit: 0.95, reach: 70, time: 1.95, every: 3.5 },
+    signals: { every: [6, 8], time: 1.6, at: 0.87, kinds: ['small'], woundedKinds: ['scattered', 'small'] },
     rises: { time: 2.6, under: 1.4 }, escapes: { pace: 150, time: 3 },
     fire: 0.2, fury: 1.3, worth: 150, spoils: 100,
   },
@@ -409,7 +409,7 @@ export class TroopBrain {
         if (!k.pace || this.still > 0 || (k.stays && k.shot && far <= k.shot.range)) { this.enter('stand'); return NOTHING; }
         // One who shoots and is in range comes on slowly while he reloads; anyone else comes straight on.
         const hurt = k.fury && this.life <= this.max / 2 ? k.fury : 1, hunting = this.relentless && k.hunt ? k.hunt : 1;
-        const pace = k.pace * haste * hurt * hunting * (k.shot && far <= k.shot.range ? 0.5 : 1);
+        const pace = k.pace * haste * hurt * hunting * (k.shot && far <= k.shot.range ? k.shot.reloadPace ?? 0.5 : 1);
         const found = this.way(to, far, dt);
         // Nowhere to go that comes nearer her: he stands and waits, his gun ready if he has one.
         if (!found) { this.enter('stand'); return NOTHING; }
@@ -587,7 +587,9 @@ export class TroopBrain {
     this.look(to);
     if (!this.done && this.t >= sg.at) {
       this.done = true;
-      const kind = sg.kinds[this.called++ % sg.kinds.length];
+      const kinds = sg.woundedKinds && this.life <= this.max / 2 ? sg.woundedKinds : sg.kinds;
+      const kind = kinds[this.called % kinds.length];
+      if (kinds.length > 1) this.called++;
       return { salvo: { kind, x: this.x + to.x, y: this.y + to.y * ISO_Y } };
     }
     if (this.t >= sg.time) { this.enter('stand'); this.signalling = sg.every[0] + this.rnd() * (sg.every[1] - sg.every[0]); }

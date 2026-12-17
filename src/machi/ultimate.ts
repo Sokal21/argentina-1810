@@ -1,3 +1,13 @@
+import { ISO_Y } from './data';
+import type { Vec } from './controller';
+
+// Cover the foot of the orb and the visible glow above it, independent of its bobbing.
+export function reachesOrb(orb: Vec, feet: Vec, scale = 1): boolean {
+  const dy = feet.y - orb.y;
+  const gap = dy < 0 ? Math.min(0, dy + 9) : dy;
+  return Math.hypot(feet.x - orb.x, gap / ISO_Y) <= 28 * scale;
+}
+
 /** What a hero's greatest power takes to charge. */
 export const ULTIMATE = 100;
 
