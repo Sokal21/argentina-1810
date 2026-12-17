@@ -44,7 +44,7 @@ import { Water } from '../fx/water';
 import { Country, loadCountry, loadFences, raiseBuildings, raiseFences } from '../world/country';
 import { CHIEF, MOTHER, crossroads, destination, intiRun } from '../world/maps/intiRun';
 import { arenaDeRoca } from '../world/maps/arena';
-import { WekufeMind } from '../tropa/wekufe';
+import { WEKUFE, WekufeMind } from '../tropa/wekufe';
 import { WRAITH_REACH } from '../three/wekufe';
 import { DEATH, LEAP } from '../three/poseido';
 import { vadoDeLasVizcachas } from '../world/maps/vado';
@@ -61,6 +61,7 @@ import { Escort } from '../world/escort';
 import { beginReturn, preloadKuyen, moonrise, nextReturn, restartAtTree, type ReturnLength } from '../story/kuyen';
 import { IntiFigure } from '../three/inti';
 import { showIntiIntro } from '../story/intiIntro';
+import { showIntiEnding, type IntiPath } from '../story/intiEnding';
 import { showEnding } from '../story/ending';
 import { prompt, touch } from '../touch';
 import { glyphs, pad, push, rumble } from '../pad';
@@ -580,6 +581,7 @@ export class GameScene extends Phaser.Scene {
   private returnTime = 0;
   private returnStarted = 0;
   private awakening?: number;
+  private victory?: { path: IntiPath; remaining: number };
   private defeat?: (seconds: number) => boolean;
   private curtain?: HTMLElement;
   private fade = 0;
@@ -598,6 +600,10 @@ export class GameScene extends Phaser.Scene {
     this.traveler = new Traveler();
     this.farewell = undefined;
     this.defeat = this.returning = undefined;
+    this.victory = undefined;
+    if (import.meta.env.DEV && this.hero === 'inti' && params.get('ir') === 'final') {
+      this.victory = { path: params.get('camino') === 'wekufe' ? 'wekufe' : 'roca', remaining: .2 };
+    }
     this.returnTime = 0;
     this.paths = !this.versusAsked && this.hero === 'inti' && !direct ? crossroads(preview) : undefined;
     this.roomIndex = this.crossing = 0;
@@ -1285,6 +1291,12 @@ export class GameScene extends Phaser.Scene {
     // A long frame (tab in the background) must not teleport her.
     const dt = Math.min(0.05, delta / 1000);
     if (this.vs) { this.vs.puppet.step(dt); this.vs.rival.follow(); }
+    if (this.victory && (this.victory.remaining -= dt) <= 0) {
+      this.scene.pause();
+      const remove = showIntiEnding(this.victory.path);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, remove);
+      return;
+    }
     if (this.defeat) {
       this.returnTime = (performance.now() - this.returnStarted) / 1000;
       if (this.defeat(this.returnTime)) {
@@ -2255,7 +2267,7 @@ export class GameScene extends Phaser.Scene {
   // does nothing; returns whether it counted.
   private hurt(amount = 1): boolean {
     // While she heals no blow nor ball hurts her (the user, 27/10/2026): she stands still a second for it.
-    if (cheats.unhurt || this.machi.isDashing || this.abilities.isHealing || !this.vitals.hit(this.wrath.active, amount)) return false;
+    if (this.victory || cheats.unhurt || this.machi.isDashing || this.abilities.isHealing || !this.vitals.hit(this.wrath.active, amount)) return false;
     // Being hurt angers him.
     if (this.hero === 'cabral') this.fury.gain(WOUND * this.bonus('flow'));
     this.flash = 1;
@@ -2586,6 +2598,7 @@ export class GameScene extends Phaser.Scene {
       // To frighten a little (the user, 30/10/2026): the screen and the pad.
       this.shake(WEKUFE_SAYS.shake.ms, WEKUFE_SAYS.shake.intensity);
       this.board?.say(WEKUFE_SAYS.gone);
+      this.win('wekufe', WEKUFE.dying);
     }
     const deed = mind.update(dt, this.vitals.standing ? her : null);
     soldier.brain.x = mind.x;
@@ -2640,6 +2653,7 @@ export class GameScene extends Phaser.Scene {
     if (this.phase === 2 && brain.mode === 'escape') {
       this.phase = 3;
       this.board?.say(ROCA.gone);
+      this.win('roca', brain.kind.escapes!.time);
     }
   }
 
@@ -2692,10 +2706,19 @@ export class GameScene extends Phaser.Scene {
     if (pool) this.plague.catch(pool.bile ? BILE : PLAGUE);
     // Drained little by little, seen going from her life; no flash of a blow (she throbs green, three/inti.ts).
     const drained = this.plague.update(dt);
-    if (drained > 0 && !cheats.unhurt && this.vitals.standing) {
+    if (drained > 0 && !this.victory && !cheats.unhurt && this.vitals.standing) {
       this.vitals.sap(drained);
       if (!this.vitals.standing) this.fall();
     }
+  }
+
+  // Let the retreat or burial play out without a stray projectile reversing the win.
+  private win(path: IntiPath, remaining: number): void {
+    if (this.hero !== 'inti' || this.victory || this.defeat || !this.vitals.standing) return;
+    this.victory = { path, remaining };
+    this.plague.cure();
+    this.pools = [];
+    this.shots.clear();
   }
 
   private fall(): void {

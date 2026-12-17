@@ -89,7 +89,7 @@ function first(): Gamepad | null {
 
 /** Where something can be chosen over the game, if anywhere is: a talk, the shop, the hero's page, the pause. */
 function chooser(): HTMLElement | null {
-  for (const id of ['blessings', 'dialog', 'shop', 'sheet', 'pause']) {
+  for (const id of ['inti-ending', 'blessings', 'dialog', 'shop', 'sheet', 'pause']) {
     const el = document.getElementById(id);
     if (el && !el.hidden) return el;
   }
