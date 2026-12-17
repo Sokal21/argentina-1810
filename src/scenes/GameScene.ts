@@ -2788,8 +2788,6 @@ export class GameScene extends Phaser.Scene {
       input.attack = true;
       input.aim = { x: arrows.dx / len, y: arrows.dy / len };
     }
-    // A dodge cannot be made with no breath; what it costs is taken once it has begun (below).
-    if (input.dash && !this.stamina.canDodge) input.dash = false;
     this.marker.setVisible(controls.mouse && !touch.on && !pad.on);
     if (touch.on) return this.byTouch(input);
     if (pad.on) return this.byPad(input);

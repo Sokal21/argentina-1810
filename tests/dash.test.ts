@@ -108,7 +108,6 @@ test('no dash begins, even one pressed for, while the game says there is no brea
   const machi = new MachiController();
   machi.mayDash = false;
   machi.update(DT, { ...idle, dash: true });
-  run(machi, 0.5, idle);
   expect(machi.isDashing).toBe(false);
   machi.mayDash = true;
   run(machi, DASH_COOLDOWN, idle);

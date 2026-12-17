@@ -46,11 +46,27 @@ test('it comes back only after a moment of easing off', () => {
   expect(s.value).toBeGreaterThan(after);
 });
 
-test('a dodge takes a share at once, and needs only some breath left', () => {
+test('four consecutive dodges leave too little for a fifth without draining the remainder', () => {
   const s = new Stamina();
-  expect(s.dodge()).toBe(true);
-  expect(s.value).toBe(STAMINA - DODGE);
-  while (s.value > 0) s.dodge();
+  for (let i = 0; i < 4; i++) expect(s.dodge()).toBe(true);
+  expect(s.canDodge).toBe(false);
   expect(s.dodge()).toBe(false);
+  expect(s.value).toBe(STAMINA - 4 * DODGE);
+  run(s, 1.5, false);
+  expect(s.canDodge).toBe(false);
+  run(s, .4, false);
+  expect(s.dodge()).toBe(true);
+});
+
+test('a dodge requires its full cost, including after exhaustion', () => {
+  const s = new Stamina();
+  s.value = DODGE - .01;
+  expect(s.dodge()).toBe(false);
+  s.value = DODGE;
+  expect(s.dodge()).toBe(true);
+  expect(s.value).toBe(0);
   expect(s.winded).toBe(true);
+  run(s, 1, false);
+  expect(s.value).toBeGreaterThan(0);
+  expect(s.canDodge).toBe(false);
 });

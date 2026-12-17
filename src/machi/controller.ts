@@ -351,9 +351,11 @@ export class MachiController {
       this.t = 0;
     }
     // A press is kept a moment: one made late in a dash, or just after, makes the next as soon as it can.
-    this.dashAsked = input.dash ? DASH_BUFFER : Math.max(0, this.dashAsked - dt);
+    // A press we cannot afford must not fire later when stamina returns.
+    if (!this.mayDash) this.dashAsked = 0;
+    else this.dashAsked = input.dash ? DASH_BUFFER : Math.max(0, this.dashAsked - dt);
     const chains = !this.dash || this.dash.t >= this.dashTime * DASH_CHAIN;
-    if (this.dashAsked > 0 && this.mayDash && chains && this.dashWait === 0 && !(this.gun?.loose && this.gun.phase !== 'fire')) {
+    if (this.dashAsked > 0 && chains && this.dashWait === 0 && !(this.gun?.loose && this.gun.phase !== 'fire')) {
       // A dash gets him out of a swing he has started, or of taking aim; not of a shot let go and not yet gone.
       this.dashAsked = 0;
       this.gun = null;

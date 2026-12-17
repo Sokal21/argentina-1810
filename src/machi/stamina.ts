@@ -1,7 +1,5 @@
-// Breath, as in the soulslikes: running spends it while it lasts and a dodge takes a share of it at
-// once; it comes back once they ease off, after a moment. A dodge can be made with any breath left,
-// however little, and leaves them spent; spent to nothing, they cannot run again until they have
-// got back a fair part of it.
+// Running drains breath over time. A dodge needs its full cost up front.
+// Exhaustion delays running until enough breath has returned.
 
 export const STAMINA = 100;
 export const RUN = 1.6;        // how many times quicker running is than walking
@@ -32,15 +30,14 @@ export class Stamina {
     return running;
   }
 
-  /** Whether a dodge can be made: any breath at all. */
   get canDodge(): boolean {
-    return this.value > 0;
+    return this.value >= DODGE;
   }
 
   /** Takes what a dodge costs, once it has begun. Says whether there was breath for it. */
   dodge(): boolean {
-    if (this.value <= 0) return false;
-    this.value = Math.max(0, this.value - DODGE);
+    if (!this.canDodge) return false;
+    this.value -= DODGE;
     this.rest = 0;
     if (this.value === 0) this.winded = true;
     return true;
