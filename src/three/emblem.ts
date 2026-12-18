@@ -74,9 +74,17 @@ export class TitleEmblem {
     // The light comes across it from one side to the other and back, low, as off a lamp.
     this.glint.position.set(Math.sin(t * 0.45) * 1.2, 0.35, 0.6);
     const gl = renderer();
-    gl.setSize(this.canvas.width, this.canvas.height, false);
+    // Both emblems share the buffer. Resize only when a larger model arrives.
+    const { width, height } = this.canvas;
+    const buffer = gl.domElement;
+    if (width > buffer.width || height > buffer.height) {
+      gl.setSize(Math.max(width, buffer.width), Math.max(height, buffer.height), false);
+    }
+    gl.setViewport(0, 0, width, height);
+    gl.setScissor(0, 0, width, height);
+    gl.setScissorTest(true);
     gl.render(this.scene, this.camera);
     this.picture.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.picture.drawImage(gl.domElement, 0, 0);
+    this.picture.drawImage(buffer, 0, buffer.height - height, width, height, 0, 0, width, height);
   }
 }

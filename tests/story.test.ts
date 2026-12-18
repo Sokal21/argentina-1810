@@ -300,3 +300,14 @@ describe('taking a story up again', () => {
     expect(told).toBe(0);
   });
 });
+
+it('shows progress in the notebook until all parts of the mission are done', () => {
+  const story = new Story([{ id: 'a', name: 'Pistas', opens: ['inicio'], steps: [
+    { says: 'Buscá las pistas.', all: ['una', 'otra'] },
+  ] }]);
+  story.tell('inicio');
+  story.tell('una');
+  expect(story.objectives).toEqual([{ name: 'Pistas', text: 'Buscá las pistas. (1 de 2)' }]);
+  story.tell('otra');
+  expect(story.objectives).toEqual([]);
+});

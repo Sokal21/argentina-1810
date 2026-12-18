@@ -361,3 +361,21 @@ BUILD_DIR=.tmp/memory-final node tools/profileEndurance.mjs --cycles
 ```
 
 Para estimar descargas móviles antes de sincronizar Capacitor, ejecutar `pnpm build:mobile` y `node tools/mobileDelta.mjs`. Compara por ruta y SHA-256 con las copias locales de ambas plataformas, omitiendo el puente Cordova. Suma el menor tamaño entre original y gzip por archivo modificado. No incluye manifiesto, firma, cabeceras ni transporte. Para comparar contra otra versión usar `node tools/mobileDelta.mjs rutaNueva rutaAnterior`.
+
+### Combate de Inti en el Galaxy A15
+
+En la WebView del SM-A155M se detuvo la simulación en una partida de prueba y se dibujaron un realista, dos chonchones, la salida del área del Arrayán, un disparo, la barra de vida, el corte y seis ciclos de orbes y rayos. El cambio de área se provocó pasando al árbol una posición fuera de su radio, con la cámara fija. Los tiempos miden la llamada a View.draw en el hilo principal, incluidas esperas del controlador. Son muestras individuales, sensibles a la caché y a la temperatura. No miden FPS sostenidos ni el tiempo de presentación de pantalla.
+
+En combate-a15.jsonl las corridas before y after registran 52 y 0 llamadas a linkProgram después de cargar. El árbol conserva dos luces con intensidad cero fuera de alcance. Los materiales del tronco y la barra se preparan durante la carga. La tercera corrida compara la misma pose con el grupo oculto como antes o con materiales recién clonados. Las cinco lecturas RGBA coincidieron. Esa comparación provoca compilaciones de forma intencional y queda fuera de los tiempos.
+
+Para repetir la prueba en Chromium local usar `pnpm build:mobile`, `node tools/profileSpells.mjs` y `node tools/profileSpells.mjs --visual`. Para el control usar `BUILD_DIR=ruta-anterior node tools/profileSpells.mjs --baseline`.
+
+### Cortes rectos en la niebla del Galaxy A15
+
+En el A15, en el bosque de Inti cerca de (5061, 523), el ruido del pase final tenía cortes verticales y horizontales. Para aislarlos, en una captura de diagnóstico con resolución 538 × 257 y tiempo fijo de 100 s se sustituyó solo la escritura final de color del shader por esta expresión en escala de grises.
+
+```glsl
+gl_FragColor = vec4(vec3(noise(vec2((block.x - 269.) * 1.8 + 5059.8 - time * 9., block.y * 4.) * vec2(.004,.009))), 1.);
+```
+
+En la WebView del teléfono, la mayor diferencia horizontal entre dos píxeles vecinos pasó de 119 a 3 niveles sobre 255 al sumar las esquinas en coordenadas enteras antes de convertirlas para el hash. Es una medición del ruido aislado. En el juego se mantienen las capas, la densidad, el movimiento y el tramado. Para verificar en otro equipo conviene repetir la prueba en su GPU, ya que el defecto depende del compilador del shader.

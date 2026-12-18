@@ -25,6 +25,10 @@ const VERTEX = /* glsl */ `
 `;
 
 const FRAGMENT = /* glsl */ `
+  #ifdef CACHED_SKY
+    uniform sampler2D uBefore, uAfter;
+    uniform float uBlend;
+  #endif
   uniform float uTime;
   uniform vec2 uLayer;
   uniform float uSize;
@@ -65,11 +69,12 @@ const FRAGMENT = /* glsl */ `
   void main() {
     vec3 dir = normalize(vWorld - cameraPosition);
     float up = clamp(dir.y, 0.0, 1.0);
+    vec2 cell = floor(gl_FragCoord.xy);
+    #ifndef CLOUD_PASS
     // The sky, darkening from the horizon up.
     vec3 horizon = vec3(0.075, 0.17, 0.27), high = vec3(0.015, 0.04, 0.11);
     vec3 colour = mix(horizon, high, pow(up, 0.55));
     // Its stars, a pixel each, each twinkling at its own pace; fewer low down.
-    vec2 cell = floor(gl_FragCoord.xy);
     if (hash2(cell) > 0.9975 - 0.0015 * up) {
       float beat = hash2(cell + 7.3);
       float shine = 0.55 + 0.45 * sin(uTime * (1.0 + 2.5 * beat) + beat * 40.0);
@@ -94,6 +99,15 @@ const FRAGMENT = /* glsl */ `
       }
     }
 
+    #endif
+    #ifdef CACHED_SKY
+      vec2 uv = gl_FragCoord.xy / uRes;
+      vec4 clouds = mix(texture2D(uBefore, uv), texture2D(uAfter, uv), uBlend);
+      colour = colour * clouds.a + clouds.rgb;
+    #else
+    #ifdef CLOUD_PASS
+      gl_FragColor = vec4(0., 0., 0., 1.);
+    #endif
     // Through the cloud layer: from where the ray enters it to where it leaves, or fades from sight.
     if (dir.y > 0.01) {
       float t0 = (uLayer.x - cameraPosition.y) / dir.y, t1 = (uLayer.y - cameraPosition.y) / dir.y;
@@ -121,10 +135,17 @@ const FRAGMENT = /* glsl */ `
           }
           t += stride;
         }
-        colour = colour * seen + light;
+        #ifdef CLOUD_PASS
+          gl_FragColor = vec4(light, seen);
+        #else
+          colour = colour * seen + light;
+        #endif
       }
     }
-    gl_FragColor = vec4(colour, 1.0);
+    #endif
+    #ifndef CLOUD_PASS
+      gl_FragColor = vec4(colour, 1.0);
+    #endif
   }
 `;
 
@@ -133,6 +154,15 @@ export class TitleSky {
   private readonly time = { value: 0 };
   /** The size it is drawn at, in pixels. */
   private readonly res = { value: new THREE.Vector2(1, 1) };
+
+  private readonly clouds = new THREE.Scene();
+  private readonly frames: THREE.WebGLRenderTarget[] = [];
+  private readonly before = { value: null as THREE.Texture | null };
+  private readonly after = { value: null as THREE.Texture | null };
+  private readonly blend = { value: 0 };
+  private start = 0;
+  private strip = 0;
+  private readonly material: THREE.ShaderMaterial;
 
   constructor() {
     const dome = new THREE.Mesh(
@@ -146,12 +176,58 @@ export class TitleSky {
         },
       }),
     );
+    this.material = dome.material;
     this.scene.add(dome);
   }
 
-  /** Sets the moment (seconds) it is drawn at, and its size in pixels. */
-  at(t: number, wide: number, high: number): void {
+  // Only the slow wind is interpolated. Stars and meteors still run every frame.
+  // A third target receives the next full-resolution sky one strip at a time.
+  at(t: number, wide: number, high: number, renderer: THREE.WebGLRenderer | undefined, camera: THREE.Camera): void {
     this.time.value = t;
     this.res.value.set(wide, high);
+    if (!renderer) return;
+    const interval = 0.75, strips = 12;
+    const frames = this.frames;
+    if (!frames.length) {
+      const material = new THREE.ShaderMaterial({
+        vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.BackSide,
+        uniforms: { ...this.material.uniforms }, defines: { CLOUD_PASS: 1 }, depthTest: false,
+      });
+      this.clouds.add(new THREE.Mesh((this.scene.children[0] as THREE.Mesh).geometry, material));
+      this.material.defines.CACHED_SKY = 1;
+      Object.assign(this.material.uniforms, { uBefore: this.before, uAfter: this.after, uBlend: this.blend });
+      for (let i = 0; i < 3; i++) frames.push(new THREE.WebGLRenderTarget(wide, high, {
+        depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
+      }));
+      this.start = t;
+      this.strip = -2;
+    }
+    if (this.strip === strips && t >= this.start + interval) {
+      frames.push(frames.shift()!);
+      this.start = Math.max(this.start + interval, t - interval);
+      this.strip = 0;
+    }
+    if (this.strip < strips) {
+      const first = this.strip < 0;
+      const index = first ? this.strip + 2 : 2;
+      const target = frames[index];
+      const y = Math.floor(this.strip * high / strips);
+      target.scissorTest = !first;
+      if (!first) target.scissor.set(0, y, wide, Math.floor((this.strip + 1) * high / strips) - y);
+      this.time.value = this.start + index * interval;
+      renderer.setRenderTarget(target);
+      renderer.render(this.clouds, camera);
+      renderer.setRenderTarget(null);
+      this.time.value = t;
+      this.strip++;
+    }
+    this.before.value = frames[0].texture;
+    this.after.value = frames[this.strip < 0 ? 0 : 1].texture;
+    this.blend.value = Math.min(1, (t - this.start) / interval);
+  }
+
+  dispose(): void {
+    for (const frame of this.frames) frame.dispose();
+    this.frames.length = 0;
   }
 }

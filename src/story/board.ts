@@ -10,10 +10,19 @@ const STYLE = `
     position: fixed; left: 16px; top: 14px; z-index: 15; max-width: min(380px, 60vw); pointer-events: none; user-select: none;
     font: 21px/1.15 'Jacquard 12', Georgia, serif; color: #f0e3c4; text-shadow: 0 2px 0 #14110f, 0 0 10px rgba(0, 0, 0, .9);
   }
+  body.touch #quests .objectives { display: none; }
   #quests b { display: block; font-weight: normal; color: #e2c478; letter-spacing: .03em; }
   #quests div { margin-bottom: 10px; }
   #quests .news { color: #8fd18a; opacity: 0; transition: opacity .5s; margin-bottom: 4px; }
   #quests .news.shown { opacity: 1; }
+  /* Leave a lane for the run switch even when a new objective wraps. */
+  @media (orientation: landscape), (max-height: 600px) {
+    body.touch #quests {
+      left: 104px; max-width: min(320px, 42vw);
+      font-size: 18px; line-height: 1.1;
+    }
+    body.touch #quests div { margin-bottom: 4px; }
+  }
   body.talking #quests, body.title #quests { display: none; }
 `;
 const STAYS = 5200;   // milliseconds a word of news is left up
@@ -22,15 +31,13 @@ const STAYS = 5200;   // milliseconds a word of news is left up
 export function mountBoard(story: Story, facts: Record<string, string> = {}): { say(text: string): void; refresh(): void; remove(): void } {
   const style = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: STYLE }));
   const root = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'quests' }));
-  const list = root.appendChild(document.createElement('section'));
+  const list = root.appendChild(Object.assign(document.createElement('section'), { className: 'objectives' }));
   const news = root.appendChild(document.createElement('section'));
 
   const draw = () => {
-    list.replaceChildren(...story.current.map(({ quest, step }) => {
+    list.replaceChildren(...story.objectives.map(({ name, text }) => {
       const item = document.createElement('div');
-      // A step that waits on several things says how many of them are done.
-      const tally = step.all ? ` (${story.count(step)} de ${step.all.length})` : '';
-      item.append(Object.assign(document.createElement('b'), { textContent: quest.name }), step.says + tally);
+      item.append(Object.assign(document.createElement('b'), { textContent: name }), text);
       return item;
     }));
   };

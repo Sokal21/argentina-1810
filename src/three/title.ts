@@ -43,7 +43,7 @@ export class TitleCabildo {
   private readonly lights: { light: THREE.PointLight; strength: number; beat: number }[] = [];
   private loaded = false;
 
-  constructor(private readonly width: number, private readonly height: number) {
+  constructor(private readonly width: number, private readonly height: number, private readonly cacheClouds = false) {
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: false });
     this.renderer.setPixelRatio(1);
     // Room for the bigger of the two pictures; each is drawn into its lower left corner.
@@ -61,6 +61,9 @@ export class TitleCabildo {
     const moon = new THREE.DirectionalLight(MOON.colour, MOON.strength);
     moon.position.set(-400, 700, 600);
     moon.castShadow = true;
+    // The building and moon never move. The animated gallery lights cast no shadows.
+    moon.shadow.autoUpdate = false;
+    moon.shadow.needsUpdate = true;
     moon.shadow.mapSize.set(1024, 1024);
     Object.assign(moon.shadow.camera, { left: -600, right: 600, top: 600, bottom: -600, near: 1, far: 3000 });
     this.scene.add(moon, this.building);
@@ -117,6 +120,11 @@ export class TitleCabildo {
     this.skyCamera.updateProjectionMatrix();
   }
 
+  dispose(): void {
+    this.sky.dispose();
+    this.renderer.dispose();
+  }
+
   /** Draws it at a moment (seconds); nothing until the model has loaded, so the painted one shows. */
   render(t: number): void {
     if (!this.loaded) return;
@@ -124,7 +132,7 @@ export class TitleCabildo {
     for (const { light, strength, beat } of this.lights) light.intensity = strength * (0.82 + 0.12 * Math.sin(t * 7.3 + beat) + 0.06 * Math.sin(t * 13.1 + beat * 2));
     // Into a corner of the renderer's canvas, at the sky's own size (its foot at the canvas's foot).
     const { width: sw, height: sh } = this.skyCanvas;
-    this.sky.at(t, sw, sh);
+    this.sky.at(t, sw, sh, this.cacheClouds ? this.renderer : undefined, this.skyCamera);
     this.renderer.setViewport(0, 0, sw, sh);
     this.renderer.render(this.sky.scene, this.skyCamera);
     const all = this.renderer.domElement;

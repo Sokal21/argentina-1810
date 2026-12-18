@@ -106,6 +106,8 @@ const STYLE = `
   #sheet .ways .leave, #sheet .ways .turn { margin: 4px 0 0; }
   #sheet .turn { all: unset; cursor: pointer; padding: 8px 18px 9px; background: #2a2018; color: #e2c478; box-shadow: 0 0 0 2px #7a5a36, 0 0 0 4px #0a0807; font: 21px/1 'Jacquard 12', Georgia, serif; }
   body.touch #sheet .stat { min-height: 34px; align-items: center; }
+  body.touch #sheet .tabs { flex-wrap: wrap; gap: 0 8px; }
+  #sheet .mission { color: var(--accent); margin-top: 6px; }
   body.touch #sheet .tabs button { padding: 5px 0; }
 `;
 
@@ -168,10 +170,12 @@ export function mountSheet(game: Phaser.Game): void {
   const draw = () => {
     const s = scene();
     if (!s) return;
+    const objectives = s.tale?.objectives ?? [];
     const hero = s.playing, growth = s.growth, names = NAMES[hero], page = PAGES[hero];
     // As large as the window lets it be, in whole pixels of its own.
-    const fit = Math.min(innerWidth * 0.96 / page.w, (innerHeight - 40) * 0.96 / page.h);
-    const open2 = hero === 'inti' && fit < 2 ? fit : Math.floor(fit);
+    const landscapeTouch = touch.on && innerWidth >= innerHeight;
+    const fit = Math.min(innerWidth * 0.96 / page.w, (innerHeight - (landscapeTouch ? 60 : 40)) * 0.96 / page.h);
+    const open2 = (hero === 'inti' || landscapeTouch) && fit < 2 ? fit : Math.floor(fit);
     // Where the open book would be too small to read, on a screen held upright, one of its two
     // pages is shown at a time, through a window as wide as the page and a little of its edges.
     const single = open2 < 2 && innerHeight > innerWidth;
@@ -302,6 +306,12 @@ export function mountSheet(game: Phaser.Game): void {
           ...(pad.on ? [bumper('left')] : []), tabButton('bolsa', 'Bolsa'), tabButton('cuaderno', 'Cuaderno'),
           ...(pad.on ? [bumper('right')] : []), el('span', { className: 'gold' }, String(s.pack.gold), coin())),
         ...(tab === 'bolsa' ? bag() : [
+          ...(s.tale?.quests.length ? [
+            el('h2', {}, 'Misiones activas'),
+            ...(objectives.length ? objectives.map(({ name, text }) =>
+              el('div', {}, el('div', { className: 'mission' }, name), text)
+            ) : [el('div', { className: 'none' }, 'Sin misiones activas.')]),
+          ] : []),
           ...list('Lleva', has.map(what => THINGS[what]?.name ?? NAMED[what] ?? what), 'Nada todavía.'),
           ...list('Sabe', knows.map(told), 'Nada todavía.'),
           // How he is seen, once the story has anyone to see him.
@@ -345,6 +355,10 @@ export function mountSheet(game: Phaser.Game): void {
     open = !open;
     said = '';
     picked = undefined;
+    if (open && touch.on && s.tale?.current.length) {
+      leaf = 1;
+      tab = 'cuaderno';
+    }
     if (open) { game.scene.pause('game'); draw(); } else game.scene.resume('game');
     root.hidden = !open;
   };

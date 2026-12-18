@@ -10,7 +10,8 @@ const sustained = process.argv.includes('--sustained');
 const windOnly = process.argv.includes('--wind-only');
 const live = process.argv.includes('--live');
 const combat = live || process.argv.includes('--combat');
-const lights = process.argv.includes('--lights');
+const darkLights = process.argv.includes('--dark-lights');
+const lights = darkLights || process.argv.includes('--lights');
 const splitPost = process.argv.includes('--split-post');
 const odd = process.argv.includes('--odd');
 const post = process.argv.includes('--post');
@@ -31,7 +32,7 @@ if (lights) {
       name: 'profile-lighting',
       transform(code, id) {
         if (id.endsWith('/src/three/pixels.ts'))
-          return code + '\nObject.assign(window, { lightingChunks: THREE.ShaderChunk });';
+          return code + '\nObject.assign(window, { lightingChunks: THREE.ShaderChunk, toon: THREE.ShaderLib.toon });';
       },
     }],
   });
@@ -47,7 +48,8 @@ try {
     args: ['--enable-gpu', '--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync'],
   });
   for (const hero of ['inti', 'cabral']) {
-    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: darkLights ? { width: 755, height: 360 } : { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    if (darkLights) await page.addInitScript(() => localStorage.setItem('1810.calidad', '4'));
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(server.resolvedUrls.local[0] + '?jugar=' + hero, { waitUntil: 'domcontentloaded' });
@@ -65,7 +67,7 @@ try {
       { timeout: 60000 },
     );
     const data = await page.evaluate(
-      async ({ visual, compare, reverse, skins, solar, trees, passes, post, odd, splitPost, lights, combat, live, windOnly, sustained }) => {
+      async ({ visual, compare, reverse, skins, solar, trees, passes, post, odd, splitPost, lights, darkLights, combat, live, windOnly, sustained }) => {
         const game = window.game1810,
           world = game.scene.getScene('game').three,
           view = world.view;
@@ -243,10 +245,28 @@ try {
           toggles.length = 0;
           const chunks = window.lightingChunks;
           if (!chunks) throw Error('Missing lighting benchmark hook');
-          const baseline = chunks.lights_toon_pars_fragment;
-          const start = baseline.indexOf('  vec3 halfDir =');
-          if (start < 0) throw Error('Missing lighting baseline');
-          const optimized = baseline.slice(0, start) + `  // Sheen needs strength >= 0.18 and glint is only read above 0.25.
+          if (darkLights) {
+            const toon = window.toon;
+            const optimized = toon.fragmentShader;
+            const baseline = optimized.replace(/if \(pointLight.color != vec3\(0.0\)\) \{([\s\S]*?RE_Direct\( directLight,[^;]+;)\s*\}/, '$1');
+            if (optimized === baseline) throw Error('Missing dark light guard');
+            const keys = new Map();
+            view.scene.traverse(o => {
+              const m = o.material;
+              if (m?.isMeshToonMaterial) keys.set(m, m.customProgramCacheKey());
+            });
+            toggles.push(on => {
+              toon.fragmentShader = on ? optimized : baseline;
+              for (const [m, key] of keys) {
+                m.customProgramCacheKey = () => key + (on ? ':skipOff' : ':all');
+                m.needsUpdate = true;
+              }
+            });
+          } else {
+            const baseline = chunks.lights_toon_pars_fragment;
+            const start = baseline.indexOf('  vec3 halfDir =');
+            if (start < 0) throw Error('Missing lighting baseline');
+            const optimized = baseline.slice(0, start) + `  // Sheen needs strength >= 0.18 and glint is only read above 0.25.
   // Keep the diffuse gradient outside the branch for screen derivatives.
   if (strength >= 0.18 && facing >= 0.05) {
     vec3 halfDir = normalize(directLight.direction + geometryViewDir);
@@ -255,20 +275,21 @@ try {
     glint = max(glint, strength * step(0.94, specular));
   }
 ` + baseline.slice(baseline.indexOf('#endif', start));
-          const materials = new Set();
-          view.scene.traverse(o => {
-            if (o.material?.defines?.FIGURE) materials.add(o.material);
-          });
-          meta.figures = materials.size;
-          if (!materials.size) throw Error('Missing figure materials');
-          const keys = new Map([...materials].map(m => [m, m.customProgramCacheKey()]));
-          toggles.push(on => {
-            chunks.lights_toon_pars_fragment = on ? optimized : baseline;
-            for (const m of materials) {
-              m.customProgramCacheKey = () => keys.get(m) + (on ? ':fast' : ':original');
-              m.needsUpdate = true;
-            }
-          });
+            const materials = new Set();
+            view.scene.traverse(o => {
+              if (o.material?.defines?.FIGURE) materials.add(o.material);
+            });
+            meta.figures = materials.size;
+            if (!materials.size) throw Error('Missing figure materials');
+            const keys = new Map([...materials].map(m => [m, m.customProgramCacheKey()]));
+            toggles.push(on => {
+              chunks.lights_toon_pars_fragment = on ? optimized : baseline;
+              for (const m of materials) {
+                m.customProgramCacheKey = () => keys.get(m) + (on ? ':fast' : ':original');
+                m.needsUpdate = true;
+              }
+            });
+          }
         }
         if (visual) {
           const origin = view.sun.target.position.clone(),
@@ -341,15 +362,20 @@ try {
                 }
               }
               const b = render(true);
-              let changed = 0;
+              let changed = 0, maxDelta = 0;
               a.pixels.forEach((p, i) => {
-                if (p !== b.pixels[i]) changed++;
+                if (p !== b.pixels[i]) {
+                  changed++;
+                  for (const shift of [0, 8, 16, 24]) {
+                    maxDelta = Math.max(maxDelta, Math.abs(((p >>> shift) & 255) - ((b.pixels[i] >>> shift) & 255)));
+                  }
+                }
               });
               pairs.push({
                 zoom,
                 x,
                 z,
-                changed,
+                changed, maxDelta,
                 ...((post || combat) && { variants, bloom: view.glow.enabled, fury: view.fury }),
                 ...(lights && { sun: view.sun.intensity, lamps: view.look.lamps, fury: view.fury }),
                 calls: [a.calls, b.calls],
@@ -493,15 +519,18 @@ try {
         renderer.renderBufferDirect = direct;
         return { ...meta, groups, results };
       },
-      { visual, compare, reverse, skins, solar, trees, passes, post, odd, splitPost, lights, combat, live, windOnly, sustained },
+      { visual, compare, reverse, skins, solar, trees, passes, post, odd, splitPost, lights, darkLights, combat, live, windOnly, sustained },
     );
     console.log(JSON.stringify({ hero, browser: browser.version(), ...data }));
     assert.deepEqual(errors, []);
-    assert.equal(data.level, 0);
+    assert.equal(data.level, darkLights ? 4 : 0);
     if (visual) {
       if (!combat && !lights && !post && !solar && !skins && hero === 'inti') assert.ok(data.batches > 0);
       for (const p of data.pairs) {
-        assert.equal(p.changed, 0);
+        if (darkLights) {
+          // Mobile shader branching can round an 8-bit channel by one unit.
+          assert.ok(p.maxDelta <= 1 && p.changed <= data.world[0] * data.world[1] / 10000);
+        } else assert.equal(p.changed, 0);
         if (post || combat) for (const count of Object.values(p.variants)) assert.equal(count, 0);
       }
     }

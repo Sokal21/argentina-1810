@@ -1,3 +1,4 @@
+import { skipDarkLights } from './pointLights';
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
@@ -18,6 +19,12 @@ import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
  * output goes nowhere, as GLSL ES 3.0 says.
  */
 function writeNormals(): void {
+  if (import.meta.env.MODE === 'mobile' || import.meta.env.MODE === 'lighting-profile') {
+    const toon = THREE.ShaderLib.toon;
+    toon.fragmentShader = toon.fragmentShader.replace(
+      '#include <lights_fragment_begin>', skipDarkLights(THREE.ShaderChunk.lights_fragment_begin),
+    );
+  }
   const declare = 'layout(location = 1) out highp vec4 gNormal;\n';
   // The lit materials (toon, lambert, basic and the rest of that family): their shaders include
   // these chunks, the first at the top, the second last in main; and normal_fragment_begin, which

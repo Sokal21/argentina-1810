@@ -296,9 +296,13 @@ export function finishing(): ShaderPass {
       }
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float noise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
+        // Add corner offsets as integers before hashing. On the A15 a float
+        // offset can be folded into the dot product, breaking shared edges.
+        ivec2 i = ivec2(floor(p));
+        vec2 f = fract(p);
         f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+        return mix(mix(hash(vec2(i)), hash(vec2(i + ivec2(1, 0))), f.x),
+                   mix(hash(vec2(i + ivec2(0, 1))), hash(vec2(i + ivec2(1, 1))), f.x), f.y);
       }
       float billows(vec2 p) {
         float sum = 0.0, strength = 0.5;

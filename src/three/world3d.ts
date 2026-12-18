@@ -289,14 +289,14 @@ export class World3D {
     // What its blast hurts, and the shake, are the 2D game's; here it is seen.
     this.grenades = new Grenades(this.view.camera);
     this.view.scene.add(this.grenades.group, this.throwing.group);
-    this.warm();
+    this.warm(!!map.round?.letters);
   }
 
   /**
    * Every effect once, far out of sight, and everything compiled: the first shot, blast, blow or
    * draught in play would otherwise have its materials compiled then, and freeze it.
    */
-  private warm(): void {
+  private warm(cuts: boolean): void {
     const away = { x: -20000, y: -20000 };
     this.grenades.warm(away);
     this.shots.warm(away);
@@ -305,7 +305,14 @@ export class World3D {
     this.impacts.spawn(ground(away.x, away.y, 40), ground(away.x + 10, away.y, 40));
     // About him wherever he is, so ended as soon as it is compiled.
     this.mendings.begin(0xffffff);
-    this.view.warm(() => this.royalists.warmup());
+    // Compile the first framed bar on the overlay, which renders directly to
+    // the screen. Leave it hidden until an enemy actually takes damage.
+    if (this.orbs) this.enemyLife('inti-foe0', null, 0, null);
+    this.view.warm(() => {
+      const sample = this.royalists.warmup() ?? new THREE.Group();
+      if (cuts) this.forest.warmCut(sample);
+      return sample;
+    });
     this.mendings.stop();
   }
 

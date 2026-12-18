@@ -30,6 +30,9 @@ function swayCrown(material: THREE.Material, wind: Wind): void {
 
 export class Arrayan {
   readonly group = new THREE.Group();
+  // Keep both point lights in the scene even when the tree is out of range.
+  // Changing the light count invalidates shaders for the whole forest and spells.
+  private readonly art = new THREE.Group();
   private readonly lit: THREE.MeshToonMaterial[] = [];
   private readonly rootLight = new THREE.PointLight('#38e4db', 0, 294, 0.55);
   private readonly flies = new THREE.BufferGeometry();
@@ -42,7 +45,7 @@ export class Arrayan {
     this.group.position.copy(ground(spot.x, spot.y, -4));
     // In front of the trunk, above the glowing steps.
     this.rootLight.position.set(0, 54, 164);
-    this.group.add(this.rootLight);
+    this.group.add(this.rootLight, this.moon, this.art);
     this.flies.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3));
     this.flies.setAttribute('color', new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3));
     const lights = new THREE.Points(this.flies, new THREE.PointsMaterial({
@@ -65,14 +68,17 @@ export class Arrayan {
         { ...spot, x: spot.x + 95, size: 3.8 },
       ]);
       leaves.position.copy(this.group.position).negate();
-      this.group.add(tree, lights, leaves, this.moon);
+      this.art.add(tree, lights, leaves);
       this.ready = true;
     });
   }
 
   update(dt: number, centre: Vec, rebirth = 1): void {
-    this.group.visible = Math.abs(centre.x - this.spot.x) < 1200 && Math.abs(centre.y - this.spot.y) < 850;
-    if (!this.group.visible) return;
+    this.art.visible = Math.abs(centre.x - this.spot.x) < 1200 && Math.abs(centre.y - this.spot.y) < 850;
+    if (!this.art.visible) {
+      this.rootLight.intensity = this.moon.intensity = 0;
+      return;
+    }
     this.time += dt;
     const t = this.time;
     const pulse = Math.sin(t * 1.65);

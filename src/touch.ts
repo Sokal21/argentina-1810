@@ -6,8 +6,7 @@ import type { GameScene } from './scenes/GameScene';
 // walk with, and under the right one a button for each thing the keyboard
 // does. A button that aims is pressed and dragged the way it should go, and
 // lets fly when it is let go; pressed and let go at once, it goes for whoever
-// of the enemy is nearest. The buttons are the squares of each hero's own
-// page, with the pictures of their HUD in them.
+// of the enemy is nearest. The round buttons use the hero's HUD icons.
 
 type Vec = { x: number; y: number };
 /** The buttons that can be dragged to aim. */
@@ -53,7 +52,7 @@ const STYLE = `
     position: absolute; left: -25px; top: -25px; width: 50px; height: 50px; box-sizing: border-box; border-radius: 50%;
     background: var(--accent); border: 3px solid #0a0807; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .25);
   }
-  /* The buttons: a square of the hero's own page each, lit while it is held. */
+  /* Keep the original frames for the page and pause buttons. */
   #pad button {
     all: unset; position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
     width: calc(22px * var(--u)); height: calc(22px * var(--u));
@@ -61,21 +60,36 @@ const STYLE = `
   }
   #pad button.held { background-position: 100% 0; transform: translate(0, 2px); }
   #pad button img { image-rendering: pixelated; pointer-events: none; width: calc(var(--w, 30) * 1.6px); }
+  #pad > button {
+    border-radius: 50%; background: radial-gradient(circle at 50% 35%, #382a20, #130e0b 75%);
+    border: 3px solid #130d09; box-shadow: inset 0 0 0 2px #d3ab67, inset 0 0 0 4px #654526;
+  }
+  #pad > .run, #pad > .dash {
+    background: radial-gradient(circle at 50% 30%, #f5e5bf, #c29b62);
+    box-shadow: inset 0 0 0 2px #81532c, inset 0 0 0 4px #f4d492;
+    gap: 0; padding-bottom: 5px;
+  }
+  #pad > button.held, #pad > .run.on { box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px #422b18; }
+  /* Clip only the square HUD art inside the 4px rim, leaving the flask count outside. */
+  #pad > button:not(.attack) img {
+    width: calc(100% - 8px); height: calc(100% - 8px); border-radius: 50%; object-fit: cover;
+  }
+  #pad > .flask b { right: 0; bottom: 0; background: #17100b; border-radius: 50%; min-width: 21px; text-align: center; }
   #pad button.off img, #pad button.off .glyph { filter: grayscale(1) brightness(.5); }
   #pad button.lit { animation: pad-lit .7s steps(2) infinite; }
   @keyframes pad-lit { 50% { filter: drop-shadow(0 0 6px var(--accent)) brightness(1.25); } }
   /* What is still cooling down has a shade over it, which lifts. */
-  #pad button i { position: absolute; left: 12%; right: 12%; top: 12%; height: calc(76% * var(--cool, 0)); background: rgba(12, 10, 8, .72); pointer-events: none; }
+  #pad button i { position: absolute; inset: 4px; border-radius: 50%; clip-path: inset(0 0 calc(100% - 100% * var(--cool, 0)) 0); background: rgba(12, 10, 8, .72); pointer-events: none; }
   #pad button b { position: absolute; right: 9px; bottom: 6px; font-weight: normal; color: #f0e3c4; text-shadow: 0 2px 0 #14110f, 0 0 4px #000; pointer-events: none; }
   #pad .glyph { font-size: 42px; line-height: .7; color: #2a1d12; pointer-events: none; }
   /* What a button without a picture does, written on it. */
-  #pad .dash { flex-direction: column; gap: 3px; }
+  #pad .dash { flex-direction: column; gap: 0; }
   #pad .dash small { font: 8px/1 'Silkscreen', ui-monospace, monospace; letter-spacing: .02em; color: #2a1d12; pointer-events: none; }
   /* The run switch, over the stick, where the left thumb is. */
-  #pad .run { left: 16px; bottom: calc(var(--hud) + 168px); }
-  #pad .run.on { background-position: 100% 0; filter: drop-shadow(0 0 6px var(--accent)); }
+  #pad .run { left: 16px; bottom: min(calc(var(--hud) + 168px), calc(100% - 138px)); }
+  #pad .run.on { filter: drop-shadow(0 0 6px var(--accent)); }
   #pad .run small { font: 8px/1 'Silkscreen', ui-monospace, monospace; color: #2a1d12; pointer-events: none; }
-  #pad .run { flex-direction: column; gap: 3px; }
+  #pad .run { flex-direction: column; gap: 0; }
   #pad .attack { right: 10px; bottom: calc(var(--hud) + 14px); --u: 4; }
   #pad .attack img { width: 48px; }
   #pad .dash { right: 106px; bottom: calc(var(--hud) + 14px); }
@@ -106,6 +120,8 @@ const STYLE = `
     #pad { --low: 10px; }
     #pad .field { height: 70%; width: 40%; }
     #pad .base { bottom: 86px; left: 96px; }
+    /* Anchor run to the stick, leaving the support link its own row. */
+    #pad .run { bottom: min(158px, calc(100% - 138px)); left: 24px; }
     #pad .attack, #pad .dash { bottom: var(--low); }
     #pad .first { bottom: calc(var(--low) + 74px); }
     #pad .second { bottom: calc(var(--low) + 96px); }

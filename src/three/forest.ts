@@ -136,6 +136,11 @@ export class Forest3D {
   private readonly chip = new THREE.BoxGeometry(3, 1.4, 2);
   private falling: { tree: Tree; delay: number; axis: THREE.Vector3; pivot: THREE.Vector3; chips: THREE.Mesh[] }[] = [];
 
+  /** A detached mesh for compilation only. Wood and bark use the same shader. */
+  warmCut(sample: THREE.Group): void {
+    sample.add(new THREE.Mesh(this.chip, this.wood));
+  }
+
   cut(exit: { x: number; y: number }): void {
     this.resetCut();
     if (!this.dust) {

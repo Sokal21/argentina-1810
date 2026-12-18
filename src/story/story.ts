@@ -93,6 +93,14 @@ export class Story {
     });
   }
 
+  /** The board and notebook show the same progress, including partial objectives. */
+  get objectives() {
+    return this.current.map(({ quest, step }) => ({
+      name: quest.name,
+      text: step.says + (step.all ? ` (${this.count(step)} de ${step.all.length})` : ''),
+    }));
+  }
+
   // Whether a step is done by what has happened so far.
   private met(step: Step): boolean {
     return !!step.when?.some(w => this.seen.has(w)) || (!!step.all?.length && step.all.every(a => this.seen.has(a)));
