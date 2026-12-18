@@ -202,7 +202,7 @@ export function mountTouch(game: Phaser.Game): void {
     push(e);
   });
   field.addEventListener('pointermove', e => { if (e.pointerId === thumb) push(e); });
-  for (const over of ['pointerup', 'pointercancel'] as const) field.addEventListener(over, e => { if (e.pointerId === thumb) rest(); });
+  for (const over of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) field.addEventListener(over, e => { if (e.pointerId === thumb) rest(); });
 
   // A button: what pressing it and letting it go do, and whether dragging it aims.
   const held = new Set<() => void>();
@@ -235,7 +235,7 @@ export function mountTouch(game: Phaser.Game): void {
       // Once it has been dragged it stays an aim, even brought back to the middle.
       if (far >= SLACK || touch.drag?.by === aims) touch.drag = { by: aims, x, y };
     });
-    for (const over of ['pointerup', 'pointercancel'] as const) b.addEventListener(over, e => { if (e.pointerId === finger) release(); });
+    for (const over of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(over, e => { if (e.pointerId === finger) release(); });
     return b;
   };
   const picture = () => document.createElement('img');
@@ -305,6 +305,7 @@ export function mountTouch(game: Phaser.Game): void {
     if (points.textContent !== owed) points.textContent = owed;
   });
   addEventListener('blur', letGo);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
 }
 
 /** How tall the HUD stands at the foot of the screen, in the page's own pixels: the buttons sit over it. */

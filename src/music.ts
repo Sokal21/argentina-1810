@@ -44,8 +44,17 @@ function fadeOut(p: HTMLAudioElement): void {
   requestAnimationFrame(step);
 }
 
+let suspended = false;
+
+export function suspendMusic(hidden: boolean): void {
+  suspended = hidden;
+  if (hidden) {
+    for (const p of players.values()) p.pause();
+  } else start();
+}
+
 function start(): void {
-  if (!current) return;
+  if (!current || suspended) return;
   const p = player(current);
   p.volume = level();
   if (!p.paused) return;

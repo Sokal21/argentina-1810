@@ -10,7 +10,7 @@ import { TitleScene } from './scenes/TitleScene';
 import { key, mountTouch, touch } from './touch';
 import { mountPad, pad } from './pad';
 import { forget } from './save';
-import { music, nowPlaying, setMusic } from './music';
+import { music, nowPlaying, setMusic, suspendMusic } from './music';
 import { mountSupport } from './support';
 import { View } from './three/view';
 
@@ -100,7 +100,15 @@ visualViewport?.addEventListener('resize', fit);
 // frames a second, which is steadier than sixty that stumble. The step is kept for next time; the
 // pause menu's button goes round the steps.
 const FLUID = 45, WATCHED = 6;
-const NAMES = STEPS.map(s => s.name);
+const playingCabral = () => (game.scene.getScene('game') as GameScene | null)?.playing === 'cabral';
+const qualityName = () => {
+  const step = STEPS[quality];
+  if (step.economy !== 3 || !playingCabral()) return step.name;
+  return step.fps ? 'liviana, con sombras, 30 FPS' : 'liviana, con sombras';
+};
+// Cabral keeps the sun, so the uncapped third economy duplicates the second.
+// Still accept saved level 3 from previous installs.
+const nextQuality = () => quality === 2 && playingCabral() ? LOWEST : (quality + 1) % STEPS.length;
 const limit = (fps: number) => {
   const loop = game.loop;
   if (loop.fpsLimit === fps) return;
@@ -118,7 +126,7 @@ const setQuality = (level: number) => {
   View.economise(STEPS[level].economy);
   limit(STEPS[level].fps);
   const shownAs = document.getElementById('quality');
-  if (shownAs) shownAs.textContent = `Calidad: ${NAMES[level]}`;
+  if (shownAs) shownAs.textContent = `Calidad: ${qualityName()}`;
 };
 View.economise(STEPS[quality].economy);
 const rates: number[] = [];
@@ -132,7 +140,7 @@ setInterval(() => {
   if (rates.length > WATCHED) rates.shift();
   if (rates.length === WATCHED && rates.reduce((a, b) => a + b, 0) / WATCHED < FLUID) {
     rates.length = 0;
-    setQuality(quality + 1);
+    setQuality(nextQuality());
   }
 }, 1000);
 
@@ -172,7 +180,7 @@ const pause = document.getElementById('pause')!;
 let paused = false;
 // What the game asked less of the phone is shown in the pause menu, and touched it goes back to the best.
 const qualityButton = document.getElementById('quality')!;
-qualityButton.addEventListener('click', () => { setQuality((quality + 1) % STEPS.length); });
+qualityButton.addEventListener('click', () => { setQuality(nextQuality()); });
 
 // The music: how loud, and silenced or not, kept for next time.
 const mute = document.getElementById('mute')!, volume = document.getElementById('volume') as HTMLInputElement, volumeShown = document.getElementById('volume-shown')!;
@@ -235,13 +243,38 @@ const togglePause = () => {
   document.getElementById('padmap')!.hidden = !pad.on || touch.on;
   // Each hero's own buttons.
   if (game.scene.isActive('game')) pause.dataset.hero = (game.scene.getScene('game') as GameScene).playing;
-  qualityButton.textContent = `Calidad: ${NAMES[quality]}`;
+  qualityButton.textContent = `Calidad: ${qualityName()}`;
   again.classList.remove('sure');
   again.textContent = 'Empezar de nuevo';
   if (paused) game.scene.pause('game');
   else game.scene.resume('game');
   pause.hidden = !paused;
+  if (paused && touch.on) pause.querySelector('.panel')!.scrollTop = 0;
 };
+
+// Returning from another app should never drop the player straight into combat.
+document.addEventListener('visibilitychange', () => {
+  if (!touch.on) return;
+  suspendMusic(document.hidden);
+  if (document.hidden && !paused) togglePause();
+});
+
+// Android falls back to the system action outside the game.
+addEventListener('1810-back', event => {
+  const leave = document.querySelector<HTMLElement>(
+    '#sheet:not([hidden]) .leave, #shop:not([hidden]) .leave, #dialog:not([hidden]) #dialog-leave',
+  );
+  if (leave) {
+    event.preventDefault();
+    leave.click();
+  } else if (document.querySelector('video[data-opening]')) {
+    event.preventDefault();
+    key('Escape');
+  } else if (paused || game.scene.isActive('game') || game.scene.isPaused('game')) {
+    event.preventDefault();
+    togglePause();
+  }
+});
 
 addEventListener('keydown', e => {
   // Typing to someone is not pressing the game's keys.

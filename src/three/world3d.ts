@@ -182,7 +182,8 @@ export class World3D {
     this.calling = hero === 'inti' ? new Calling3D() : null;
     // Each beat of her kultrún a tremor, growing toward the nahuel's coming.
     if (this.calling) this.calling.felt = beat => this.view.jolt(0.12, beat);
-    this.view = new View(parent);
+    // Cabral's low-end preset keeps the sun and its 1024px map even at 30 fps.
+    this.view = new View(parent, hero === 'cabral');
     // The look's panel, while developing: L, since P shows the game's collision boxes.
     if (import.meta.env.DEV) mountPanel(this.view, { key: 'KeyL', hidden: true });
     const country = raiseCountry(map);

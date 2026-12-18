@@ -115,7 +115,7 @@ export class View {
   private cols = 1;
   private rows = 1;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, private readonly keepSunShadows = false) {
     this.renderer.setPixelRatio(1);
     // A house is cut open to be seen within (house.ts).
     this.renderer.localClippingEnabled = true;
@@ -180,7 +180,7 @@ export class View {
     this.pixels.depthEdgeStrength = look.outlines;
     this.sun.color.set(look.sunColour);
     this.sun.intensity = look.sunStrength;
-    this.sun.castShadow = look.shadows && economy.shadows;
+    this.sun.castShadow = look.shadows && (economy.shadows || this.keepSunShadows);
     // The map is made again at its new size the next time the shadows are drawn.
     if (this.sun.shadow.mapSize.x !== economy.shadowMap) {
       this.sun.shadow.mapSize.setScalar(economy.shadowMap);

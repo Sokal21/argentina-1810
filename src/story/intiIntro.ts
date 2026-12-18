@@ -9,6 +9,7 @@ export function showIntiIntro(path: keyof typeof OPENINGS, curtain: HTMLElement,
   const art = 'historia/inti/' + file;
   const video = document.createElement('video');
   video.muted = true;
+  video.dataset.opening = path;
   video.playsInline = true;
   video.poster = art + '.png';
   video.src = art + '-intro.mp4';

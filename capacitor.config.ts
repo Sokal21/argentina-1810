@@ -5,6 +5,7 @@ const config: CapacitorConfig = {
   appName: '1810 Argentina',
   webDir: '.tmp/mobile',
   ios: { contentInset: 'always' },
+  plugins: { SystemBars: { hidden: true } },
   backgroundColor: '#14110f',
 };
 
