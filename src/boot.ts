@@ -22,7 +22,10 @@ async function boot() {
       if (!text || text.length > 512) return;
       const details = document.createElement('details');
       const title = document.createElement('summary');
-      title.textContent = 'Novedades';
+      title.textContent = 'Novedades de la Patria';
+      details.addEventListener('toggle', () => {
+        title.textContent = details.open ? 'Ocultar novedades' : 'Novedades de la Patria';
+      });
       details.append(title, text);
       document.getElementById('update-note')!.append(details);
     }).catch(() => {});

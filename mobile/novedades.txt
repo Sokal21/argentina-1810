@@ -1,1 +1,1 @@
-Ahora las habilidades y sus gráficos se actualizan juntos al abrir el juego.
+¡Gracias por probar 1810! Al abrir el juego con conexión, vas a recibir las novedades de la beta. Podés volver a leerlas desde Pausa.
