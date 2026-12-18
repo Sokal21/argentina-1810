@@ -11,13 +11,14 @@
     "mobile:sync": "pnpm build:mobile && cap sync",
     "preview": "vite preview",
     "test": "vitest run",
-    "mobile:publish": "node tools/publishMobile.mjs",
+    "mobile:publish:legacy": "node tools/publishMobile.mjs",
     "mobile:beta": "VITE_UPDATE_CHANNEL=beta pnpm mobile:sync"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
     "@capacitor/core": "^8.7.1",
     "@capacitor/ios": "^8.7.1",
+    "@capgo/capacitor-updater": "8.54.5",
     "@sentry/browser": "10.76.2",
     "@sentry/capacitor": "4.6.0",
     "phaser": "3.90.0",

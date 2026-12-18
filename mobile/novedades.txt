@@ -1,1 +1,1 @@
-La primera posta · Actualización recibida desde la CDN.
+Ahora las habilidades y sus gráficos se actualizan juntos al abrir el juego.

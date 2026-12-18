@@ -17,6 +17,9 @@ importers:
       '@capacitor/ios':
         specifier: ^8.7.1
         version: 8.7.1(@capacitor/core@8.7.1)
+      '@capgo/capacitor-updater':
+        specifier: 8.54.5
+        version: 8.54.5(@capacitor/core@8.7.1)
       '@sentry/browser':
         specifier: 10.76.2
         version: 10.76.2
@@ -80,6 +83,11 @@ packages:
     resolution: {integrity: sha512-FQD0pshjQnU9KsysiGEdn9hkllna41SPTMCiX3Dj/9fN7mqOzPz+eJiQuukej/7mfJQAGVgMa9QDTfWlnhZ85w==}
     peerDependencies:
       '@capacitor/core': ^8.7.0
+
+  '@capgo/capacitor-updater@8.54.5':
+    resolution: {integrity: sha512-XtX9ZQ9N/uXWf7ZvJHuvpLUy6DBaFjC4jw6o4v34tBM76bjCrdYWNUnUp00v8qWEDoEw8acvSB9o8UnPYKqAQA==}
+    peerDependencies:
+      '@capacitor/core': ^8.0.0
 
   '@cloudflare/kv-asset-handler@0.5.1':
     resolution: {integrity: sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww==}
@@ -1701,6 +1709,10 @@ snapshots:
       tslib: 2.9.1
 
   '@capacitor/ios@8.7.1(@capacitor/core@8.7.1)':
+    dependencies:
+      '@capacitor/core': 8.7.1
+
+  '@capgo/capacitor-updater@8.54.5(@capacitor/core@8.7.1)':
     dependencies:
       '@capacitor/core': 8.7.1
 

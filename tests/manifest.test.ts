@@ -28,3 +28,23 @@ it('rejects signed scripts, traversal, duplicates and oversized replacements', a
     await expect(verify(await signed({ files }), 'beta', jwk)).rejects.toThrow();
   }
 });
+
+import { gameManifest } from '../src/gameManifest';
+import game from '../mobile/game.json';
+import { readFileSync } from 'node:fs';
+
+it('authenticates an entire Android build for one native version', async () => {
+  const files = ['index.html', 'assets/game.js', 'hero.png'].map(path => ({ ...item, path }));
+  const release = { ...game, schema: 2, build: 'test', files };
+  const raw = await signed(release);
+  expect((await gameManifest(raw, game.native, jwk)).files).toEqual(files);
+  await expect(gameManifest(raw, '0.0.1', jwk)).rejects.toThrow();
+  await expect(gameManifest(raw.replace('hero', 'fake'), game.native, jwk)).rejects.toThrow();
+  for (const bad of [files.slice(1), [files[0]], [...files, files[1]], [...files, { ...item, path: '../x.js' }]]) {
+    await expect(gameManifest(await signed({ ...release, files: bad }), game.native, jwk)).rejects.toThrow();
+  }
+});
+
+if (process.env.CHECK_GAME_SITE) it('accepts the actual signed build before deployment', async () => {
+  await gameManifest(readFileSync('.tmp/game-site/manifest.json', 'utf8'), game.native);
+});

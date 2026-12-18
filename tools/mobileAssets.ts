@@ -21,6 +21,7 @@ export function mobileAssets(): Plugin {
     apply: 'build',
     writeBundle({ dir }) {
       if (!dir) throw new Error('Expected a mobile output directory');
+      cpSync('mobile/novedades.txt', resolve(dir, 'novedades.txt'));
       const root = resolve('assets');
       cpSync(root, dir, {
         recursive: true,
