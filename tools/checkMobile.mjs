@@ -26,6 +26,41 @@ try {
       return [sun.castShadow, sun.shadow.mapSize.x];
     });
     assert.deepEqual(shadow, [hero === 'cabral', 1024]);
+    // Real concurrent pointers: walk right, aim the first power left and attack upwards.
+    const session = await page.context().newCDPSession(page);
+    const send = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const finger = async (name, id) => {
+      const box = await page.locator('#pad .' + name).boundingBox();
+      return { id, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const move = { id: 1, x: 110, y: height - 60 };
+    const first = await finger('first', 2), attack = await finger('attack', 3);
+    await send('touchStart', move, first, attack);
+    await send('touchMove', { ...move, x: move.x + 52 }, { ...first, x: first.x - 60 }, { ...attack, y: attack.y - 60 });
+    const result = await page.evaluate(() => {
+      const scene = window.game1810.scene.getScene('game');
+      const input = scene.byTouch({ attack: true });
+      return [input.move?.x, input.aim?.y, scene.pointing(100).x - scene.machi.x];
+    });
+    assert.deepEqual(result, [1, -1, -100]);
+    await page.waitForFunction(() => {
+      const scene = window.game1810.scene.getScene('game');
+      return scene.playing === 'inti' ? !!scene.abilities.aim : scene.armWas.musket;
+    });
+    await send('touchCancel');
+    await page.waitForFunction(() => !document.querySelector('#pad .held'));
+    await page.waitForFunction(() => !window.game1810.scene.getScene('game').keys.aiming);
+    await page.waitForFunction(() => {
+      const scene = window.game1810.scene.getScene('game');
+      return !scene.abilities.aim && !scene.armWas.musket;
+    });
+    assert.equal(await page.evaluate(() => {
+      const scene = window.game1810.scene.getScene('game');
+      return !!(scene.loosing || scene.abilities.waits.strike);
+    }), false);
+    const dash = await finger('dash', 4);
+    await send('touchStart', move, dash);
+    await send('touchEnd');
     await page.tap('#pad .page');
     await visible('#sheet');
     await page.waitForSelector('#pad[hidden]', { state: 'attached' });

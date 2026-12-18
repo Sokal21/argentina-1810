@@ -2014,7 +2014,8 @@ export class GameScene extends Phaser.Scene {
     // By touch there is no trigger to pull: letting the button go lets it fly, and it is kept up until it has.
     if (touch.on) {
       for (const arm of ['musket', 'grenade'] as Arm[]) {
-        if (this.armWas[arm] && !held[arm] && !this.loosing && this.skill(arm).ready) { this.loosing = arm; this.loosingFor = LOOSE; this.trigger = true; }
+        const cancelled = this.hero === 'cabral' && touch.cancelled.delete(arm === 'musket' ? 'first' : 'second');
+        if (!cancelled && this.armWas[arm] && !held[arm] && !this.loosing && this.skill(arm).ready) { this.loosing = arm; this.loosingFor = LOOSE; this.trigger = true; }
         this.armWas[arm] = held[arm];
       }
       if (this.loosing && (this.loosingFor -= dt) <= 0) this.loosing = null;
@@ -2025,10 +2026,12 @@ export class GameScene extends Phaser.Scene {
       : held.musket ? 'musket' : held.grenade ? 'grenade' : null;
     if (want && !this.machi.isDashing) {
       // With the gamepad the musket aims as far as its ball carries, where its line ends.
-      const pointer = pad.on && want === 'grenade' && this.padAim ? this.pointed = { x: this.machi.x + this.padAim.x, y: this.machi.y + this.padAim.y }
-        : this.pointing(want === 'musket' ? (pad.on ? BALL.range : MUSKET_AIMS) : GRENADE.range, want === 'grenade' ? PAD_THROW : 1);
+      const ground = pad.on && want === 'grenade' && this.padAim ? this.pointed = { x: this.machi.x + this.padAim.x, y: this.machi.y + this.padAim.y }
+        : this.pointing(want === 'musket' ? (pad.on ? BALL.range : MUSKET_AIMS) : GRENADE.range, want === 'grenade' ? PAD_THROW : 1, want === 'grenade' ? 'second' : 'first');
       // A ball flies at the height of the barrel: by touch or the gamepad it is pointed along the ground, and goes level.
-      if ((touch.on || pad.on) && want === 'musket') pointer.y -= MUSKET.height;
+      // The ground target survives release. Never subtract barrel height from it twice.
+      const pointer = (touch.on || pad.on) && want === 'musket'
+        ? { x: ground.x, y: ground.y - MUSKET.height } : ground;
       this.machi.shoulder(pointer, want);
       this.shotAt = pointer;
       if (this.trigger && this.skill(want).ready && this.fury.spend(ARMS[want].cost)) {
@@ -2258,7 +2261,8 @@ export class GameScene extends Phaser.Scene {
     const his = this.hero === 'cabral' && standing && !this.wrath.active;
     this.useArms(dt, { musket: his && pressed.strike, grenade: his && pressed.second });
     const at = { x: this.machi.x, y: this.machi.y };
-    const confirm = pad.on && this.hero === 'inti' ? this.strikeConfirm : undefined;
+    const confirm = pad.on && this.hero === 'inti' ? this.strikeConfirm
+      : touch.on && this.hero === 'inti' && touch.cancelled.delete('first') ? false : undefined;
     this.strikeConfirm = false;
     const regenScale = this.hero === 'inti' && this.foes.some(foe => foe.alive)
       ? this.bonus('flow') : 0;
@@ -3063,13 +3067,13 @@ export class GameScene extends Phaser.Scene {
   // By touch: the stick walks at any angle, and an attack goes where its button is dragged,
   // or else at whoever of the enemy is nearest, or else the way the hero is walking.
   private byTouch(input: MachiInput): MachiInput {
-    const { stick, drag } = touch;
+    const { stick, drags } = touch;
     // The stick is pushed the way the hero should be seen to go; the ground is foreshortened.
     const along = (v: Vec): Vec => { const far = Math.hypot(v.x, v.y / ISO_Y) || 1; return { x: v.x / far, y: v.y / ISO_Y / far }; };
     if (stick) { input.move = along(stick); this.heading = input.move; }
     if (!input.attack) return input;
     const from = { x: this.machi.x, y: this.machi.y - CHEST };
-    if (drag?.by === 'attack') { input.aim = along(drag); return input; }
+    if (drags.attack) { input.aim = along(drags.attack); return input; }
     const foe = this.nearest(this.hero === 'inti' ? BOLT_RANGE : SABRE_SEEKS);
     if (foe) {
       const at = { x: foe.body.x, y: foe.body.y };
@@ -3173,7 +3177,7 @@ export class GameScene extends Phaser.Scene {
    * as far as the button held is dragged, out to `reach` when dragged all the way; held and not
    * dragged, it is whoever of the enemy is nearest within that reach, or a little way ahead.
    */
-  private pointing(reach: number, ahead = 1): Vec {
+  private pointing(reach: number, ahead = 1, button: 'first' | 'second' = 'first'): Vec {
     // With the gamepad, straight ahead: as far as it reaches, or the share of that asked for.
     // Locked on, at whom he is locked onto.
     if (pad.on && this.locked && this.hero === 'cabral') return this.pointed = { ...this.locked.ground };
@@ -3182,8 +3186,8 @@ export class GameScene extends Phaser.Scene {
       return this.pointed = { x: at.x + this.heading.x * far, y: at.y + this.heading.y * far * ISO_Y };
     }
     if (!touch.on) return this.underMouse();
-    const { drag } = touch, at = this.machi;
-    if (drag && drag.by !== 'attack') return this.pointed = { x: at.x + drag.x * reach, y: at.y + drag.y * reach * ISO_Y };
+    const drag = touch.drags[button], at = this.machi;
+    if (drag) return this.pointed = { x: at.x + drag.x * reach, y: at.y + drag.y * reach * ISO_Y };
     // Let go: it goes where it was last pointed.
     if (this.loosing || !this.keys.aiming) return this.pointed;
     const foe = this.nearest(reach);

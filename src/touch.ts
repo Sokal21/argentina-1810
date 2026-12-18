@@ -19,7 +19,9 @@ export const touch = {
   /** Which way the stick is pushed, as seen on screen, and how far: up to 1 long. Null at rest. */
   stick: null as Vec | null,
   /** A button being dragged to aim, and how far from where it was pressed: up to 1 long. */
-  drag: null as { by: Aimed; x: number; y: number } | null,
+  drags: {} as Partial<Record<Aimed, Vec>>,
+  // A system interruption must not count as releasing a charged ability.
+  cancelled: new Set<Aimed>(),
   /** Running, by touch: the run button is a switch, touched once to run and again to walk. */
   run: false,
 };
@@ -209,17 +211,21 @@ export function mountTouch(game: Phaser.Game): void {
   const button = (className: string, down: () => void, up?: () => void, aims?: Aimed, ...kids: Node[]) => {
     const b = el('button', className, ...kids);
     let finger: number | null = null, from = { x: 0, y: 0 };
-    const release = () => {
+    const release = (cancelled = true) => {
       if (finger === null) return;
       finger = null;
       held.delete(release);
       b.classList.remove('held');
       up?.();
-      if (aims && touch.drag?.by === aims) touch.drag = null;
+      if (aims) {
+        delete touch.drags[aims];
+        if (cancelled) touch.cancelled.add(aims);
+      }
     };
     b.addEventListener('pointerdown', e => {
       if (finger !== null) return;
       e.preventDefault();
+      if (aims) touch.cancelled.delete(aims);
       finger = e.pointerId;
       b.setPointerCapture(e.pointerId);
       from = { x: e.clientX, y: e.clientY };
@@ -233,9 +239,9 @@ export function mountTouch(game: Phaser.Game): void {
       const far = Math.hypot(x, y);
       if (far > 1) { x /= far; y /= far; }
       // Once it has been dragged it stays an aim, even brought back to the middle.
-      if (far >= SLACK || touch.drag?.by === aims) touch.drag = { by: aims, x, y };
+      if (far >= SLACK || touch.drags[aims]) touch.drags[aims] = { x, y };
     });
-    for (const over of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(over, e => { if (e.pointerId === finger) release(); });
+    for (const over of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(over, e => { if (e.pointerId === finger) release(over !== 'pointerup'); });
     return b;
   };
   const picture = () => document.createElement('img');
@@ -263,7 +269,7 @@ export function mountTouch(game: Phaser.Game): void {
 
   // Each frame: whether there is a game to play just now, and how each button stands.
   let hero: Hero | undefined, shown = false;
-  const letGo = () => { rest(); for (const release of [...held]) release(); touch.drag = null; };
+  const letGo = () => { rest(); for (const release of [...held]) release(); };
   game.events.on('poststep', () => {
     const playing = game.scene.isActive('game');
     if (playing !== shown) {
