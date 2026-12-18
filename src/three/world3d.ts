@@ -25,7 +25,7 @@ import type { WekufeMind } from '../tropa/wekufe';
 import { Shots, type Strikes } from './shot';
 import { Battery3D } from './battery';
 import type { Blast, Mark } from '../tropa/battery';
-import { ground, heading, onTheGround, UPRIGHT } from './space';
+import { ground, heading, heightAt, onTheGround, UPRIGHT } from './space';
 import { Cart } from './cart';
 import { Yards } from './yards';
 import { placeRukas } from './ruka';
@@ -33,6 +33,7 @@ import { Arrayan } from './arrayan';
 import { Forest3D } from './forest';
 import { IntiFigure } from './inti';
 import { NahuelFigure } from './nahuel';
+import { foeBar } from './foeBar';
 import { ChonchonFigure } from './chonchon';
 import type { ChonchonBrain } from '../chonchon/brain';
 import { Orbs, type Flying, type Soul } from './orbs';
@@ -71,7 +72,7 @@ const LIFE = { wide: 40, tall: 4 };
 const CART_TURN = 2.5;
 
 /** A chonchón, as the 3D world draws it: what it is doing, how red it flashes from a hit, how it smoulders. */
-type Chonchon = { readonly mind: ChonchonBrain; readonly struck: number; readonly burning: number };
+type Chonchon = { readonly lifeShare: number; readonly mind: ChonchonBrain; readonly struck: number; readonly burning: number };
 
 export class World3D {
   readonly forest: Forest3D;
@@ -420,7 +421,9 @@ export class World3D {
   }
 
   /** The chonchones there are, each drawn as it is this step; one gone from the list is taken away. */
+  private birdBars = 0;
   chonchones(dt: number, list: readonly Chonchon[]): void {
+    let used = 0;
     for (const one of list) {
       let figure = this.flying.get(one);
       if (!figure) {
@@ -429,7 +432,13 @@ export class World3D {
         this.view.scene.add(figure.group);
       }
       figure.update(dt, one.mind, one.struck, one.burning);
+      if (one.mind.alive && one.lifeShare < 1) {
+        const height = (figure.group.position.y - heightAt(one.mind.x, one.mind.y)) / UPRIGHT;
+        this.enemyLife('bird'+used++, one.mind, height + 46, one.lifeShare);
+      }
     }
+    for (let i=used; i<this.birdBars; i++) this.enemyLife('bird'+i,null,0,null);
+    this.birdBars = used;
     for (const [one, figure] of this.flying) {
       if (list.includes(one)) continue;
       this.view.scene.remove(figure.group);
@@ -581,17 +590,23 @@ export class World3D {
    * What is brought along, this step: where it is on the 2D ground, how high over it the bar stands (as drawn heights are),
    * and the share of its life it has (the bar shown while it has lost any; null: not shown).
    */
-  life(id: string, at: Vec | null, over: number, share: number | null): void {
+  enemyLife(id: string, at: Vec | null, over: number, share: number | null): void {
+    this.life(id, at, over, share, true);
+  }
+
+  life(id: string, at: Vec | null, over: number, share: number | null, framed = false): void {
     let bar = this.bars.get(id);
     if (!bar) {
-      const make = (colour: string, order: number) => {
-        const s = new THREE.Sprite(new THREE.SpriteMaterial({ color: colour, depthTest: false, depthWrite: false }));
+      const make = (colour: string, order: number, map: THREE.Texture | null = null) => {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: colour, depthTest: false, depthWrite: false }));
         s.center.set(0, 0.5);
         s.renderOrder = order;
         this.view.over.add(s);
         return s;
       };
-      bar = { back: make('#1c1410', 30), fill: make('#d23c2a', 31) };
+      const art = framed ? foeBar() : null;
+      bar = art ? { back: make('#fff', 30, art.frame), fill: make('#fff', 31, art.blood) }
+        : { back: make('#1c1410', 30), fill: make('#d23c2a', 31) };
       this.bars.set(id, bar);
     }
     const shown = !!at && share !== null && share < 1;
@@ -600,9 +615,12 @@ export class World3D {
     // Over a cart's hide, where it is drawn; over anyone else's head.
     const cart = this.carts.get(id)?.cart;
     const p = cart?.ready ? cart.top() : ground(at.x, at.y, over * UPRIGHT), w = LIFE.wide;
-    bar.back.position.copy(p).add(new THREE.Vector3(-w / 2 - 1, 0, 0));
-    bar.back.scale.set(w + 2, LIFE.tall + 2, 1);
-    bar.fill.position.copy(p).add(new THREE.Vector3(-w / 2, 0, 0));
+    const width = framed ? 58 : w + 2;
+    bar.back.position.copy(p);
+    bar.back.position.x -= width / 2;
+    bar.back.scale.set(width, framed ? 14 : LIFE.tall + 2, 1);
+    bar.fill.position.copy(p);
+    bar.fill.position.x -= w / 2;
     bar.fill.scale.set(Math.max(0.01, w * share), LIFE.tall, 1);
   }
 

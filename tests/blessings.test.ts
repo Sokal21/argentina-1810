@@ -62,10 +62,10 @@ it('Savia heals on pickup and once per subsequent room, including the last', () 
   expect(next.takeRoomHealing()).toBe(0);
 });
 
-it('charges Nahuel with six orbs, or four with the fang', () => {
+it('charges Nahuel with nine orbs, or six with the fang', () => {
   const run = new RunItems(6);
-  for (const count of [6, 4]) {
-    if (count === 4) { run.items = ['fang']; run.choose('fang'); }
+  for (const count of [9, 6]) {
+    if (count === 6) { run.items = ['fang']; run.choose('fang'); }
     const charge = new Charge();
     for (let i = 0; i < count; i++) {
       expect(charge.ready).toBe(false);

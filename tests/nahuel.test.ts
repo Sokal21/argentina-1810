@@ -33,7 +33,7 @@ describe('the nahuel', () => {
     expect(b.faceX).toBe(1);
   });
 
-  it('hits once on the outward leap and keeps the previous sustained damage', () => {
+  it('hits once on the outward leap', () => {
     const b = new NahuelBrain(), prey = [foe(530, 400)];
     b.summon(her);
     b.update(NAHUEL.appear, prey, her);
@@ -41,7 +41,20 @@ describe('the nahuel', () => {
     expect(b.update(NAHUEL.lands - 0.005, prey, her)).toBeNull();
     expect(b.update(0.01, prey, her)).toBe(prey[0]);
     expect(run(b, NAHUEL.strike - NAHUEL.lands, prey)).toEqual([]);
-    expect(NAHUEL.damage / NAHUEL.strike).toBeCloseTo(2 / 0.55);
+  });
+
+  it.each([30, 60, 120])('caps each summon at half the Guardian life at %i fps', fps => {
+    const b = new NahuelBrain();
+    const target = { ...foe(530, 400), girth: 33 };
+    for (const duration of [NAHUEL.time, NAHUEL.time * 1.25]) {
+      b.summon(her, duration);
+      let damage = 0;
+      for (let i = 0; i < (duration + NAHUEL.strike) * fps; i++) {
+        if (b.update(1 / fps, [target], her)) damage += b.takeGuardianHit(56);
+      }
+      expect(damage).toBe(28);
+      expect(b.takeGuardianHit(56)).toBe(0);
+    }
   });
 
   it('goes on to the next once one is dead', () => {

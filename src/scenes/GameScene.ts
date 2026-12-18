@@ -2492,7 +2492,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.hunt) return;
     this.hunt.figures.group.removeFromParent();
     this.hunt.team.forEach((actor,i) => {
-      if (i !== 1) this.three?.life('hunt'+i,null,0,null);
+      if (i !== 1) this.three?.enemyLife('hunt'+i,null,0,null);
       this.standing.delete(actor);
       actor.zone.destroy();
     });
@@ -2615,7 +2615,7 @@ export class GameScene extends Phaser.Scene {
       if (i !== 1) actor.zone.y = actor.brain.y - 20;
       const fighting = team[1].alive && actor.alive;
       if (!fighting) (actor.zone.body as Phaser.Physics.Arcade.Body).enable = false;
-      if (i !== 1) this.three?.life('hunt'+i, fighting ? actor.ground : null, 57, actor.brain.life/actor.brain.max);
+      if (i !== 1) this.three?.enemyLife('hunt'+i, fighting ? actor.ground : null, 57, actor.brain.life/actor.brain.max);
     });
     figures.update(fight,step,team.map(t=>t.hurt));
   }
@@ -3284,8 +3284,11 @@ export class GameScene extends Phaser.Scene {
     if (torn) {
       const { foe } = torn as typeof torn & { foe: Foe };
       const at = this.nahuel.ground;
-      this.wound(foe, foe.ground.x - at.x || 1, foe.ground.y - at.y, NAHUEL.damage);
-      this.sparks.emitParticleAt(foe.body.x, foe.body.y, 8);
+      const damage = foe === this.arrayan?.actor ? this.nahuel.brain.takeGuardianHit(foe.brain.max) : NAHUEL.damage;
+      if (damage > 0) {
+        this.wound(foe, foe.ground.x - at.x || 1, foe.ground.y - at.y, damage);
+        this.sparks.emitParticleAt(foe.body.x, foe.body.y, 8);
+      }
     }
     if (free && this.hero === 'cabral' && !this.wrath.active && this.charge.spend()) {
       this.wrath.start(tune.rage * this.bonus('ultimate'));
@@ -3774,9 +3777,9 @@ export class GameScene extends Phaser.Scene {
       if (enemy instanceof Trooper && (enemy.mind.under || enemy.kind === 'roca' ||
           enemy.kind === 'wekufe' || enemy.kind === 'poseido')) continue;
       const height = enemy instanceof Trooper ? SOLDIER_LOOKS[enemy.kind]?.drawn ?? 78 : 78;
-      this.three?.life('inti-foe'+used++, enemy.ground, height+10, enemy.mind.life/enemy.mind.max);
+      this.three?.enemyLife('inti-foe'+used++, enemy.ground, height+10, enemy.mind.life/enemy.mind.max);
     }
-    for (let i=used; i<this.enemyBars; i++) this.three?.life('inti-foe'+i, null, 0, null);
+    for (let i=used; i<this.enemyBars; i++) this.three?.enemyLife('inti-foe'+i, null, 0, null);
     this.enemyBars = used;
   }
 

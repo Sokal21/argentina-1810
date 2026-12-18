@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 98 46">
+  <defs>
+    <path id="stem" d="M94 13 Q72 15 59 11 Q48 9 37 14 C16 22 19 33 33 32 Q44 30 55 34 Q64 37 85 32"/>
+    <path id="vine" d="M76 12 C58 18 43 6 31 13 S27 39 45 34 Q55 30 69 32"/>
+    <g id="leaf" stroke-linejoin="round">
+      <path d="M0 0 Q-10 3-16-10 Q-4-11 0 0Z" stroke="#171910" stroke-width="2.5" fill="#485632"/>
+      <path d="M0 0 Q-12-4-16-10 Q-4-11 0 0" fill="#859454"/>
+      <path d="M-2-1 L-12-7" stroke="#b5af69"/>
+    </g>
+  </defs>
+  <path d="M36 27 Q13 14 9 5 M26 20 Q13 20 4 28 M21 27 Q12 31 12 41" fill="none" stroke="#211913" stroke-width="4"/>
+  <use href="#leaf" transform="translate(20 18) rotate(18)"/>
+  <use href="#leaf" transform="translate(21 21) rotate(-41)"/>
+  <use href="#leaf" transform="translate(22 26) rotate(-79) scale(.84)"/>
+  <use href="#leaf" transform="translate(25 17) rotate(65) scale(.82)"/>
+  <use href="#leaf" transform="translate(41 34) rotate(-60) scale(.84)"/>
+  <g fill="none" stroke-linecap="round">
+    <use href="#stem" stroke="#140f0b" stroke-width="7"/>
+    <use href="#stem" stroke="#492d21" stroke-width="4.5"/>
+    <use href="#stem" transform="translate(0 -1)" stroke="#855a41" stroke-width="1.4"/>
+    <use href="#vine" stroke="#25170e" stroke-width="4.7"/>
+    <use href="#vine" stroke="#623e2c" stroke-width="2.4"/>
+    <use href="#vine" transform="translate(0 -.65)" stroke="#95674e" stroke-width=".8"/>
+  </g>
+  <use href="#leaf" transform="translate(56 12) rotate(-8) scale(.74)"/>
+  <use href="#leaf" transform="translate(57 34) rotate(-138) scale(.68)"/>
+  <circle cx="18" cy="23" r="5" fill="#72251a" stroke="#21140f" stroke-width="2"/>
+  <circle cx="17" cy="22" r="2.8" fill="#cd5130"/>
+  <circle cx="16" cy="21" r="1.25" fill="#edb095"/>
+</svg>

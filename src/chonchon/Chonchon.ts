@@ -57,7 +57,7 @@ export class Chonchon {
   private fellFrom = 0;
   /** How strongly it smoulders. */
   private burnt = 0;
-  /** Whether it is drawn here: where the 3D world draws it (three/chonchon.ts), only its life bar is. */
+  /** Whether it is drawn here: the 3D world also draws its own life bar. */
   seen = true;
 
   constructor(scene: Phaser.Scene, x: number, y: number, bounds?: Bounds) {
@@ -79,6 +79,8 @@ export class Chonchon {
       scene.load.spritesheet(src, src, { frameWidth: size, frameHeight: size });
     }
   }
+
+  get lifeShare(): number { return this.shown / LIFE; }
 
   get alive(): boolean {
     return this.brain.alive;
@@ -205,7 +207,7 @@ export class Chonchon {
     const alive = b.alive;
     this.zone.setPosition(x, y - up);
     (this.zone.body as Phaser.Physics.Arcade.Body).enable = alive;
-    const hurt = alive && b.life < LIFE;
+    const hurt = this.seen && alive && b.life < LIFE;
     this.barBack.setPosition(x, y - up - BAR_UP).setVisible(hurt);
     this.bar.setPosition(x - BAR_W / 2, y - up - BAR_UP).setVisible(hurt)
       .setSize(Math.max(0, BAR_W * this.shown / LIFE), 2);

@@ -1,7 +1,7 @@
 import type { Vec } from '../machi/controller';
 import { ISO_Y } from '../machi/data';
 
-// Keep the sustained damage of the old two-point, 0.55 s attack.
+// Duration of the animated spin, in seconds.
 const POUNCE = 1.65;
 
 /** Inti's greatest power: the spirit jaguar she calls to her side. */
@@ -15,7 +15,7 @@ export const NAHUEL = {
   reach: 26,      // ground distance from which it strikes, beyond its prey's own girth
   strike: POUNCE,   // a whole attack, from gathering itself
   lands: POUNCE * 0.37, // frame 37 of 100, as the forepaws pass the prey
-  damage: 6,      // what they do
+  damage: 4,      // what they do
   heel: 46,       // ground distance it keeps from her when there is nothing to hunt
 };
 
@@ -47,6 +47,14 @@ export class NahuelBrain {
   back = false;
 
   private landed = false;
+  private dealtToGuardian = 0;
+
+  /** Extended summons can make up missed strikes, up to half the tree's life. */
+  takeGuardianHit(maxLife: number): number {
+    const damage = Math.max(0, Math.min(NAHUEL.damage, maxLife / 2 - this.dealtToGuardian));
+    this.dealtToGuardian += damage;
+    return damage;
+  }
 
   /** It is there to be seen and to draw enemies off. */
   get present(): boolean {
@@ -68,6 +76,7 @@ export class NahuelBrain {
     this.x = at.x;
     this.y = at.y;
     this.left = time;
+    this.dealtToGuardian = 0;
     this.enter('appear');
   }
 

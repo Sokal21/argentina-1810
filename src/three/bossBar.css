@@ -11,32 +11,32 @@
 .inti-boss strong { font-weight: 400; margin-left: 5px; }
 .inti-boss-track {
   position: relative;
-  margin-top: 5px;
-  height: clamp(7px, 1vh, 12px);
-  border: 1px solid #bc9657;
+  margin-top: 9px;
+  height: 10px;
   padding: 2px;
-  background: #180f0bee;
-  box-shadow: 0 0 0 1px #150e08, 0 2px 6px #000b, inset 0 1px #503821;
+  border: 3px solid #472c20;
+  border-radius: 12px;
+  background: #1c100c;
+  box-shadow: inset 0 0 0 1px #76503b, 0 -1px #805741, 0 0 0 2px #170f0a, 0 3px 7px #000c;
 }
 .inti-boss-track::before, .inti-boss-track::after {
   content: "";
   position: absolute;
-  width: 7px;
-  height: 7px;
+  width: 98px;
+  height: 46px;
   top: 50%;
-  background: #603624;
-  border: 2px solid #d0ab68;
-  transform: translateY(-50%) rotate(45deg);
-  box-shadow: 0 0 0 1px #29180e;
+  background: url('./bossTwig.svg') center / contain no-repeat;
+  filter: drop-shadow(0 2px 1px #100b07);
   z-index: 1;
 }
-.inti-boss-track::before { left: -6px; }
-.inti-boss-track::after { right: -6px; }
+.inti-boss-track::before { left: -33px; transform: translateY(-50%); }
+.inti-boss-track::after { right: -33px; transform: translateY(-50%) scaleX(-1); }
 .inti-boss-track i {
   position: absolute;
   inset: 2px;
+  border-radius: 7px;
   transform-origin: left;
-  background: linear-gradient(#ffcc73, #aa6b27);
+  background: linear-gradient(#d89674, #84462e);
   transition: transform .37s ease-out .18s;
 }
 .inti-boss-track i + i {
@@ -44,6 +44,7 @@
   transition: transform .09s linear;
 }
 @media (max-height: 520px) {
+  .inti-boss-track::before, .inti-boss-track::after { background-size: 78% auto; }
   .inti-boss { width: 55vw; font-size: 18px; }
-  .inti-boss-track { margin-top: 2px; height: 5px; }
+  .inti-boss-track { margin-top: 6px; height: 6px; }
 }
