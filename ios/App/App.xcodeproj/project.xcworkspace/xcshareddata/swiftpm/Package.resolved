@@ -9,6 +9,15 @@
         "revision" : "155288ea5042798b040034c87da041cdf09fc2ee",
         "version" : "8.7.1"
       }
+    },
+    {
+      "identity" : "sentry-apple-binaries",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/getsentry/sentry-apple-binaries",
+      "state" : {
+        "revision" : "71ed5066fa7b5b1f54ac72c6bc8666cbf80d54dd",
+        "version" : "9.28.0"
+      }
     }
   ],
   "version" : 3

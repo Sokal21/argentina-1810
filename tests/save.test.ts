@@ -3,7 +3,7 @@ import { Growth } from '../src/machi/growth';
 import { Pack } from '../src/machi/pack';
 import { Talk } from '../src/npc/talk';
 import { PEOPLE } from '../src/npc/people';
-import { forget, grownOf, keep, load, ownedOf, regrow, repack } from '../src/save';
+import { forget, grownOf, keep, load, ownedOf, regrow, repack, protectBeforeUpdate, saveWarning } from '../src/save';
 
 // Just enough of a browser's storage.
 const store = new Map<string, string>();
@@ -53,6 +53,43 @@ it('keeps a conversation where it was left', () => {
   expect(later.kept()).toEqual(talk.kept());
 });
 
+const sample = (x: number) => ({ at: { x, y: 0 }, pack: ownedOf(new Pack()), flask: 2, happened: [], reached: {}, talks: {} });
+const key = '1810.partida.inti';
+
+it('recovers a damaged primary, then the independent pre-update snapshot', () => {
+  expect(keep('inti', sample(1))).toBe(true);
+  expect(protectBeforeUpdate('inti')).toBe(true);
+  keep('inti', sample(2));
+  keep('inti', sample(3));
+  store.set(key, '{"v":1,"at":{}}');
+  expect(load('inti')?.at.x).toBe(2);
+  store.set(key + '.anterior', 'broken');
+  expect(load('inti')?.at.x).toBe(1);
+  expect(saveWarning('inti')).toBeTruthy();
+  expect(keep('inti', sample(4))).toBe(true);
+  expect(load('inti')?.at.x).toBe(4);
+});
+
+it('never overwrites an unknown schema or loads stale progress in its place', () => {
+  keep('inti', sample(1));
+  keep('inti', sample(2));
+  store.set(key, '{"v":99}');
+  expect(load('inti')).toBeUndefined();
+  expect(keep('inti', sample(3))).toBe(false);
+  expect(protectBeforeUpdate('inti')).toBe(false);
+  expect(store.get(key)).toBe('{"v":99}');
+  store.clear();
+  load('inti');
+});
+
+it('keeps the primary on a storage failure or invalid new state', () => {
+  keep('inti', sample(7));
+  expect(keep('inti', sample(NaN))).toBe(false);
+  localStorage.setItem = () => { throw new Error('quota'); };
+  expect(keep('inti', sample(8))).toBe(false);
+  expect(load('inti')?.at.x).toBe(7);
+});
+
 it('keeps one game for each hero, reads back only its own kind, and forgets it when asked', () => {
   const game = { at: { x: 1, y: 2 }, growth: grownOf(new Growth()), pack: ownedOf(new Pack()), flask: 2, happened: ['empieza', 'tiene:poncho'], reached: { posada: 1 }, talks: {} };
   expect(keep('cabral', game)).toBe(true);
@@ -62,7 +99,10 @@ it('keeps one game for each hero, reads back only its own kind, and forgets it w
   expect(load('inti')).toBeUndefined();
   store.set('1810.partida.inti', 'no es json');
   expect(load('inti')).toBeUndefined();
+  protectBeforeUpdate('cabral');
+  keep('cabral', sample(42));
   forget('cabral');
+  expect([...store.keys()].some(k => k.startsWith('1810.partida.cabral'))).toBe(false);
   expect(load('cabral')).toBeUndefined();
   // Once forgotten, leaving the page does not keep it again.
   expect(keep('cabral', game)).toBe(false);

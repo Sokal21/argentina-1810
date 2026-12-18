@@ -16,6 +16,8 @@
     "@capacitor/android": "^8.7.1",
     "@capacitor/core": "^8.7.1",
     "@capacitor/ios": "^8.7.1",
+    "@sentry/browser": "10.76.2",
+    "@sentry/capacitor": "4.6.0",
     "phaser": "3.90.0",
     "three": "^0.186.1",
     "trystero": "0.26.0"

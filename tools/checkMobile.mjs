@@ -10,13 +10,25 @@ try {
     const page = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width, height } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(() => localStorage.setItem('1810.calidad', '4'));
+    await page.addInitScript(other => {
+      localStorage.setItem('1810.calidad', '4');
+      localStorage.setItem('1810.version', 'old');
+      localStorage.setItem('1810.partida.' + other, JSON.stringify({
+        v: 1, at: { x: 7, y: 9 }, pack: { gold: 17, bag: {}, worn: {}, owned: [] },
+        flask: 1, happened: [], reached: {}, talks: {},
+      }));
+    }, hero === 'cabral' ? 'inti' : 'cabral');
     await page.goto(server.resolvedUrls.local[0] + '?jugar=' + hero, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#loading[hidden]', { state: 'attached', timeout: 60000 });
     const back = async () => assert.equal(await page.evaluate(() =>
       dispatchEvent(new Event('1810-back', { cancelable: true }))), false);
     const visible = selector => page.waitForSelector(selector, { timeout: 15000 });
     await visible('#pad .page');
+    assert.equal(await page.evaluate(other => {
+      const key = '1810.partida.' + other;
+      return localStorage.getItem('1810.version') !== 'old'
+        && localStorage.getItem(key + '.actualizacion') === localStorage.getItem(key);
+    }, hero === 'cabral' ? 'inti' : 'cabral'), true);
     const shadow = await page.evaluate(() => {
       const game = window.Phaser.Display.Canvas.CanvasPool.pool
         .flatMap(({ parent: p }) => [p, p?.game, p?.sys?.game, p?.scene?.sys?.game])
@@ -68,6 +80,7 @@ try {
     await visible('#pad .stop');
     await back();
     await visible('#resume');
+    assert.match(await page.locator('#release').innerText(), /1810 Argentina · .+/i);
     await page.evaluate(() => document.querySelector('#pause .panel').scrollTop = 1000);
     await back();
     await visible('#pad .stop');

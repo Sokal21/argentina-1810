@@ -74,7 +74,7 @@ import { glyphs, pad, push, rumble } from '../pad';
 import { Indoors, ROOMS, type Entering } from '../world/inside';
 import { Road, Route } from '../world/route';
 import { leaning, markup, shut, standing, told as moved, type Standing } from '../story/standing';
-import { grownOf, keep, load, ownedOf, regrow, repack, type Saved } from '../save';
+import { grownOf, keep, load, saveWarning, ownedOf, regrow, repack, type Saved } from '../save';
 import { keptTalks, restoreTalks } from '../npc/dialog';
 import { mountBoard } from '../story/board';
 import { Story } from '../story/story';
@@ -1153,6 +1153,8 @@ export class GameScene extends Phaser.Scene {
       this.vitals.life = this.vitals.max;
       this.plotWas = '';
       this.story?.tell('empieza');
+      const notice = saveWarning(this.hero);
+      if (notice && !this.versusAsked && !this.paths) this.board?.say(notice);
       if (saved) {
         // Inside somewhere they are put back in the room; anywhere off the map's ground, back where the story starts.
         const indoors = !!saved.inside && !!this.indoors?.resume(saved.inside);

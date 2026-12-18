@@ -9,6 +9,10 @@ import { claudeVoice } from './tools/claude_voice';
 export default defineConfig(({ mode }) => {
   const mobile = mode === 'mobile';
   return {
+    define: {
+      'import.meta.env.VITE_BUILD_ID': JSON.stringify(process.env.VITE_BUILD_ID ||
+        (process.env.npm_package_version || '0.1.0') + '+' + new Date().toISOString().replace(/\D/g, '').slice(2, 14)),
+    },
     base: './',
     publicDir: 'assets',
     // modelos.html goes up with the game, to look at the models from anywhere.

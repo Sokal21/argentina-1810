@@ -9,7 +9,7 @@ import { SelectScene } from './scenes/SelectScene';
 import { TitleScene } from './scenes/TitleScene';
 import { key, mountTouch, touch } from './touch';
 import { mountPad, pad } from './pad';
-import { forget } from './save';
+import { forget, saveWarning } from './save';
 import { music, nowPlaying, setMusic, suspendMusic } from './music';
 import { mountSupport } from './support';
 import { View } from './three/view';
@@ -248,6 +248,10 @@ const togglePause = () => {
   again.textContent = 'Empezar de nuevo';
   if (paused) game.scene.pause('game');
   else game.scene.resume('game');
+  if (paused) {
+    const hero = (game.scene.getScene('game') as GameScene).playing;
+    pause.querySelector('.saved')!.textContent = saveWarning(hero) ?? 'Se guarda sola mientras jugás. Al volver, seguís donde quedaste.';
+  }
   pause.hidden = !paused;
   if (paused && touch.on) pause.querySelector('.panel')!.scrollTop = 0;
 };

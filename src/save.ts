@@ -26,34 +26,118 @@ export interface Saved {
   talks: Record<string, KeptTalk>;
 }
 
-/** Once a game is thrown away nothing more is kept this sitting, or leaving the page would keep it again. */
-let wiped = false;
+const checkpoint = (hero: Hero) => KEY(hero) + '.actualizacion';
+const unread = new Set<Hero>();
+const backup = (hero: Hero) => KEY(hero) + '.anterior';
+const wiped = new Set<Hero>();
+const warnings = new Map<Hero, string>();
+export const saveWarning = (hero: Hero) => warnings.get(hero);
+const incompatible = 'Esta partida usa otra versión. Conservamos el archivo y desactivamos el guardado.';
+const damaged = 'No pudimos leer tu partida. Conservamos el archivo y desactivamos el guardado.';
+const unavailable = 'No se pudo guardar el progreso. Revisá el espacio disponible antes de salir.';
 
-/** What was kept for a hero, if anything was and it can still be read. */
-export function load(hero: Hero): Saved | undefined {
+function record(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+const strings = (value: unknown) => Array.isArray(value) && value.every(x => typeof x === 'string');
+const numbers = (value: unknown) => record(value) && Object.values(value).every(Number.isFinite);
+
+function valid(s: Saved): boolean {
+  const g = s.growth, p = s.pack;
+  return s.v === VERSION && Number.isFinite(s.at?.x) && Number.isFinite(s.at?.y)
+    && (s.inside === undefined || typeof s.inside === 'string')
+    && (g === undefined || (!!g && [g.level, g.xp, g.points].every(Number.isFinite) && numbers(g.spent)))
+    && Number.isFinite(p?.gold) && numbers(p.bag) && strings(p.owned)
+    && record(p.worn) && strings(Object.values(p.worn))
+    && Number.isFinite(s.flask) && strings(s.happened) && numbers(s.reached)
+    && record(s.talks) && Object.values(s.talks).every(t => Number.isFinite(t?.trust)
+      && typeof t.over === 'boolean' && strings(t.granted) && strings(t.taken)
+      && Array.isArray(t.lines) && t.lines.every(l => typeof l?.text === 'string' && ['player', 'npc'].includes(l.who)));
+}
+
+// Never guess a migration. An unknown schema must survive a rollback untouched.
+function read(raw: string | null): Saved | 'unknown' | undefined {
+  if (raw === null) return;
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY(hero)) ?? 'null') as Saved | null;
-    return saved?.v === VERSION ? saved : undefined;
+    const data = JSON.parse(raw);
+    if (typeof data?.v === 'number' && data.v !== VERSION) return 'unknown';
+    if (data && valid(data)) return data;
+  } catch { /* try the previous snapshot */ }
+}
+
+function inspect(hero: Hero) {
+  const raw = localStorage.getItem(KEY(hero));
+  const current = read(raw);
+  if (current === 'unknown') return { blocked: incompatible };
+  if (current) return { saved: current, raw };
+  const prior = localStorage.getItem(backup(hero));
+  const previous = read(prior);
+  if (previous === 'unknown') return { blocked: incompatible };
+  if (previous) return { saved: previous, recovered: true };
+  const snapshot = localStorage.getItem(checkpoint(hero));
+  const restored = read(snapshot);
+  if (restored === 'unknown') return { blocked: incompatible };
+  if (restored) return { saved: restored, recovered: true };
+  if (raw !== null || prior !== null || snapshot !== null) return { blocked: damaged };
+  return {};
+}
+
+// This snapshot stays separate from the rotating autosave until the next release.
+export function protectBeforeUpdate(hero: Hero): boolean {
+  try {
+    const result = inspect(hero);
+    if (result.blocked) return false;
+    if (result.raw) localStorage.setItem(checkpoint(hero), result.raw);
+    return true;
+  } catch { return false; }
+}
+
+export function load(hero: Hero): Saved | undefined {
+  if (wiped.has(hero)) return;
+  try {
+    const result = inspect(hero);
+    if (result.blocked) {
+      unread.add(hero);
+      warnings.set(hero, result.blocked);
+      return;
+    }
+    unread.delete(hero);
+    if (result.recovered) warnings.set(hero, 'Recuperamos tu partida desde la copia anterior.');
+    else warnings.delete(hero);
+    return result.saved;
   } catch {
-    return undefined;
+    unread.add(hero);
+    warnings.set(hero, unavailable);
+    return;
   }
 }
 
-/** Keeps a hero's game. Says whether it could. */
 export function keep(hero: Hero, saved: Omit<Saved, 'v'>): boolean {
-  if (wiped) return false;
+  if (wiped.has(hero) || unread.has(hero)) return false;
   try {
-    localStorage.setItem(KEY(hero), JSON.stringify({ v: VERSION, ...saved }));
+    const next = JSON.stringify({ ...saved, v: VERSION });
+    if (!read(next)) throw Error('Invalid save');
+    const result = inspect(hero);
+    if (result.blocked) { warnings.set(hero, result.blocked); return false; }
+    // Back up only a verified primary. A failed write leaves it intact.
+    if (result.raw && result.raw !== next) localStorage.setItem(backup(hero), result.raw);
+    if (result.raw !== next) localStorage.setItem(KEY(hero), next);
+    warnings.delete(hero);
     return true;
   } catch {
+    warnings.set(hero, unavailable);
     return false;
   }
 }
 
-/** Throws a hero's game away, to begin again. */
 export function forget(hero: Hero): void {
-  wiped = true;
-  try { localStorage.removeItem(KEY(hero)); } catch { /* nothing was kept */ }
+  wiped.add(hero);
+  try {
+    localStorage.removeItem(checkpoint(hero));
+    localStorage.removeItem(backup(hero));
+    localStorage.removeItem(KEY(hero));
+    warnings.delete(hero);
+  } catch { warnings.set(hero, unavailable); }
 }
 
 export function grownOf(growth: Growth): NonNullable<Saved['growth']> {
