@@ -149,6 +149,7 @@ export function openDialog(game: Phaser.Game, hero: Hero, npc: Npc, effects: Eff
   const speak = (who: 'npc' | 'hero', words: string, slowly: boolean): Promise<void> => new Promise(done => {
     clearInterval(typing);
     root.dataset.speaker = who;
+    root.scrollTop = 0;
     name.textContent = who === 'npc' ? talk.npc.name : HEROES[hero].name;
     if (!slowly) { text.textContent = words; done(); return; }
     let shown = 0;

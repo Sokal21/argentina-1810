@@ -28,6 +28,9 @@ const STYLE = `
     background: rgba(12, 10, 8, .78); user-select: none; color: #f0e3c4;
     font: 21px/1.1 'Jacquard 12', Georgia, serif; letter-spacing: .01em; text-shadow: 0 2px 0 #1a120c;
   }
+  body.touch #shop { overflow-y: auto; justify-content: safe center; padding: 6px 0; gap: 6px; }
+  body.touch #shop .leave { flex: none; margin: 4px 0; }
+  body.touch #shop .how { text-align: center; max-width: 94vw; }
   #shop[hidden] { display: none; }
   #shop .case { position: relative; flex: none; background-size: 100% 100%; image-rendering: pixelated; }
   #shop .part { position: absolute; }
@@ -142,6 +145,8 @@ export function mountShop(game: Phaser.Game): void {
       }
       cell.addEventListener('click', () => {
         if (touch.on && picked !== item.id) { picked = item.id; told = ''; tip(item.id, cell); return; }
+        // Each touch purchase needs its own preview, even on the same item.
+        if (touch.on) picked = undefined;
         told = s.buy(item.id) ? `Comprado: ${item.name}.` : had ? 'Eso ya lo tenés.' : 'No te alcanza.';
         draw();
       });

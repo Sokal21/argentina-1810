@@ -188,6 +188,9 @@
   }
   #dialog-options button::before { content: attr(data-n) ' \203A  '; color: var(--hero); }
   #dialog-leave { margin: 10px 0 4px auto; }
+  body.touch #dialog { overflow-y: auto; overscroll-behavior: contain; }
+  body.touch #dialog .faces { min-height: 30px; }
+  body.touch #dialog-text, body.touch #dialog-note { overflow-wrap: anywhere; }
   body.touch #dialog-options button { padding: 7px 8px; }
   body.touch #dialog-options { gap: 0; }
   #dialog-options button:hover, #dialog-options button:focus-visible { background: #2a2018; color: #f0e3c4; }

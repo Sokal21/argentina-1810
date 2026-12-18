@@ -105,6 +105,8 @@ const STYLE = `
   #sheet .ways { display: flex; align-items: center; gap: 18px; }
   #sheet .ways .leave, #sheet .ways .turn { margin: 4px 0 0; }
   #sheet .turn { all: unset; cursor: pointer; padding: 8px 18px 9px; background: #2a2018; color: #e2c478; box-shadow: 0 0 0 2px #7a5a36, 0 0 0 4px #0a0807; font: 21px/1 'Jacquard 12', Georgia, serif; }
+  body.touch #sheet { overflow-y: auto; justify-content: safe center; padding: 6px 0; gap: 6px; }
+  body.touch #sheet .ways { flex: none; flex-wrap: wrap; justify-content: center; gap: 8px 14px; }
   body.touch #sheet .stat { min-height: 34px; align-items: center; }
   body.touch #sheet .tabs { flex-wrap: wrap; gap: 0 8px; }
   #sheet .mission { color: var(--accent); margin-top: 6px; }

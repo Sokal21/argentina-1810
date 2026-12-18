@@ -21,6 +21,7 @@ try {
       const game = window.Phaser.Display.Canvas.CanvasPool.pool
         .flatMap(({ parent: p }) => [p, p?.game, p?.sys?.game, p?.scene?.sys?.game])
         .find(g => g?.loop && g.scene?.getScene);
+      window.game1810 = game;
       const sun = game.scene.getScene('game').three.view.sun;
       return [sun.castShadow, sun.shadow.mapSize.x];
     });
@@ -47,6 +48,31 @@ try {
     assert.equal(await page.locator('#pause .panel').evaluate(el => el.scrollTop), 0);
     await page.tap('#resume');
     await visible('#pad .stop');
+    if (hero === 'cabral') {
+      // Use a test merchant and count purchases without spending any gold.
+      await page.evaluate(() => {
+        const scene = window.game1810.scene.getScene('game');
+        Object.defineProperty(scene, 'seller', { value: { name: 'Pulpero', sells: ['venda'] } });
+        window.purchases = 0;
+        scene.buy = () => ++window.purchases;
+      });
+      await page.keyboard.press('t');
+      await visible('#shop .cell.full');
+      for (const count of [0, 1, 1]) {
+        await page.tap('#shop .cell.full');
+        assert.equal(await page.evaluate(() => window.purchases), count);
+      }
+      await page.tap('#shop .leave');
+      await visible('#pad .page');
+    }
+    await page.evaluate(() => {
+      document.querySelector('#dialog').hidden = false;
+      document.querySelector('#dialog-text').textContent = 'Nos esperan junto al río. '.repeat(60);
+    });
+    const exit = page.locator('#dialog-leave');
+    await exit.scrollIntoViewIfNeeded({ timeout: 5000 });
+    const box = await exit.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= height);
     assert.deepEqual(errors, []);
     console.log(hero, width, height, 'OK');
     await page.close();
