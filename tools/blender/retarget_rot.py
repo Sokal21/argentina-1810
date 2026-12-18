@@ -197,7 +197,7 @@ SQUARES = {}
 
 
 def square(frame: float) -> float:
-    if '--backward' in opts:
+    if '--backward' in opts or '--keep-turn' in opts:
         return 0.0
     if STILL:
         return SQUARES.setdefault('still', -heading(first))

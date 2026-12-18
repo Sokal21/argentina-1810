@@ -14,8 +14,8 @@
     color: #cdbfa3; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; text-shadow: 0 1px 0 #000; user-select: none;
   }
   #who { left: 8px; top: 30px; }
-  #clips { left: 8px; right: 8px; bottom: 40px; }
-  #tools { left: 8px; right: 8px; bottom: 8px; }
+  footer { position: fixed; left: 8px; right: 8px; bottom: 8px; display: grid; gap: 6px; }
+  footer .bar { position: static; }
   .bar button {
     font: inherit; color: #f0e3c4; background: #241d17; border: 1px solid #6b5c44; border-radius: 3px; padding: 3px 8px; cursor: pointer; text-align: left;
   }
@@ -33,8 +33,10 @@
 <div id="world"></div>
 <div id="told"></div>
 <div id="who" class="bar"></div>
+<footer>
 <div id="clips" class="bar"></div>
 <div id="tools" class="bar"></div>
+</footer>
 <script type="module" src="/src/three/modelos.ts"></script>
 </body>
 </html>

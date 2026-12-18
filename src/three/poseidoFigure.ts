@@ -6,7 +6,7 @@ import { POSEIDO_DRAWN, type Mode, type TroopBrain } from '../tropa/brain';
 import { flashes, model } from './figure';
 import { Motion } from './motion';
 import { Bile, Possessed } from './poseido';
-import { glow, star, WARN } from './realista';
+import { AttackGlint } from './attackGlint';
 import { along, ground, UPRIGHT } from './space';
 import { seenThrough } from './xray';
 
@@ -22,40 +22,7 @@ const APART = ['agonia', 'salto'];
 const SWIPE = { lands: 20 / 48, swing: 0.5 };
 /** How fast he turns, per second. */
 const TURN = 9;
-/** His head held still at the start of his scream while he warns (a share of the clip); the glow at his mouth: how far before his head (a share of his height), and its sizes (the muzzle's were lost on his face). */
-const WARNING = { held: 0.12, ahead: 0.08, glow: [6, 16], opacity: [0.35, 0.9], star: 42, halo: 56 };
-
-/** The warning at his mouth before he retches, in the royalists' red (three/realista.ts): a glow and a glint, growing until the bile comes. */
-class Warning {
-  readonly group = new THREE.Group();
-  private readonly glow = sprite(glow(), WARN.colour);
-  private readonly halo = sprite(star(), '#c80e04');
-  private readonly star = sprite(star(), '#ff4a30');
-
-  constructor() {
-    this.group.add(this.glow, this.halo, this.star);
-    this.group.visible = false;
-  }
-
-  /** As it is `t` seconds into a warning of `lasts`; shown only while it lasts. Its glow and its glint grow together the whole while, brightest as the bile comes. */
-  show(at: THREE.Vector3 | null, t: number, lasts: number): void {
-    this.group.visible = !!at && t < lasts;
-    if (!at || !this.group.visible) return;
-    const k = Math.min(1, t / lasts), eased = k * k * (3 - 2 * k);
-    this.glow.scale.setScalar(WARNING.glow[0] + (WARNING.glow[1] - WARNING.glow[0]) * eased);
-    this.glow.material.opacity = WARNING.opacity[0] + (WARNING.opacity[1] - WARNING.opacity[0]) * eased;
-    for (const [ray, size] of [[this.halo, WARNING.halo], [this.star, WARNING.star]] as const) {
-      ray.scale.setScalar(size * (0.3 + 0.7 * eased));
-      ray.material.opacity = 0.4 + 0.6 * eased;
-      ray.material.rotation = k * WARN.turn * 2;
-    }
-    this.group.position.copy(at);
-  }
-}
-
-function sprite(map: THREE.Texture, colour: string): THREE.Sprite {
-  return new THREE.Sprite(new THREE.SpriteMaterial({ map, color: colour, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-}
+const WARNING = { held: 0.12, ahead: 0.08 };
 
 let loading: Promise<THREE.Group> | null = null;
 function shape(): Promise<THREE.Group> {
@@ -79,7 +46,7 @@ export class PoseidoFigure {
   private last = { x: 0, y: 0 };
   private going = 0;
   private wasAt = 0;
-  private readonly warning = new Warning();
+  private readonly warning = new AttackGlint();
 
   constructor() {
     void shape().then(made => {

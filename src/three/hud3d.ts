@@ -1,3 +1,4 @@
+import './bossBar.css';
 import { loadingJob } from '../loading';
 import * as THREE from 'three';
 import { model } from './figure';
@@ -95,6 +96,7 @@ export interface HudLook {
 
 /** What it shows, read off the game each frame. */
 export interface HudReading {
+  boss?: { name: string; share: number };
   life: number;
   /** What the other glass holds: her mana, his fury. */
   mana: number;
@@ -195,6 +197,11 @@ export class Hud3D {
   private readonly breathTop: THREE.MeshBasicMaterial;
   private readonly slots: { icon: THREE.MeshBasicMaterial; shade: THREE.Mesh }[] = [];
   private readonly number: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; shown: number };
+  private readonly boss = document.createElement('div');
+  private readonly bossName = document.createElement('strong');
+  private readonly lost = document.createElement('i');
+  private readonly remaining = document.createElement('i');
+  private bossShare = -1;
   private breathShown = 1;
   private time = 0;
 
@@ -202,7 +209,13 @@ export class Hud3D {
     const canvas = this.renderer.domElement;
     canvas.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;display:none';
     if (look.shape.contrast) canvas.style.filter = look.shape.contrast.edge;
-    beside.after(canvas);
+    this.boss.className = 'inti-boss';
+    this.boss.hidden = true;
+    const track = document.createElement('div');
+    track.className = 'inti-boss-track';
+    track.append(this.lost, this.remaining);
+    this.boss.append(this.bossName, track);
+    beside.after(canvas, this.boss);
     this.renderer.setPixelRatio(devicePixelRatio);
     const shape = this.shape = look.shape, half = shape.wide / 2 + FRAME.past;
     this.camera = new THREE.OrthographicCamera(-half, half, FRAME.high, FRAME.low, 0.1, 10);
@@ -211,7 +224,10 @@ export class Hud3D {
     this.scene.add(this.group, this.sky, this.sun);
     // Hidden once the game stops asking for it (another hero, the title, a map without it).
     const watch = () => {
-      if (performance.now() - this.shownAt > STALE * 1000) canvas.style.display = 'none';
+      if (performance.now() - this.shownAt > STALE * 1000 && canvas.style.display !== 'none') {
+        canvas.style.display = 'none';
+        this.boss.hidden = true;
+      }
       requestAnimationFrame(watch);
     };
     requestAnimationFrame(watch);
@@ -301,6 +317,14 @@ export class Hud3D {
     this.shownAt = performance.now();
     this.time += dt;
     this.fit();
+    const boss = r.boss;
+    const hideBoss = !boss;
+    if (this.boss.hidden !== hideBoss) this.boss.hidden = hideBoss;
+    if (boss && (this.bossShare !== boss.share || this.bossName.textContent !== boss.name)) {
+      if (this.bossName.textContent !== boss.name) this.bossName.textContent = boss.name;
+      this.bossShare = boss.share;
+      this.remaining.style.transform = this.lost.style.transform = `scaleX(${boss.share})`;
+    }
     this.sky.color.set(look.skyColour);
     this.sky.groundColor.set(look.groundColour);
     const lift = this.shape.contrast?.light ?? 1;
@@ -377,6 +401,7 @@ export class Hud3D {
     this.renderer.setSize(w, h, false);
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
+    this.boss.style.bottom = `${FIT.margin + h + 4}px`;
     canvas.style.bottom = `${FIT.margin}px`;
   }
 }

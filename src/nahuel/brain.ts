@@ -1,6 +1,9 @@
 import type { Vec } from '../machi/controller';
 import { ISO_Y } from '../machi/data';
 
+// Keep the sustained damage of the old two-point, 0.55 s attack.
+const POUNCE = 1.65;
+
 /** Inti's greatest power: the spirit jaguar she calls to her side. */
 export const NAHUEL = {
   call: 0.9,      // seconds she beats her drum to call it
@@ -10,9 +13,9 @@ export const NAHUEL = {
   fade: 0.6,      // and to go back into it
   run: 120,       // sprite pixels per second along the ground
   reach: 26,      // ground distance from which it strikes, beyond its prey's own girth
-  strike: 0.55,   // a whole attack, from gathering itself
-  lands: 0.3,     // seconds into it at which the claws come down
-  damage: 2,      // what they do
+  strike: POUNCE,   // a whole attack, from gathering itself
+  lands: POUNCE * 0.37, // frame 37 of 100, as the forepaws pass the prey
+  damage: 6,      // what they do
   heel: 46,       // ground distance it keeps from her when there is nothing to hunt
 };
 

@@ -74,7 +74,7 @@ export async function model(url: string, drawn: number): Promise<THREE.Group> {
   // Its clips go with it, for whoever animates it.
   scene.animations = animations;
   const actor = !!scene.getObjectByProperty('isSkinnedMesh', true);
-  if (actor) scene.userData.gait = url.includes('nahuel/') ? 'paw'
+  if (actor) scene.userData.gait = (url.includes('nahuel/') || url.endsWith('/perro.glb')) ? 'paw'
     : url.includes('machi/') ? 'inti' : url.includes('wekufe/') ? 'giant' : 'boot';
   scene.traverse(node => {
     if (!(node instanceof THREE.Mesh)) return;

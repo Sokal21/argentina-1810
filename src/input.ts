@@ -60,7 +60,11 @@ export class Keys {
       const dir = KEYMAP[e.code];
       if (!dir) return;
       e.preventDefault();
-      if (!e.repeat) {
+      if (e.repeat) {
+        // The initial press may predate the scene or a focus change. Restore it
+        // without triggering sprint or reordering already held directions.
+        this.held.add(dir);
+      } else {
         // The same way twice in quick succession: they mean to run.
         const now = performance.now();
         if (this.lastPress.dir === dir && now - this.lastPress.at < DOUBLE) this.sprint = true;

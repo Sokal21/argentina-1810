@@ -33,6 +33,17 @@ describe('the nahuel', () => {
     expect(b.faceX).toBe(1);
   });
 
+  it('hits once on the outward leap and keeps the previous sustained damage', () => {
+    const b = new NahuelBrain(), prey = [foe(530, 400)];
+    b.summon(her);
+    b.update(NAHUEL.appear, prey, her);
+    b.update(DT, prey, her);
+    expect(b.update(NAHUEL.lands - 0.005, prey, her)).toBeNull();
+    expect(b.update(0.01, prey, her)).toBe(prey[0]);
+    expect(run(b, NAHUEL.strike - NAHUEL.lands, prey)).toEqual([]);
+    expect(NAHUEL.damage / NAHUEL.strike).toBeCloseTo(2 / 0.55);
+  });
+
   it('goes on to the next once one is dead', () => {
     const b = new NahuelBrain();
     const one = foe(580, 400), two = foe(380, 400);

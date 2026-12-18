@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Abilities, ground, HEAL, MANA, REGEN, STRIKE } from '../src/machi/abilities';
+import { Abilities, ground, inStrike, HEAL, MANA, REGEN, STRIKE } from '../src/machi/abilities';
 
 const DT = 1 / 60;
 const at = { x: 500, y: 400 };
@@ -136,4 +136,13 @@ describe('mana', () => {
     run(a, MANA / REGEN);
     expect(a.mana).toBe(MANA);
   });
+});
+
+it('requires the Guardian base inside the marked lightning radius, including area bonuses', () => {
+  for (const radius of [STRIKE.radius, STRIKE.radius * 1.25]) {
+    expect(inStrike(at, { ...at, x: at.x + radius }, radius, 33, true)).toBe(true);
+    expect(inStrike(at, { ...at, x: at.x + radius + 1 }, radius, 33, true)).toBe(false);
+    expect(inStrike(at, { ...at, y: at.y - radius / 2 - 1 }, radius, 33, true)).toBe(false);
+    expect(inStrike(at, { ...at, x: at.x + radius + 1 }, radius, 8, false)).toBe(true);
+  }
 });

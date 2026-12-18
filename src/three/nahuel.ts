@@ -5,16 +5,13 @@ import { Motion } from './motion';
 import { ground, heading } from './space';
 import { Spirit } from './spirit';
 
-// Inti's nahuel in 3D: Quaternius's wolf in her spirit's slate blue (the puma would not take any clip),
-// shown doing what its brain (nahuel/brain.ts) has it do: galloping after its prey, tearing at it,
-// standing at her heel; its halo and light fading in as it comes and out as it goes.
 
 /** How tall it stands, in sprite pixels: as in the gallery. */
 const DRAWN = 52;
 /** How fast it turns to the way it runs, per second. */
 const TURN = 12;
 /** How fast it runs in its gallop as made, in world units a second: its clip is played to match the brain's speed. */
-const GALLOP = 150;
+const GALLOP = 220;
 
 export class NahuelFigure {
   readonly group = new THREE.Group();
@@ -26,7 +23,7 @@ export class NahuelFigure {
 
   constructor() {
     this.group.visible = false;
-    void model('nahuel/3d/nahuel_animado.glb', DRAWN).then(loaded => {
+    void model('nahuel/3d/jaguar.glb', DRAWN).then(loaded => {
       this.body = loaded;
       this.motion = new Motion(loaded);
       this.spirit = new Spirit(loaded);
@@ -52,7 +49,7 @@ export class NahuelFigure {
     this.spirit.power = b.mode === 'appear' ? Math.min(1, b.t / NAHUEL.appear) : b.mode === 'fade' ? Math.max(0, 1 - b.t / NAHUEL.fade) : 1;
     // Coming and going it is only light: its body is shown once it is all there, and until it begins to go.
     this.body.visible = this.spirit.power > 0.5;
-    this.spirit.update(dt);
+    this.spirit.update(dt, b.mode === 'strike' ? b.t / NAHUEL.strike : 0);
     this.was = { x: b.x, y: b.y, mode: b.mode };
   }
 }

@@ -1,10 +1,14 @@
+import { guardianGallery } from './guardianDuel';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
+import { NAHUEL } from '../nahuel/brain';
 import { MODELS } from './buildings';
 import { MUSKET_TIMES } from './cabral';
 import { Cart } from './cart';
 import { ChonchonFigure, DRAWN as CHONCHON } from './chonchon';
 import { ChonchonBrain } from '../chonchon/brain';
+import { HUNT } from '../tropa/baqueano';
+import { Boleadoras, plantThrow, throwPose } from './boleadoras';
 import { Spirit } from './spirit';
 import { Bile, LEAP, Possessed, SUMMON } from './poseido';
 import { Stench } from './stench';
@@ -64,16 +68,15 @@ const WHO: Who[] = [
   // 2026): the captain's clips on him (Mixamo's captures again, as tools/mocap/README.md has them), his
   // sabre in his right hand, his revolver in his left; his slash, Mixamo's Sword And Shield Slash; his
   // signal to his battery keyed by hand (anims/senal.py). A head over the captain. Not in the game yet.
+  { name: 'El Baqueano', url: 'baqueano/3d/baqueano_animado.glb', drawn: 96 },
   { name: 'Roca', url: 'roca/3d/roca_animado.glb', drawn: 100, pistol: true, revolver: true },
   // Roca's artillery spotter (Tripo from turnaround B, 28 October 2026): a red flag in his right hand and
   // a white in his left (props.signal_flag); Mixamo's breathing idle, Running and the fusilier's fall,
   // and his signals to the battery keyed by hand (anims/senas.py). Not in the game yet.
   { name: 'Observador', url: 'observador/3d/observador_animado.glb', drawn: 76, spots: true },
   { name: 'Buey', url: 'cosas/3d/buey/buey_animado.glb', drawn: 72 },
-  // Inti's nahuel: Quaternius's wolf (CC0) in the slate blue of her spirit, its eyes her spells' cyan; its
-  // own clips. A puma of ours was tried on the wolf's and the sabre-tooth's skeletons and keyed by hand
-  // (puma_animado.glb): its long legs went through its own body as they gathered.
-  { name: 'Nahuel', url: 'nahuel/3d/nahuel_animado.glb', drawn: 52, spirit: true },
+  { name: 'Perro del Baqueano', url: 'baqueano/3d/perro.glb', drawn: 43 },
+  { name: 'Nahuel', url: 'nahuel/3d/jaguar.glb', drawn: 52, spirit: true },
   { name: 'Puma (intento)', url: 'nahuel/3d/puma_animado.glb', drawn: 52 },
   // The chonchón (Tripo from turnaround C, 25 October 2026): its wings boned and its flap keyed by hand
   // (tools/blender/rig_wings.py). 60 from wingtips to the ends of its hair, as its 2D drawing.
@@ -89,6 +92,7 @@ const WHO: Who[] = [
   // The ox cart whole, as the game draws it (three/cart.ts): going, its wheels rolling and its oxen
   // walking, in place; or standing, its oxen breathing and grazing now and then.
   { name: 'Carreta', url: '', drawn: 110, cart: true },
+  { name: 'Guardián del Arrayán (pose A)', url: 'guardian-arrayan/3d/guardian.glb', drawn: 115 },
 ];
 
 /**
@@ -105,6 +109,8 @@ const DRAW = 0.45, SHOT = 0.8;
  */
 const UNSLING = MUSKET_TIMES.shoulder, SLING = MUSKET_TIMES.putBack, HOLD = 1.2, SLUNG_AGAIN = 'descolgar_y_guardar';
 const TIMING: Record<string, { lasts?: number; once?: boolean }> = {
+  'El Baqueano:tiro': { lasts: HUNT.release + HUNT.flight },
+  'Nahuel:Attack': { lasts: NAHUEL.strike },
   mosquete_sacar: { lasts: DRAW }, mosquete_disparo: { lasts: SHOT },
   mosquete_descolgar: { lasts: UNSLING }, mosquete_guardar: { lasts: SLING }, [SLUNG_AGAIN]: { lasts: UNSLING + HOLD + SLING },
   granada_sacar: { lasts: DRAW }, granada_lanzar: { lasts: SHOT },
@@ -159,7 +165,7 @@ const BURST = 'rafaga', FAN = { shots: 5, apart: 0.09, cone: 50, at: 14 / 49 };
 const REVOLVER_MUZZLE = new THREE.Vector3(0.21, 0, 0.042);
 
 /** The clips a character stands and walks with, listed first. */
-const FIRST = ['reposo_mixamo', 'caminata_mixamo', 'caminata_atras'];
+const FIRST = ['reposo_mixamo', 'caminata_mixamo', 'caminata_atras', 'Idle', 'Walk', 'Trot', 'Gallop', 'Attack', 'Bite'];
 /** How fast the cart goes in the gallery, world units a second (the 2D game's carts go 40 to 46). */
 const CART_PACE = 44;
 /** How far apart they stand when all are shown, in world units. */
@@ -208,6 +214,9 @@ battery.blasted = blast => view.jolt(blast.great ? 0.45 : 0.25, blast.great ? 6 
 /** Where the view is held while a salvo falls (it must be followed each frame for the shake to die away). */
 let framed: THREE.Vector3 | null = null;
 const spirits: Spirit[] = [];
+const boleadoras = new Boleadoras();
+boleadoras.hide();
+view.scene.add(boleadoras.group);
 const stenches: Stench[] = [];
 const wekufes = new Map<Who, Wekufe>();
 const possessed = new Map<Who, Possessed>();
@@ -303,11 +312,12 @@ async function show(list: Who[]): Promise<void> {
   for (const it of loaded.values()) { it.flung.back(); view.scene.remove(it.body); }
   shown = list;
   const all = await Promise.all(list.map(load));
+  if (shown !== list) return;
   all.forEach((it, i) => { it.body.position.x = it.home = (i - (all.length - 1) / 2) * APART; view.scene.add(it.body); });
   // Their clips: with several, those any of them has (each one lacking a clip stands as he is).
   const names = [...new Set([...all.flatMap(it => it.clips), ...(list.some(w => w.lunge) ? [LUNGE] : []), ...(list.some(w => w.dives) ? [DIVE, BITE, DOWNED] : []),
     ...(all.some(it => it.motion.has('mosquete_descolgar')) ? [SLUNG_AGAIN] : []), ...(all.some(it => it.motion.has('levantarse')) ? [RISEN] : []), ...(list.some(w => w.vomits) ? [RETCH] : []), ...(list.some(w => w.possessed) ? [SUMMONED] : []), ...(list.some(w => w.revolver) ? [BURST] : []), ...(list.some(w => w.spots) ? Object.keys(SALVOES) : []), ...(list.some(w => w.revolver) ? [ROCA_SALVO, LANDING] : [])])];
-  if (!names.includes(clip)) clip = names[0] ?? 'reposo_mixamo';
+  if (!names.includes(clip)) clip = names[0] ?? 'sin animaciones';
   clipsBar.replaceChildren();
   const playing = (n: string) => used(n) || n === LUNGE || n === DIVE || n === BITE || n === DOWNED || n === SLUNG_AGAIN || n === RISEN || n === RETCH || n === SUMMONED || n === BURST || !!SALVOES[n] || n === ROCA_SALVO || n === LANDING;
   const ordered = [...names.filter(playing), ...names.filter(n => !playing(n))];
@@ -318,11 +328,13 @@ async function show(list: Who[]): Promise<void> {
   }
   play(clip);
   view.apply({ ...view.look, far: list.length > 1 ? 1.4 : 0.6 });
+  tools.querySelectorAll("input")[2].value = String(view.look.far);
   // Framed on the middle of whoever is tallest.
   view.follow(new THREE.Vector3(0, Math.max(...list.map(w => w.drawn)) * 0.5, 0));
 }
 
 function play(name: string): void {
+  boleadoras.hide();
   leave();
   clip = name;
   into = 0;
@@ -560,9 +572,38 @@ function leave(): void {
 // The list, to choose from: each alone, and all together. The one chosen is kept for the next visit.
 const choice = document.createElement('select');
 for (const w of WHO) choice.append(new Option(w.name, w.name));
+const guardianName = 'Guardián del Arrayán';
+let gallery: ReturnType<typeof guardianGallery> | undefined;
+choice.append(new Option(guardianName, guardianName));
 choice.append(new Option('Todos juntos', ''));
 function choose(): void {
   try { localStorage.setItem('modelos.who', choice.value); } catch { /* kept only while the page is open */ }
+  if (gallery) view.scene.remove(gallery.group);
+  if (choice.value === guardianName) {
+    leave();
+    boleadoras.hide();
+    preyMark.visible = false;
+    for (const it of loaded.values()) { it.flung.back(); view.scene.remove(it.body); }
+    shown = [];
+    const actor = gallery ??= guardianGallery();
+    view.scene.add(actor.group);
+    view.apply({ ...view.look, far: 0.74 });
+    tools.querySelectorAll("input")[2].value = "0.75";
+    view.follow(new THREE.Vector3(0, 36, 0));
+    clipsBar.replaceChildren();
+    for (const name of actor.clips) {
+      const b = button(clipsBar, name, () => {
+        clip = name;
+        into = 0;
+        actor.play(name);
+        for (const x of clipsBar.children) x.classList.toggle('on', x === b);
+      });
+    }
+    const selectedClip = new URLSearchParams(location.search).get('clip');
+    const first = Math.max(0, actor.clips.indexOf(selectedClip ?? ''));
+    (clipsBar.children[first] as HTMLButtonElement).click();
+    return;
+  }
   void show(choice.value ? WHO.filter(w => w.name === choice.value) : WHO);
 }
 choice.onchange = choose;
@@ -576,7 +617,7 @@ again.classList.add('on');
 button(tools, 'pixel', () => { view.pixelated = !view.pixelated; });
 function slider(text: string, min: number, max: number, value: number, step: number, set: (v: number) => void): void {
   const label = document.createElement('label');
-  const input = Object.assign(document.createElement('input'), { type: 'range', min, max, value, step });
+  const input = Object.assign(document.createElement('input'), { type: "range", min, max, step, value });
   input.oninput = () => set(Number(input.value));
   label.append(text, input);
   tools.append(label);
@@ -586,6 +627,9 @@ slider('velocidad', 0.1, 1, 1, 0.05, v => { pace = v; });
 slider('cerca', 0.25, 1.8, 0.6, 0.05, v => view.apply({ ...view.look, far: v }));
 
 try { const kept = localStorage.getItem('modelos.who'); if (kept !== null && [...choice.options].some(o => o.value === kept)) choice.value = kept; } catch { /* the first, then */ }
+const requested = new URLSearchParams(location.search).get('modelo');
+if (requested && (requested === guardianName || WHO.some(w => w.name === requested))) choice.value = requested;
+
 /** The Wekufe coming into a dead apestado: lying while the smoke comes to him, getting up out of it as he is possessed, his agony. */
 function summoned(being: Possessed, motion: Motion, into: number, dt: number): void {
   const up = motion.seconds('levantado') / SUMMON.pace, from = SUMMON.seconds;
@@ -604,6 +648,14 @@ view.renderer.setAnimationLoop(() => {
   const dt = paused ? 0 : Math.min(0.1, (now - last) / 1000) * pace;
   last = now;
   into += dt;
+  if (gallery && choice.value === guardianName) {
+    gallery.group.rotation.y = turn;
+    gallery.update(dt, loop);
+    view.follow(new THREE.Vector3(0, 28, 0));
+    told.textContent = guardianName + ' — ' + clip + (paused ? ' (pausa)' : '');
+    view.draw();
+    return;
+  }
   // A clip played once starts over after a moment held on its end (longer for one whose end goes on
   // after it: the Wekufe's splash), while "repetir" is on.
   const once = clip !== LUNGE && (clip === RISEN || clip === RETCH || clip === SUMMONED || clip === LANDING || shown.some(w => timing(w, clip)));
@@ -628,13 +680,26 @@ view.renderer.setAnimationLoop(() => {
     if (clip === SUMMONED && possessed.get(w)) summoned(possessed.get(w)!, it.motion, into, dt);
     if (clip === 'salto' && possessed.get(w)?.leap(into, dt, it.motion)) view.jolt(LEAP.jolt.seconds, LEAP.jolt.pixels, true);
     if (clip === RETCH && w.vomits) { vomits.get(w)?.update(dt); if (into > SCREAM) it.motion.play('reposo', { blend: 0.25 }); }
+    const throwing = w.name === 'El Baqueano' && clip === 'tiro';
+    if (throwing) it.motion.hold('tiro', throwPose(into));
     it.motion.update(dt);
     it.flung.update(dt);
     it.body.rotation.y = turn;
     carried(w, it.body);
+    if (throwing) {
+      it.body.position.set(it.home, 0, 0);
+      plantThrow(it.body, into);
+      const hand = it.body.getObjectByName('R_Hand');
+      const progress = (into - HUNT.release) / HUNT.flight;
+      if (!hand || progress >= 1) boleadoras.hide();
+      else {
+        const to = { x: it.home + Math.sin(turn) * 110, y: Math.cos(turn) * 110 * ISO_Y };
+        boleadoras.update(hand.getWorldPosition(new THREE.Vector3()), turn, into, progress < 0 ? undefined : { to, progress });
+      }
+    }
   }
   step(dt);
-  for (const s of spirits) s.update(dt);
+  for (const s of spirits) s.update(dt, clip === 'Attack' ? into / NAHUEL.strike : 0);
   for (const s of stenches) s.update(dt);
   for (const p of possessed.values()) p.update(dt);
   // What his red fire hunts here: a mark swaying slowly from side to side where he throws, to be seen hit.

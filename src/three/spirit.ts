@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { unlitShader } from './pixels';
+import { MotionTrail } from './motionTrail';
 import { glow } from './realista';
 
-// What marks Inti's nahuel as a spirit in 3D, as SpiritFX does in 2D: a halo of its own cyan round its
-// body (a shell of it a little larger, drawn from inside, fading to its edge), its body lit from within
+// What marks Inti's nahuel as a spirit in 3D, as SpiritFX does in 2D: a cyan rim on its fur, its body lit from within
 // and pulsing toward white, motes of marsh fire rising off its back and fading, and a pool of its light
 // on the ground under it. No light is added to the scene (each one added rebuilds every shader, a
 // stutter). `power` fades all of it in and out, as it comes and goes.
 
 const CYAN = new THREE.Color('#46e6fa');
-/** The halo: how much larger than the body, how bright. The inner light: how much, how fast it beats. */
-const HALO = { wider: 1.12, bright: 0.55 };
+/** Surface rim intensity and pulse of the inner light. */
+const RIM = 0.32;
 const INNER = { low: 0.15, high: 0.4, beat: 3 };
 /** The motes: how many kept, how long one lives, how fast it rises, how big. The pool: how wide, how bright. */
 const MOTES = { kept: 18, life: [0.7, 1.4], rise: [14, 30], size: [2, 4] };
@@ -25,11 +25,19 @@ export class Spirit {
   private readonly motes: Mote[] = [];
   private readonly pool: THREE.Mesh;
   private time = 0;
+  private readonly trails: MotionTrail[] = [];
   /** From 0 (not there) to 1. */
   power = 1;
 
   /** `body` is the animal's model, already scaled: its meshes get a halo shell each, and are lit within. */
   constructor(private readonly body: THREE.Object3D) {
+    for (const [name, width] of [['spine_05', 12], ['tail_07', 7]] as const) {
+      const bone = body.getObjectByName(name);
+      if (!bone) continue;
+      const trail = new MotionTrail(bone, width);
+      this.trails.push(trail);
+      this.group.add(trail.mesh);
+    }
     this.halo = new THREE.ShaderMaterial({
       uniforms: { colour: { value: CYAN }, power: { value: 1 }, time: { value: 0 } },
       vertexShader: `
@@ -42,7 +50,6 @@ export class Spirit {
           #include <beginnormal_vertex>
           #include <skinnormal_vertex>
           #include <skinning_vertex>
-          transformed += normalize(objectNormal) * ${(HALO.wider - 1).toFixed(3)} ;
           vec4 mv = modelViewMatrix * vec4(transformed, 1.0);
           vNormal = normalize(normalMatrix * objectNormal);
           vView = normalize(-mv.xyz);
@@ -53,10 +60,11 @@ export class Spirit {
         varying vec3 vNormal; varying vec3 vView;
         void main() {
           float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vView)));
-          float a = pow(rim, 1.6) * ${HALO.bright.toFixed(2)} * power * (0.85 + 0.15 * sin(time * 4.0));
+          float a = pow(rim, 1.6) * ${RIM.toFixed(2)} * power * (0.85 + 0.15 * sin(time * 4.0));
           gl_FragColor = vec4(colour, a);
         }`),
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     });
     body.traverse(node => {
       if (!(node instanceof THREE.Mesh) || node.userData.spirit) return;
@@ -64,7 +72,7 @@ export class Spirit {
       if (material.emissive) this.lit.push(material);
       const shell = node instanceof THREE.SkinnedMesh ? new THREE.SkinnedMesh(node.geometry, this.halo) : new THREE.Mesh(node.geometry, this.halo);
       if (node instanceof THREE.SkinnedMesh && shell instanceof THREE.SkinnedMesh) shell.bind(node.skeleton, node.bindMatrix);
-      // The shell is in the body's own units: its widening is a share of them (one unit tall).
+      // Keep the rim on the visible skin, even around narrow limbs and the tail.
       shell.userData.spirit = true;
       shell.frustumCulled = false;
       node.add(shell);
@@ -82,7 +90,7 @@ export class Spirit {
     this.group.add(this.pool);
   }
 
-  update(dt: number): void {
+  update(dt: number, attack = 0): void {
     this.time += dt;
     const p = this.power;
     this.halo.uniforms.power.value = p;
@@ -90,8 +98,10 @@ export class Spirit {
     const beat = INNER.low + (INNER.high - INNER.low) * (0.5 + 0.5 * Math.sin(this.time * INNER.beat));
     for (const m of this.lit) m.emissive.copy(CYAN).multiplyScalar(beat * p);
     this.body.updateMatrixWorld(true);
+    // Only the leap and turn, from takeoff to the hind paws touching down.
+    for (const trail of this.trails) trail.update(dt, this.body.visible && attack >= .34 && attack <= .59);
     const box = new THREE.Box3().setFromObject(this.body, true), at = box.getCenter(new THREE.Vector3());
-    this.pool.position.set(at.x, box.min.y + 0.5, at.z);
+    this.pool.position.set(at.x, this.body.getWorldPosition(new THREE.Vector3()).y + 0.5, at.z);
     (this.pool.material as THREE.MeshBasicMaterial).opacity = POOL.bright * p;
     // A mote now and then off its back, rising and fading.
     for (const m of this.motes) {

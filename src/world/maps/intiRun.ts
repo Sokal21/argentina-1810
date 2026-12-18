@@ -105,15 +105,21 @@ export function destination(dx: number) {
 
 export function intiRun(boss: 'roca' | 'wekufe', layouts: ReturnType<typeof crossroads>['layouts'], random = Math.random) {
   const pick = (n: number) => Math.floor(random() * n);
-  const first = 1 + pick(2), total = 4 + pick(3);
+  const first = 1 + pick(2), total = 6;
   let previous = -1;
   const rooms = Array.from({ length: total }, (_, i) => {
-    const options = layouts.filter((_, n) => n !== previous);
+    const guardian = boss === 'wekufe' && i === 3;
+    // Give the Arrayán the same wide clearing as its combat preview.
+    // Reserve it on the approach so the player never repeats a room.
+    const options = layouts.filter((layout, n) => n !== previous &&
+      (guardian ? layout.name === 'La quebrada' :
+        boss !== 'wekufe' || i !== 2 || layout.name !== 'La quebrada'));
     const layout = options[pick(options.length)];
     previous = layouts.indexOf(layout);
     const spots = [...layout.spots];
     const enemies = [];
-    let budget = 3 + i + Number(i >= first);
+    const baqueano = boss === 'roca' && i === 3;
+    let budget = baqueano || guardian ? 0 : 3 + i + Number(i >= first);
     let heavy = 0;
     while (budget > 0) {
       const kinds: Foe[] = ['frontera', 'chonchon', boss === 'roca' ? 'frontera' : 'chonchon'];
@@ -124,7 +130,9 @@ export function intiRun(boss: 'roca' | 'wekufe', layouts: ReturnType<typeof cros
       const [spot] = spots.splice(pick(spots.length), 1);
       enemies.push({ kind, ...middle(spot) });
     }
-    return { name: layout.name, entry: layout.entry, exit: layout.exit, enemies };
+    // Leave room for the dogs to pass behind Inti during the introduction.
+    const entry: Plot = baqueano ? [layout.entry[0], layout.entry[1]-1] : layout.entry;
+    return { name: layout.name, entry, exit: layout.exit, baqueano, guardian, enemies };
   });
   return { boss, rooms, final: arenaDeRoca.start };
 }

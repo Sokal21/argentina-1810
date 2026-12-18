@@ -3013,6 +3013,31 @@
       "asset_id": "6c994a7b-2d15-4282-a3b9-806c98fb3ad0",
       "label": "El viajero — marco de ramas y hongos",
       "file": "assets/hud/iconos/ramas.png"
+    },
+    {
+      "asset_id": "35f2a2b0-7134-41ff-8ef9-e14a22afef14",
+      "label": "Inti — El Baqueano, concepto A",
+      "file": "docs/historia/inti/baqueano/baqueano_a.png"
+    },
+    {
+      "asset_id": "9732e614-4467-4888-b2bd-a7bd776d503e",
+      "label": "Inti — El Baqueano, concepto B",
+      "file": "docs/historia/inti/baqueano/baqueano_b.png"
+    },
+    {
+      "asset_id": "8ce8880c-1cea-4d7d-8ce2-31b974014b8f",
+      "label": "Inti — El Baqueano, concepto C",
+      "file": "docs/historia/inti/baqueano/baqueano_c.png"
+    },
+    {
+      "asset_id": "cf39754e-2d02-4d2c-9baf-3bfeead96b14",
+      "label": "Inti — El Baqueano B, vistas 1",
+      "file": "docs/historia/inti/baqueano/giro_1.jpg"
+    },
+    {
+      "asset_id": "ce6ca04a-dff3-45a8-a330-0bdf091439b1",
+      "label": "Inti — El Baqueano B, vistas 2",
+      "file": "docs/historia/inti/baqueano/giro_2.jpg"
     }
   ]
 }

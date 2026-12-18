@@ -377,7 +377,7 @@ export class World3D {
   }
 
   rivalBolt(x: number, y: number, radius: number): void {
-    this.rival?.lightning?.strike(x, y, radius);
+    this.rival?.lightning?.strike(x, y, radius, this.view.camera);
   }
 
   /** Where the other player is drawn, if they are. */
@@ -472,7 +472,7 @@ export class World3D {
 
   /** Inti's lightning falls on a patch of the 2D ground. */
   bolt(x: number, y: number, radius: number): void {
-    this.lightning?.strike(x, y, radius);
+    this.lightning?.strike(x, y, radius, this.view.camera);
   }
 
   /** Inti calls the lightning down on a patch. */

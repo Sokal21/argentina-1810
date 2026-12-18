@@ -20,7 +20,7 @@ const GATHER = { light: 900, reach: 260, over: 30 };
 const LAND = { ringFrom: 0.5, ringTo: 1.3, pool: 2.6, sparks: 26, speed: [40, 120], up: [40, 130], fall: 300, sparkLife: [0.25, 0.55], scorch: 2.5 };
 const DECAY = 1.2;
 
-interface Strike { at: THREE.Vector3; radius: number; t: number; next: number; lines: THREE.Group; glowColumn: THREE.Sprite; ring: THREE.Mesh; pool: THREE.Mesh; light: THREE.PointLight | null }
+interface Strike { sky: number; at: THREE.Vector3; radius: number; t: number; next: number; lines: THREE.Group; glowColumn: THREE.Sprite; ring: THREE.Mesh; pool: THREE.Mesh; light: THREE.PointLight | null }
 interface Spark { sprite: THREE.Sprite; v: THREE.Vector3; t: number; life: number }
 
 export class Lightning3D {
@@ -50,13 +50,15 @@ export class Lightning3D {
   }
 
   /** A bolt falls on the patch of this radius about a spot of the 2D ground. */
-  strike(x: number, y: number, radius: number): void {
+  strike(x: number, y: number, radius: number, camera: THREE.OrthographicCamera): void {
+    // Clear the top edge even when the target is at the bottom of a wide shot.
+    const sky = Math.max(BOLT.sky, ((camera.top - camera.bottom) / camera.zoom + 96) * UPRIGHT);
     const at = ground(x, y);
     const lines = new THREE.Group();
     const glowColumn = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: CYAN, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     glowColumn.center.set(0.5, 0);
     glowColumn.position.copy(at);
-    glowColumn.scale.set(60, BOLT.sky, 1);
+    glowColumn.scale.set(60, sky, 1);
     const ring = new THREE.Mesh(this.ringShape, this.additive(WHITE, null));
     const pool = new THREE.Mesh(this.discShape, this.additive(PALE));
     ring.position.copy(at).y += 0.8;
@@ -65,7 +67,7 @@ export class Lightning3D {
     const light = this.flashes.find(l => !this.strikes.some(s => s.light === l)) ?? null;
     if (light) light.position.copy(at).y += FLASH.over;
     this.group.add(lines, glowColumn, ring, pool);
-    this.strikes.push({ at, radius, t: 0, next: 0, lines, glowColumn, ring, pool, light });
+    this.strikes.push({ sky, at, radius, t: 0, next: 0, lines, glowColumn, ring, pool, light });
     // Sparks thrown up and out, falling back.
     for (let i = 0; i < LAND.sparks; i++) {
       const a = Math.random() * Math.PI * 2, r = (n: number[]) => n[0] + Math.random() * (n[1] - n[0]), speed = r(LAND.speed);
@@ -102,11 +104,11 @@ export class Lightning3D {
       line.geometry.dispose();
       (line.material as THREE.Material).dispose();
     }
-    const top = s.at.clone().add(new THREE.Vector3((Math.random() * 2 - 1) * BOLT.lean, BOLT.sky, 0));
-    const trunk = this.path(top, s.at, BOLT.steps, BOLT.stray);
+    const top = s.at.clone().add(new THREE.Vector3((Math.random() * 2 - 1) * BOLT.lean, s.sky, 0));
+    const trunk = this.path(top, s.at, Math.ceil(BOLT.steps * s.sky / BOLT.sky), BOLT.stray);
     const forks = [trunk];
     for (let i = 0; i < 2; i++) {
-      const from = trunk[4 + Math.floor(Math.random() * (trunk.length - 8))];
+      const from = trunk[trunk.length - 5 - Math.floor(Math.random() * (BOLT.steps - 7))];
       const to = from.clone().add(new THREE.Vector3((Math.random() * 2 - 1) * 55, -(35 + Math.random() * 45) * UPRIGHT, (Math.random() * 2 - 1) * 30));
       forks.push(this.path(from, to, 5, 8));
     }

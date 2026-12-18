@@ -1,0 +1,49 @@
+.inti-boss {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(76vw, 920px);
+  pointer-events: none;
+  color: #fff1cf;
+  font: 400 clamp(20px, 2.15vw, 31px)/1 "Jacquard 12", serif;
+  text-shadow: 0 2px 1px #110b07, 1px 0 2px #110b07, 0 0 7px #000;
+}
+.inti-boss strong { font-weight: 400; margin-left: 5px; }
+.inti-boss-track {
+  position: relative;
+  margin-top: 5px;
+  height: clamp(7px, 1vh, 12px);
+  border: 1px solid #bc9657;
+  padding: 2px;
+  background: #180f0bee;
+  box-shadow: 0 0 0 1px #150e08, 0 2px 6px #000b, inset 0 1px #503821;
+}
+.inti-boss-track::before, .inti-boss-track::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  top: 50%;
+  background: #603624;
+  border: 2px solid #d0ab68;
+  transform: translateY(-50%) rotate(45deg);
+  box-shadow: 0 0 0 1px #29180e;
+  z-index: 1;
+}
+.inti-boss-track::before { left: -6px; }
+.inti-boss-track::after { right: -6px; }
+.inti-boss-track i {
+  position: absolute;
+  inset: 2px;
+  transform-origin: left;
+  background: linear-gradient(#ffcc73, #aa6b27);
+  transition: transform .37s ease-out .18s;
+}
+.inti-boss-track i + i {
+  background: linear-gradient(#ea8061 0 10%, #c23223 18%, #9b1c19 62%, #691514);
+  transition: transform .09s linear;
+}
+@media (max-height: 520px) {
+  .inti-boss { width: 55vw; font-size: 18px; }
+  .inti-boss-track { margin-top: 2px; height: 5px; }
+}

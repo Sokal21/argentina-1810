@@ -148,6 +148,11 @@ export function ground(a: Vec, b: Vec): number {
   return Math.hypot(b.x - a.x, (b.y - a.y) / ISO_Y);
 }
 
+/** The Guardian's collision width includes its arms. Aim at the base of the trunk. */
+export function inStrike(patch: Vec, spot: Vec, radius: number, girth: number, guardian: boolean): boolean {
+  return ground(patch, spot) <= radius + (guardian ? 0 : girth);
+}
+
 // The pointer's spot, pulled in to the strike's range if it is beyond it.
 function reach(from: Vec, pointer: Vec): Vec {
   const far = ground(from, pointer);

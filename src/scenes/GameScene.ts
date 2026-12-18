@@ -1,3 +1,6 @@
+import { LOOKS as SOLDIER_LOOKS } from '../three/realista';
+import { preloadGuardian } from '../three/guardianSkin';
+import { guardianEncounter } from '../three/guardianDuel';
 import { Traveler } from '../story/traveler';
 import { GIFTS, RunItems } from '../machi/blessings';
 import { chooseBlessing } from '../story/chooseBlessing';
@@ -27,7 +30,7 @@ import { Lightning } from '../fx/lightning';
 import { LookFX } from '../fx/LookFX';
 import { controls, fx } from '../fx/settings';
 import { Keys } from '../input';
-import { Abilities, ground, HEAL, MANA, STRIKE, type Ability } from '../machi/abilities';
+import { Abilities, ground, inStrike, HEAL, MANA, STRIKE, type Ability } from '../machi/abilities';
 import { lands, MachiController, STEER, type Arm, type MachiInput, type Strike, type Vec } from '../machi/controller';
 import { BOLT_RANGE, FRAME, ISO_Y, INTI_3D, KITS, type Hero } from '../machi/data';
 import { BLOW, FURY, Fury, WOUND } from '../machi/fury';
@@ -38,7 +41,9 @@ import { overlaps, pushOut, type Footprint } from '../world/footprint';
 import { drawGround as layGround } from '../world/ground';
 import { Meadow } from '../fx/meadow';
 import { Silhouettes } from '../fx/silhouette';
-import { playMusic } from '../music';
+import { Baqueano, HUNT as BAQUEANO } from '../tropa/baqueano';
+import { BaqueanoFigure } from '../three/baqueano';
+import { music, playMusic } from '../music';
 import { RUN, Stamina } from '../machi/stamina';
 import { Water } from '../fx/water';
 import { Country, loadCountry, loadFences, raiseBuildings, raiseFences } from '../world/country';
@@ -476,7 +481,12 @@ export class GameScene extends Phaser.Scene {
   private rocaIn = 0;
   private landed = false;
   /** Whether Roca's column has been laid about her yet (COLUMN). */
+  private arrayan?: { actor: Trooper; fight: ReturnType<typeof guardianEncounter>; ready: boolean; engaged: boolean; bind: number; x: number; y: number };
+  private previewHunt = false;
+  private replayIntro?: () => void;
+  private hunt?: { fight: Baqueano; figures: BaqueanoFigure; team: Trooper[] };
   private mustered = true;
+  private nahuelDemo?: { wait: number };
   /** The post each soldier who holds one stands at. */
   private posts = new Map<Soldier, Post>();
   /**
@@ -583,6 +593,7 @@ export class GameScene extends Phaser.Scene {
   private awakening?: number;
   private victory?: { path: IntiPath; remaining: number };
   private defeat?: (seconds: number) => boolean;
+  private lastFraming?: Vec & { zoom: number };
   private curtain?: HTMLElement;
   private fade = 0;
   private leavingRoom = false;
@@ -592,14 +603,19 @@ export class GameScene extends Phaser.Scene {
     playMusic(this.hero === 'cabral' ? 'cabral' : null);
     this.map = this.versusAsked ? VERSUS_MAPS[this.hero] : MAPS[this.hero];
     const params = new URLSearchParams(location.search);
-    const direct = ['roca', 'wekufe'].includes(params.get('jefe') ?? '');
+    this.nahuelDemo = import.meta.env.DEV && this.hero === 'inti' && !this.versusAsked && params.get('ir') === 'nahuel'
+      ? { wait: 1.5 } : undefined;
+    const direct = !!this.nahuelDemo || ['roca', 'wekufe'].includes(params.get('jefe') ?? '');
     const ruka = params.get('ruka');
     const preview = ruka === 'tripo' || ruka === 'blender';
+    this.clearHunt();
+    this.previewHunt = false;
     this.runItems = undefined;
     this.journey = undefined;
     this.traveler = new Traveler();
     this.farewell = undefined;
     this.defeat = this.returning = undefined;
+    this.lastFraming = undefined;
     this.victory = undefined;
     if (import.meta.env.DEV && this.hero === 'inti' && params.get('ir') === 'final') {
       this.victory = { path: params.get('camino') === 'wekufe' ? 'wekufe' : 'roca', remaining: .2 };
@@ -625,6 +641,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.size = this.map ? extent(this.map) : FIELD;
     this.start = this.map ? middle(this.map.start) : { x: FIELD.width / 2, y: FIELD.height / 2 };
+    if (this.nahuelDemo) this.start = { ...this.start, y: this.start.y - 160 };
     // Open country has no forest: what cannot be crossed is shaded, and what is built stands as blocks.
     this.sight = new Sight();
     this.three = this.map ? World3D.of(this.map, document.getElementById('world')!, this.hero) : undefined;
@@ -704,6 +721,21 @@ export class GameScene extends Phaser.Scene {
     this.plague.cure();
     // Hers is laid about her once she is where the game begins (muster), wherever that is.
     this.mustered = his || !map || this.versusAsked;
+    if (import.meta.env.DEV && this.paths && ['guardian','baqueano'].includes(params.get('ir') ?? '')) {
+      const tree = params.get('ir') === 'guardian';
+      this.previewHunt = true;
+      this.journey = intiRun(tree ? 'wekufe' : 'roca', this.paths.layouts);
+      this.runItems = new RunItems(this.journey.rooms.length);
+      this.runItems.clear(1);
+      this.runItems.clear(2, () => 0);
+      this.runItems.choose('basic');
+      this.runItems.clear(3);
+      this.roomIndex = 3;
+      this.start = middle(this.journey.rooms[3].entry);
+      this.machi.x = this.start.x;
+      this.machi.y = this.start.y;
+      this.chargeUp();
+    }
     if (import.meta.env.DEV && this.paths && params.get('ir') === 'viajero') {
       const run = this.journey = intiRun(params.get('camino') === 'wekufe' ? 'wekufe' : 'roca', this.paths.layouts);
       this.runItems = new RunItems(run.rooms.length);
@@ -1162,7 +1194,10 @@ export class GameScene extends Phaser.Scene {
     cam.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => this.sight.look(cam.worldView));
     // In 3D nothing of the world is drawn here.
     if (this.three && !this.overlaid) cam.setVisible(false);
-    if (this.overlaid) cam.stopFollow();
+    if (this.overlaid) {
+      cam.stopFollow();
+      this.marker.setScrollFactor(0);
+    }
 
     if (this.renderer.type === Phaser.WEBGL && !this.three) {
       const renderer = this.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
@@ -1344,8 +1379,18 @@ export class GameScene extends Phaser.Scene {
     }
     const standing = this.vitals.standing && !this.returning;
     // Down, she takes no orders.
-    const watching = this.openingForest;
-    const input = standing && !this.study && !this.leavingRoom && !watching ? this.readInput() : { dx: 0, dy: 0, attack: false };
+    const reading = !!this.hunt?.fight.reading;
+    const watching = this.openingForest || !!(this.arrayan && !this.arrayan.ready) || !!(this.hunt && !this.hunt.figures.ready);
+    const rooted = !!this.hunt?.fight.anchor || (this.arrayan?.bind ?? 0) > 0;
+    const input: MachiInput = standing && !this.study && !this.leavingRoom && !watching ? this.readInput() : { dx: 0, dy: 0, attack: false };
+    if (this.arrayan && (input.dx || input.dy || input.move?.x || input.move?.y || input.attack || input.dash)) this.arrayan.engaged = true;
+    // Let held movement flow through the greeting, but never queue an attack or dash.
+    if (reading) { input.attack = false; input.dash = false; }
+    // The preview loops only while nobody is playing.
+    if (this.replayIntro && (input.dx || input.dy || input.move?.x || input.move?.y || input.attack || input.dash)) {
+      this.replayIntro = undefined;
+    }
+    if (rooted) { input.dx = input.dy = 0; input.move = null; input.dash = false; }
     // With the musket up the attack is its trigger, not a cut: it is kept
     // from the sabre until it has been let go again.
     this.trigger = input.attack && !this.attackWas;
@@ -1366,16 +1411,17 @@ export class GameScene extends Phaser.Scene {
       const goes = input.move ?? { x: input.dx, y: input.dy }, len = Math.hypot(goes.x, goes.y), steer = this.machi.steer;
       backing = !this.machi.kit.freeMovement && !!steer && len > 0 && (goes.x * steer.x + goes.y * steer.y) / len < STEER.runAhead;
     } else this.machi.steer = null;
-    const running = this.stamina.update(dt, standing && !this.machi.isDashing && !backing && (this.keys.running || touch.run || pad.run), this.machi.isMoving);
+    const running = this.stamina.update(dt, standing && !rooted && !this.machi.isDashing && !backing && (this.keys.running || touch.run || pad.run), this.machi.isMoving);
     // With the gamepad he walks as fast as the stick is pushed: all the way over, his full walk.
     const pushed = pad.on && !running && pad.stick ? PAD_CREEP + (1 - PAD_CREEP) * push(pad.stick) : 1;
     // Standing in a plague-dead soldier's pool she is slowed (tropa/vomit.ts).
     this.machi.pace = tune.speed * (this.wrath.active ? RAGE.pace : 1) * (running ? RUN : pushed) * (this.mired ? this.mire : 1);
+    if (this.hunt?.fight.tangled) this.machi.pace *= rooted ? 0 : .52;
     this.machi.haste = this.wrath.active ? RAGE.haste : 1;
     const from = { x: this.machi.x, y: this.machi.y };
     // A dodge is paid for when it begins, once: a press the hero could not act on costs nothing.
     const dodges = this.machi.dashes;
-    this.machi.mayDash = this.stamina.canDodge;
+    this.machi.mayDash = !reading && !rooted && this.stamina.canDodge;
     // In 3D his speed and his roll are the look's, which the panel may be changing.
     const in3d = this.shownIn3d;
     if (in3d && this.hero === 'cabral') {
@@ -1477,6 +1523,8 @@ export class GameScene extends Phaser.Scene {
     this.lurk(dt);
     this.retched(dt);
     this.shelled(dt);
+    if (this.hunt && standing) this.updateHunt(dt);
+    if (this.arrayan && standing) this.updateGuardian(dt);
     this.fightRoca(dt);
     this.fightWekufe(dt);
     const safe = !!this.map && !!zoneAt(this.map, this.machi.x, this.machi.y)?.safe;
@@ -1556,8 +1604,8 @@ export class GameScene extends Phaser.Scene {
         awake[j].shove(ux * step, uy * step);
       }
     }
-    this.useAbilities(dt, standing);
-    this.unleash(dt, standing);
+    this.useAbilities(dt, standing && !reading);
+    this.unleash(dt, standing && !reading);
     // In his rage his fury is not spent.
     if (this.wrath.active) this.fury.gain(FURY);
     const blow = this.machi.takeStrike();
@@ -1610,7 +1658,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.lightning.update(dt);
     this.updateGrenades(dt);
-    this.updateOrbs(dt, watching || this.openingForest);
+    this.updateOrbs(dt, watching || reading || this.openingForest);
     // Only the nearest of those within reach offers to talk, or is heard. The sign over
     // them comes up as one draws near and goes out as one leaves, rather than snapping.
     let nearest: Talker | undefined;
@@ -1640,6 +1688,7 @@ export class GameScene extends Phaser.Scene {
     // In 3D what can be done with whoever is near is said over them there.
     const guest = this.farewell && this.crossing - GREETING < this.farewell.duration ? this.guest : undefined;
     if (guest && this.farewell) this.three?.hint(this.farewell.text, guest, true);
+    else if (this.hunt?.figures.ready && this.hunt.fight.speech) this.three?.hint(this.hunt.fight.speech, this.hunt.team[1].ground, true);
     else this.three?.hint(nearest ? glyphs(nearest.hint.text) : null, nearest ?? null);
     // What is being brought somewhere comes along behind the hero, worn down by whoever gets near it.
     this.orders?.clear();
@@ -1774,11 +1823,13 @@ export class GameScene extends Phaser.Scene {
         return { x: o.x, y: o.y, up: o.y - o.glow.y, alpha: o.glow.alpha, scale: o.glow.scaleX };
       }), this.abilities.pending.map(p => ({ x: p.x, y: p.y, share: Math.min(1, p.t / STRIKE.delay) })), this.abilities.healShare,
         this.machi.channelling === 'call' ? this.machi.channelShare : null);
+      if (this.hero === 'inti') this.showEnemyLife();
       if (this.hudIn3d && !this.returning && !this.defeat) {
         const growth = this.growth;
         const look = HUD_LOOKS[this.playing], [life, other] = LAYOUTS[this.playing].vessels;
         // Each glass reads what the 2D HUD's does: life, and her mana or his fury.
         this.three.hud(look, {
+          boss: this.bossLife(),
           life: life.read(this), mana: other.read(this), level: growth?.level ?? 0, growth: growth?.share ?? 0,
           breath: this.breath.share, winded: this.breath.winded,
           skills: LAYOUTS[this.playing].skills.map(s => this.skill(s.ability)), ultimate: this.ultimate, draughts: this.draughts.left,
@@ -1808,6 +1859,12 @@ export class GameScene extends Phaser.Scene {
         this.three.view.campLighting(atCamp);
         const close = Math.min((camera.top - camera.bottom) / 265, (camera.right - camera.left) / 300);
         let zoom = 1 + (close - 1) * visitZoom;
+        if (this.arrayan && !this.arrayan.fight.fallen && !this.defeat) {
+          const boss = this.arrayan.actor.ground;
+          centre.x += (boss.x-centre.x)*.38;
+          centre.y += (boss.y-115-centre.y)*.44;
+          zoom = Math.min(1,(camera.top-camera.bottom)/805,(camera.right-camera.left)/800);
+        }
         if (atCamp) {
           // Use world distances so walking back out follows the same gentle curve.
           const dx = this.machi.x - this.start.x;
@@ -1828,7 +1885,18 @@ export class GameScene extends Phaser.Scene {
           centre.y += (this.map.arrayan.y - 128 - centre.y) * crown;
           zoom *= 1 + .39 * (1 - Phaser.Math.SmootherStep(rebirth, .56, 1));
         }
-        if (this.defeat) zoom *= 1 + .3 * Phaser.Math.SmootherStep(this.returnTime, 0, 1.4);
+        if (!this.defeat) {
+          // Keep the last framing before shake, including the wide Guardian shot.
+          this.lastFraming = Object.assign(centre, { zoom });
+        } else if (this.lastFraming) {
+          const from = this.lastFraming;
+          const progress = Phaser.Math.SmootherStep(this.returnTime, 0, 1.4);
+          zoom = Phaser.Math.Linear(from.zoom, 1.3, progress);
+          // Ease Inti's screen offset to zero while the camera closes in.
+          const offset = (1 - progress) * from.zoom / zoom;
+          centre.x = this.machi.x + (from.x - this.machi.x) * offset;
+          centre.y = this.machi.y - CHEST + (from.y - this.machi.y + CHEST) * offset;
+        }
         if (camera.zoom !== zoom) {
           camera.zoom = zoom;
           camera.updateProjectionMatrix();
@@ -1842,7 +1910,18 @@ export class GameScene extends Phaser.Scene {
         this.lockRing.setVisible(!!this.locked);
         if (this.locked) this.lockRing.setPosition(this.locked.ground.x, this.locked.ground.y).setAlpha(0.65 + 0.35 * Math.sin(this.time.now / 120));
         const cam = this.cameras.main, centre = this.three.centre;
-        cam.setZoom(this.three.view.pixel / this.three.view.look.far / this.scale.zoom);
+        const view = this.three.view;
+        const baseZoom = view.pixel / view.look.far / this.scale.zoom;
+        cam.setZoom(baseZoom * view.camera.zoom);
+        // The sun is a native cursor. Keep its ring in screen space, even
+        // when terrain elevation, camera shake or zoom move the ground.
+        if (this.marker.visible) {
+          const mouse = this.input.activePointer;
+          const cx = cam.width * cam.originX, cy = cam.height * cam.originY;
+          this.marker.setPosition(cx + (mouse.x - cam.x - cx) / cam.zoom,
+                                  cy + (mouse.y - cam.y - cy) / cam.zoom)
+            .setScale(baseZoom / cam.zoom);
+        }
         cam.centerOn(centre.x, centre.y);
       }
     }
@@ -2172,6 +2251,7 @@ export class GameScene extends Phaser.Scene {
     // The same keys are each character's own abilities. They are read either
     // way, so a press is not kept for later.
     const pressed = this.keys.abilities();
+    if (standing && (pressed.strike || pressed.heal)) this.replayIntro = undefined;
     const keys = this.hero === 'inti' ? pressed : { strike: false, heal: false };
     // In his rage he uses nothing but the sabre.
     const his = this.hero === 'cabral' && standing && !this.wrath.active;
@@ -2216,7 +2296,7 @@ export class GameScene extends Phaser.Scene {
       // Whatever stands on the patch, or flies over it, takes the bolt.
       for (const enemy of this.foes) {
         const spot = enemy.ground;
-        if (!exposed(enemy) || ground(patch, spot) > this.strikeRadius + enemy.girth) continue;
+        if (!exposed(enemy) || !inStrike(patch, spot, this.strikeRadius, enemy.girth, enemy === this.arrayan?.actor)) continue;
         this.wound(enemy, spot.x - patch.x || 1, spot.y - patch.y, STRIKE.damage, 'first');
       }
     }
@@ -2267,7 +2347,7 @@ export class GameScene extends Phaser.Scene {
   // does nothing; returns whether it counted.
   private hurt(amount = 1): boolean {
     // While she heals no blow nor ball hurts her (the user, 27/10/2026): she stands still a second for it.
-    if (this.victory || cheats.unhurt || this.machi.isDashing || this.abilities.isHealing || !this.vitals.hit(this.wrath.active, amount)) return false;
+    if (this.nahuelDemo || this.victory || cheats.unhurt || this.machi.isDashing || this.abilities.isHealing || !this.vitals.hit(this.wrath.active, amount)) return false;
     // Being hurt angers him.
     if (this.hero === 'cabral') this.fury.gain(WOUND * this.bonus('flow'));
     this.flash = 1;
@@ -2351,6 +2431,8 @@ export class GameScene extends Phaser.Scene {
     if (this.waitingForVisit) return;
     const room = this.journey?.rooms[this.roomIndex];
     if (!room || this.leavingRoom) return;
+    if (this.hunt && this.hunt.fight.fallen < 3.7) return;
+    if (this.arrayan && !this.arrayan.fight.fallen) return;
     if (this.foes.some(foe => foe.alive)) return;
     const run = this.runItems;
     const { exit } = room;
@@ -2399,7 +2481,147 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private clearHunt(): void {
+    if (this.arrayan) {
+      const {actor,fight} = this.arrayan;
+      fight.group.removeFromParent();
+      this.standing.delete(actor);
+      actor.zone.destroy();
+      this.arrayan = undefined;
+    }
+    if (!this.hunt) return;
+    this.hunt.figures.group.removeFromParent();
+    this.hunt.team.forEach((actor,i) => {
+      if (i !== 1) this.three?.life('hunt'+i,null,0,null);
+      this.standing.delete(actor);
+      actor.zone.destroy();
+    });
+    this.replayIntro = undefined;
+    this.hunt = undefined;
+  }
+
+  private whistle(): void {
+    if (music.muted || this.sound.mute || this.previewHunt || !('context' in this.sound)) return;
+    const audio = this.sound.context as AudioContext;
+    if (audio.state !== 'running') return;
+    const tone = audio.createOscillator(), gain = audio.createGain(), now = audio.currentTime;
+    tone.frequency.setValueAtTime(1220,now);
+    tone.frequency.linearRampToValueAtTime(1780,now+.13);
+    tone.frequency.linearRampToValueAtTime(1390,now+.38);
+    gain.gain.setValueAtTime(0,now);
+    gain.gain.linearRampToValueAtTime(.038*music.volume,now+.04);
+    gain.gain.linearRampToValueAtTime(0,now+.4);
+    tone.connect(gain).connect(audio.destination);
+    tone.start(now);
+    tone.stop(now+.41);
+  }
+
+  private startGuardian(): void {
+    const exit = this.journey!.rooms[this.roomIndex].exit;
+    const x = exit.x, y = (exit.y + this.start.y + 32)/2;
+    const actor = new Trooper(this,'frontera',x,y,{...KINDS.frontera,steady:true,life:56,girth:33});
+    actor.hold(this.walkable);
+    actor.sleep();
+    const body = actor.zone.body as Phaser.Physics.Arcade.Body;
+    actor.zone.setSize(68,106);
+    body.setSize(68,106);
+    body.enable = false;
+    this.physics.add.overlap(this.bolts.bodies,actor.zone,this.struck);
+    const fight = guardianEncounter((amount,root)=>{
+      if (this.hurt(amount) && root && this.arrayan) this.arrayan.bind = .38;
+    },pixels=>this.three?.view.impact(pixels));
+    fight.group.scale.setScalar(48);
+    fight.group.position.set(x,heightAt(x,y),y/ISO_Y);
+    this.three?.view.scene.add(fight.group);
+    this.arrayan = {actor,fight,ready:false,engaged:false,bind:0,x,y};
+    void fight.ready.then(()=>{
+      if (this.arrayan?.actor === actor) this.arrayan.ready = true;
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>this.clearHunt());
+  }
+
+  private updateGuardian(dt:number): void {
+    const encounter = this.arrayan!;
+    if (!encounter.ready) return;
+    const {actor,fight,x,y} = encounter;
+    encounter.bind = Math.max(0,encounter.bind-dt);
+    if (!actor.alive) {
+      fight.die(dt);
+      (actor.zone.body as Phaser.Physics.Arcade.Body).enable = false;
+      return;
+    }
+    const scale = fight.group.scale.x, step = dt*tune.foes;
+    if (actor.brain.life < actor.brain.max) encounter.engaged = true;
+    if (encounter.engaged) fight.tick(step,(this.machi.x-x)/scale,(this.machi.y-y)/(scale*ISO_Y));
+    actor.brain.x = x+fight.position.x*scale;
+    actor.brain.y = y+fight.position.z*scale*ISO_Y;
+    fight.group.position.y = heightAt(actor.brain.x,actor.brain.y);
+    actor.update(step,null);
+    actor.sleep();
+    fight.hit(actor.hurt);
+    actor.zone.y = actor.brain.y-53;
+  }
+
+  private startHunt(): void {
+    const team = [-1,0,1].map(side => {
+      const dog = !!side;
+      const y = this.start.y - (side < 0 ? 54 : dog ? 112 : 162);
+      let x = this.start.x;
+      // Start each hound beneath the trees on its own side of this clearing.
+      if (dog) while (Math.abs(x - this.start.x) < 432 && this.walkable(x + side * 12, y)) x += side * 12;
+      const actor = new Trooper(this, 'frontera', x, y,
+        { ...KINDS.frontera, steady: true, life: dog ? 6 : 32, girth: dog ? 12 : 15 });
+      actor.hold(this.walkable);
+      (actor.zone.body as Phaser.Physics.Arcade.Body).enable = false;
+      if (dog) {
+        actor.zone.setSize(36,36);
+        (actor.zone.body as Phaser.Physics.Arcade.Body).setSize(36,36);
+      }
+      this.physics.add.overlap(this.bolts.bodies,actor.zone,this.struck);
+      return actor;
+    });
+    if (import.meta.env.DEV && this.previewHunt && new URLSearchParams(location.search).has('solo')) {
+      for (const dog of [team[0],team[2]]) dog.brain.hit(0,0,dog.brain.life);
+    }
+    const fight = new Baqueano(team[1].brain,team[0].brain,team[2].brain,this.walkable);
+    const figures = new BaqueanoFigure(fight);
+    this.three?.view.scene.add(figures.group);
+    this.hunt = { team, fight, figures };
+    if (import.meta.env.DEV && this.previewHunt && new URLSearchParams(location.search).has('intro')) {
+      const spawns = team.map(({brain}) => ({x:brain.x,y:brain.y}));
+      this.replayIntro = () => {
+        team.forEach(({brain},i) => Object.assign(brain,spawns[i]));
+        this.hunt!.fight = new Baqueano(team[1].brain,team[0].brain,team[2].brain,this.walkable);
+      };
+    }
+    for (const actor of team) actor.sleep();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.clearHunt());
+  }
+
+  private updateHunt(dt: number): void {
+    const {team,fight,figures} = this.hunt!;
+    if (!figures.ready) return;
+    if (this.replayIntro && fight.elapsed >= 5.65) { this.replayIntro(); return; }
+    const step = dt * tune.foes;
+    const opening = fight.elapsed < BAQUEANO.combat;
+    fight.update(step,this.machi,n=>!this.replayIntro && this.hurt(n),()=>this.whistle());
+    if (opening && fight.elapsed >= BAQUEANO.combat) {
+      this.shake(160,.0065);
+      if (touch.on && !pad.on) navigator.vibrate?.(90);
+    }
+    team.forEach((actor,i) => {
+      actor.update(step,null);
+      actor.sleep();
+      if (i !== 1) actor.zone.y = actor.brain.y - 20;
+      const fighting = team[1].alive && actor.alive;
+      if (!fighting) (actor.zone.body as Phaser.Physics.Arcade.Body).enable = false;
+      if (i !== 1) this.three?.life('hunt'+i, fighting ? actor.ground : null, 57, actor.brain.life/actor.brain.max);
+    });
+    figures.update(fight,step,team.map(t=>t.hurt));
+  }
+
   private enterRoom(): void {
+    this.clearHunt();
     const run = this.journey!;
     this.crossing = 0;
     this.farewell = undefined;
@@ -2428,6 +2650,9 @@ export class GameScene extends Phaser.Scene {
     const run = this.journey;
     const room = run?.rooms[this.roomIndex];
     if (run && room) {
+      if (run.rooms[this.roomIndex + 1]?.guardian) preloadGuardian();
+      if (room.guardian) { this.startGuardian(); return; }
+      if (room.baqueano) { this.startHunt(); return; }
       const bounds = { minX: 0, maxX: this.size.width, minY: 0, maxY: this.size.height };
       for (const { kind, x, y } of room.enemies) {
         if (kind === 'chonchon') {
@@ -2447,7 +2672,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const boss = run?.boss ?? new URLSearchParams(location.search).get('jefe');
-    if (boss !== 'roca') { this.musterWekufe(); return; }
+    if (!this.nahuelDemo && boss !== 'roca') { this.musterWekufe(); return; }
     const bounds = { minX: 0, maxX: this.size.width, minY: 0, maxY: this.size.height };
     const near = ([dx, dy]: [number, number]): Vec | null => {
       // The nearest ground that can be walked, round about the spot, out to a few plots.
@@ -2470,6 +2695,15 @@ export class GameScene extends Phaser.Scene {
       this.physics.add.overlap(this.bolts.bodies, soldier.zone, this.struck);
       return soldier;
     };
+    if (this.nahuelDemo) {
+      this.chargeUp();
+      const ring: [number, number][] = [[158, 18], [194, -122], [12, -155], [-165, -112], [-193, 20], [-58, 139]];
+      for (const offset of ring) {
+        const soldier = enlist('frontera', offset);
+        if (soldier) this.column.add(soldier);
+      }
+      return;
+    }
     for (const offset of COLUMN.riflemen) {
       // Each at his post, as a garrison's men: up again once she has rested in her camp.
       const soldier = enlist('frontera', offset);
@@ -2575,8 +2809,7 @@ export class GameScene extends Phaser.Scene {
     }
     // As one dies the Wekufe goes to the next of them, or, from the last, to where he will stand himself.
     this.three.poseidos(dt, bodies, who => who === body ? bodies[fight.nth + 1]?.ground ?? fight.middle : null);
-    const shown = body?.alive && !body.brain.under;
-    this.three.life('poseido', shown ? body.ground : null, POSSESSED.over, body ? body.brain.life / body.brain.max : null);
+
   }
 
   /** The Wekufe's fight: his mind goes about it, his body (a soldier's, to be struck) goes with it, and what he does to her is taken here. */
@@ -2607,8 +2840,7 @@ export class GameScene extends Phaser.Scene {
     if (deed.clawed) this.hurt(deed.clawed);
     if (deed.haunted) this.hurt(deed.haunted);
     if (this.three.wekufe(dt, mind, her, this.machi.isDashing, soldier.hurt)) this.hurt(WEKUFE_SAYS.fire);
-    // His life over his head, to try him out by.
-    this.three.life('wekufe', fight.dead || mind.under ? null : { x: mind.x, y: mind.y }, 165, soldier.brain.life / soldier.brain.max);
+
   }
 
   /**
@@ -2794,7 +3026,7 @@ export class GameScene extends Phaser.Scene {
     if (!controls.mouse || arrows) return input;
 
     const mouse = this.input.activePointer, pointer = this.underMouse();
-    this.marker.setPosition(Math.round(pointer.x), Math.round(pointer.y));
+    if (!this.overlaid) this.marker.setPosition(Math.round(pointer.x), Math.round(pointer.y));
     // The screen shows the ground foreshortened; undo that to get a true
     // direction on it.
     const toward = (fromX: number, fromY: number, reach: number): Vec | null => {
@@ -2973,12 +3205,16 @@ export class GameScene extends Phaser.Scene {
       if (foe.alive) this.standing.add(foe);
       else this.standing.delete(foe);
       if (!was || foe.alive || this.hero !== 'inti') continue;
-      const { x, y } = foe.ground;
-      this.orbs.push({
-        x, y, t: 0, animation: 0,
-        glow: this.add.image(x, y, 'soul-orb').setBlendMode(Phaser.BlendModes.ADD),
-        shadow: this.add.ellipse(x, y, 8, 3, 0x000000, 0.25),
-      });
+      const count = foe === this.hunt?.team[1] || foe === this.arrayan?.actor ? 4 : 1;
+      for (let i = 0; i < count; i++) {
+        const x = foe.ground.x + (count > 1 ? 23*Math.cos(i*Math.PI/2) : 0);
+        const y = foe.ground.y + (count > 1 ? 12*Math.sin(i*Math.PI/2) : 0);
+        this.orbs.push({
+          x, y, t: 0, animation: 0,
+          glow: this.add.image(x, y, 'soul-orb').setBlendMode(Phaser.BlendModes.ADD),
+          shadow: this.add.ellipse(x, y, 8, 3, 0x000000, 0.25),
+        });
+      }
     }
     const scale = this.runItems?.orbScale ?? 1;
     const lifetime = tune.orbLife * scale;
@@ -3014,13 +3250,25 @@ export class GameScene extends Phaser.Scene {
   // rage: he roars with his sabre raised, and until it burns out whatever
   // stands close to him is scorched. It hurts them; it does not set them alight.
   private unleash(dt: number, standing: boolean): void {
-    const called = this.keys.unleash();
+    let called = this.keys.unleash();
+    if (standing && called) this.replayIntro = undefined;
+    // Local showcase: reuse the same six soldiers and the normal channel and hit logic.
+    const demo = this.nahuelDemo;
+    if (demo && this.mustered && !this.nahuel.present && this.calling === null) {
+      demo.wait -= dt;
+      if (demo.wait <= 0 || called) {
+        for (const soldier of this.column) soldier.revive();
+        this.chargeUp();
+        called = true;
+      }
+    }
     const free = called && standing && !this.machi.isDashing;
     // Inti's is the nahuel: it comes out of the light at her side.
     // She calls it by beating her kultrún; it comes on the beat.
     if (free && this.hero === 'inti' && !this.nahuel.present && this.calling === null && this.charge.spend()) {
       this.machi.channel(NAHUEL.call, 'call');
       this.calling = NAHUEL.comes;
+      if (demo) demo.wait = 1.5;
     }
     if (this.calling !== null && (this.calling -= dt) <= 0) {
       this.calling = null;
@@ -3366,7 +3614,7 @@ export class GameScene extends Phaser.Scene {
       for (const other of this.realistas) if (other === foe || ground(other.ground, foe.ground) <= ALARM) other.provoke(PROVOKED);
     }
     foe.hit(dx, dy, amount * (stat ? this.bonus(stat) * this.pack.gives(stat) : 1));
-    if (foe.alive) return;
+    if (foe.alive || foe === this.arrayan?.actor || (foe instanceof Trooper && this.hunt?.team.includes(foe))) return;
     // Bringing it down is worth experience, and it leaves what it had on it.
     if (foe instanceof Trooper) {
       this.pack.gold += KINDS[foe.kind].spoils;
@@ -3517,10 +3765,64 @@ export class GameScene extends Phaser.Scene {
     this.fury.gain(FURY);
   }
 
+  // Reuse overhead bars between rooms, including when fewer enemies remain.
+  private enemyBars = 0;
+  private showEnemyLife(): void {
+    let used = 0;
+    for (const enemy of this.realistas) {
+      if (!enemy.alive || enemy.mind.life >= enemy.mind.max) continue;
+      if (enemy instanceof Trooper && (enemy.mind.under || enemy.kind === 'roca' ||
+          enemy.kind === 'wekufe' || enemy.kind === 'poseido')) continue;
+      const height = enemy instanceof Trooper ? SOLDIER_LOOKS[enemy.kind]?.drawn ?? 78 : 78;
+      this.three?.life('inti-foe'+used++, enemy.ground, height+10, enemy.mind.life/enemy.mind.max);
+    }
+    for (let i=used; i<this.enemyBars; i++) this.three?.life('inti-foe'+i, null, 0, null);
+    this.enemyBars = used;
+  }
+
+  private bossLife() {
+    if (this.hero !== 'inti' || this.victory || this.crossing) return;
+    const chief = this.arrayan?.actor ?? this.hunt?.team[1];
+    if (chief?.alive) {
+      return { name: this.arrayan ? 'Guardián del Arrayán' : 'El Baqueano', share: chief.brain.life/chief.brain.max };
+    }
+    // Reserve the life of each dormant body from the start. Overkill on
+    // one body must never consume the next one's share of the bar.
+    const spirit = this.wekufe;
+    if (spirit && !spirit.dead) {
+      let max = spirit.soldier?.brain.max ?? KINDS.wekufe.life;
+      let life = spirit.soldier ? Math.max(0, spirit.soldier.brain.life) : max;
+      for (const [i, body] of spirit.bodies.entries()) {
+        max += body.brain.max;
+        if (i > spirit.nth) life += body.brain.max;
+        else if (i === spirit.nth && body.alive) life += Math.max(0, body.brain.life);
+      }
+      return { name: 'El Wekufe', share: life/max };
+    }
+    if (this.roca && this.phase < 3) {
+      const boss = this.roca.brain;
+      let max = boss.max, life = this.landed ? Math.max(0,boss.life) : boss.max;
+      for (const soldier of this.column) {
+        max += soldier.mind.max;
+        if (soldier.alive) life += Math.max(0, soldier.mind.life);
+        else if (this.lurkers.some(l => l.soldier === soldier && l.armed)) life += soldier.mind.max;
+      }
+      return { name: KINDS.roca.name, share: life/max };
+    }
+  }
+
   /** Everything there is to fight. */
   private get foes(): Foe[] {
     // In a versus, the other player too.
-    return [...this.enemies, ...this.chonchones, ...this.realistas, ...(this.vs ? [this.vs.rival] : [])];
+    const foes: Foe[] = [...this.enemies, ...this.chonchones, ...this.realistas];
+    if (this.arrayan) foes.push(this.arrayan.actor);
+    if (this.hunt?.figures.ready) {
+      const [left, chief, right] = this.hunt.team;
+      foes.push(chief);
+      if (chief.alive) foes.push(left, right);
+    }
+    if (this.vs) foes.push(this.vs.rival);
+    return foes;
   }
 
   get life(): number {

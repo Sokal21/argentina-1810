@@ -1,6 +1,6 @@
 """Take a finished model (animated or not) down to fewer triangles, in Blender without a window.
 
-    Blender -b --python tools/blender/decimate.py -- IN.glb OUT.glb --faces 2500 [--keep 400]
+    Blender -b --python tools/blender/decimate.py -- IN.glb OUT.glb --faces 2500 [--keep 400] [--weld 1]
 
 The last step after prepare_model.py or prepare_rigged.py; IN and OUT may be the same file. The game
 draws the world at 1.8 units a pixel and then pixelates it: a figure of 8000 triangles stands 45
@@ -27,6 +27,8 @@ FACES = int(opts.get('--faces', 2500))
 KEEP = int(opts.get('--keep', 400))
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
+# glTF splits vertices at UV seams. Join matching positions before collapse so
+# adjacent islands keep one shared edge instead of shrinking independently.
 bpy.ops.import_scene.gltf(filepath=src)
 meshes = [o for o in bpy.data.objects if o.type == 'MESH']
 armature = next((o for o in bpy.data.objects if o.type == 'ARMATURE'), None)
@@ -46,6 +48,11 @@ for o in meshes:
         print(f'SKIPPED {o.name}: it has shape keys, which a collapse cannot keep')
         continue
     bpy.context.view_layer.objects.active = o
+    if opts.get('--weld') == '1':
+        weld = o.modifiers.new('weld', 'WELD')
+        weld.merge_threshold = 0.000001
+        bpy.ops.object.modifier_move_to_index(modifier=weld.name, index=0)
+        bpy.ops.object.modifier_apply(modifier=weld.name)
     mod = o.modifiers.new('decimate', 'DECIMATE')
     mod.decimate_type = 'COLLAPSE'
     mod.ratio = ratio

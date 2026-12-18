@@ -305,6 +305,16 @@ export class View {
     return this.shakeFor > 0 ? Math.max(0, this.shaking / this.shakeFor) : 1;
   }
 
+  private recoil = { x: 0, y: 0, vx: 0, vy: 0, side: 1 };
+
+  /** A short impulse, carried through contact and back by a damped spring. */
+  impact(pixels: number): void {
+    const r = this.recoil;
+    r.side *= -1;
+    r.vy -= pixels * 38;
+    r.vx += pixels * 10 * r.side;
+  }
+
   /** Keeps a spot on the ground in the middle of the screen. */
   follow(at: THREE.Vector3, dt = 0): void {
     const eye = at.clone().addScaledVector(this.back, OFF);
@@ -315,6 +325,22 @@ export class View {
       const far = this.shake * this.left();
       eye.addScaledVector(this.right, Math.round((Math.random() * 2 - 1) * far) * k);
       eye.addScaledVector(this.up, Math.round((Math.random() * 2 - 1) * far) * k);
+    }
+    const recoil = this.recoil;
+    if (dt > 0 && (recoil.vx || recoil.vy || recoil.x || recoil.y)) {
+      // Exact damped motion, independent of frame rate. Snap only the final camera.
+      const decay = Math.exp(-12 * dt), c = Math.cos(25 * dt), s = Math.sin(25 * dt) / 25;
+      const { x, y, vx, vy } = recoil;
+      recoil.x = decay * (x * c + (vx + 12 * x) * s);
+      recoil.y = decay * (y * c + (vy + 12 * y) * s);
+      recoil.vx = decay * (vx * c - (12 * vx + 769 * x) * s);
+      recoil.vy = decay * (vy * c - (12 * vy + 769 * y) * s);
+      if (Math.abs(x) + Math.abs(y) + Math.abs(vx) + Math.abs(vy) < .01)
+        recoil.x = recoil.y = recoil.vx = recoil.vy = 0;
+      // Impulses are in rendered pixels. A wide boss shot takes more
+      // world units to move the picture by the same amount.
+      const step = this.look.far / this.camera.zoom;
+      eye.addScaledVector(this.right, recoil.x * step).addScaledVector(this.up, recoil.y * step);
     }
     // On whole pixels along the screen's two ways; along the third it makes no difference.
     const unit = this.look.far, r = eye.dot(this.right), u = eye.dot(this.up);

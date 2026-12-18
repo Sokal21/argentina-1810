@@ -211,9 +211,12 @@ export class Forest3D {
     shape.traverse(o => { if (o instanceof THREE.Mesh) parts.push({ geometry: o.geometry, material: holed(o.material as THREE.Material), at: o.matrixWorld.clone() }); });
     const copies = kind.crossed ? 2 : 1;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    // Dense forest around Inti's clearings: smaller batches keep offscreen
+    // trees out of both the colour and the sun's shadow pass.
+    const span = cuttable ? 256 : CELL;
     const cells = new Map<string, typeof trees>();
     for (const tree of trees) {
-      const key = `${Math.floor(tree.x / CELL)},${Math.floor(tree.y / CELL)}`;
+      const key = `${Math.floor(tree.x / span)},${Math.floor(tree.y / span)}`;
       cells.set(key, [...(cells.get(key) ?? []), tree]);
     }
     const shadow = shaded();

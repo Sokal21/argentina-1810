@@ -20,10 +20,10 @@ it('connects both marked exits to the starting point', () => {
 it('keeps the chosen boss and draws distinct, walkable spawn points', () => {
   const { map, layouts } = crossroads();
   for (const boss of ['roca', 'wekufe'] as const) {
-    for (const [value, rooms] of [[0, 4], [0.4, 5], [0.7, 6], [0.999, 6]]) {
+    for (const value of [0, 0.4, 0.7, 0.999]) {
       const run = intiRun(boss, layouts, () => value);
       expect(run.boss).toBe(boss);
-      expect(run.rooms).toHaveLength(rooms);
+      expect(run.rooms).toHaveLength(6);
       let cost = 0;
       for (const [i, room] of run.rooms.entries()) {
         expect(room.name).not.toEqual(run.rooms[i - 1]?.name);
@@ -34,6 +34,13 @@ it('keeps the chosen boss and draws distinct, walkable spawn points', () => {
           spots.add(JSON.stringify({ x, y }));
         }
         expect(spots.size).toBe(room.enemies.length + 1);
+        expect(room.baqueano).toBe(boss === 'roca' && i === 3);
+        expect(room.guardian).toBe(boss === 'wekufe' && i === 3);
+        if (room.guardian) expect(room.name).toBe('La quebrada');
+        if (room.baqueano || room.guardian) {
+          expect(room.enemies).toHaveLength(0);
+          continue;
+        }
         const next = room.enemies.reduce((sum, e) => sum + (e.kind === 'apestado' ? 3 : 1), 0);
         expect(next).toBeGreaterThan(cost);
         cost = next;
