@@ -23,3 +23,5 @@ assets/chonchon/3d/referencia/
 # Local build configuration
 .env.local
 .env.*.local
+
+.wrangler/

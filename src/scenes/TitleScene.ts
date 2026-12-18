@@ -1,3 +1,4 @@
+import { media } from '../media';
 import { touch } from '../touch';
 import { beginLoading, loading, waitingForScene } from '../loading';
 import Phaser from 'phaser';
@@ -76,12 +77,12 @@ export class TitleScene extends Phaser.Scene {
   preload(): void {
     if (new URLSearchParams(location.search).has('jugar')) return;
     beginLoading(this);
-    this.load.image(BACK, BACK);
-    this.load.image(LOGO, LOGO);
-    this.load.image(SUN, SUN);
+    this.load.image(BACK, media(BACK));
+    this.load.image(LOGO, media(LOGO));
+    this.load.image(SUN, media(SUN));
     for (const [role, { far, near }] of Object.entries(CAST)) {
-      this.load.spritesheet(`${role}-far`, `titulo/${role}_lejos.png`, { frameWidth: far.w, frameHeight: far.h });
-      this.load.spritesheet(`${role}-near`, `titulo/${role}_cerca.png`, { frameWidth: near.w, frameHeight: near.h });
+      this.load.spritesheet(`${role}-far`, media(`titulo/${role}_lejos.png`), { frameWidth: far.w, frameHeight: far.h });
+      this.load.spritesheet(`${role}-near`, media(`titulo/${role}_cerca.png`), { frameWidth: near.w, frameHeight: near.h });
     }
   }
 

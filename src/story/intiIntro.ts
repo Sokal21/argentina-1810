@@ -1,3 +1,4 @@
+import { media } from '../media';
 const OPENINGS = {
   wekufe: { file: 'la-ultima-esperanza-cielo-bruma', label: 'La última esperanza. Inti deja el pueblo rumbo al Wekufe.' },
   roca: { file: 'la-columna-sol', label: 'La columna. Inti observa el avance del ejército en la estepa.' },
@@ -12,7 +13,7 @@ export function showIntiIntro(path: keyof typeof OPENINGS, curtain: HTMLElement,
   video.dataset.opening = path;
   video.playsInline = true;
   video.poster = art + '.png';
-  video.src = art + '-intro.mp4';
+  video.src = media(art + '-intro.mp4');
   video.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;opacity:0;transition:opacity 420ms;pointer-events:auto;background:#0c100e';
   video.setAttribute('aria-label', label);
   curtain.appendChild(video);

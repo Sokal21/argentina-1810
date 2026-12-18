@@ -1,3 +1,4 @@
+import { media } from '../media';
 import Phaser from 'phaser';
 import { touch } from '../touch';
 import { playMusic } from '../music';
@@ -71,10 +72,10 @@ export class SelectScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.load.image(BACK.src, BACK.src);
-    this.load.spritesheet(CAMP.src, CAMP.src, { frameWidth: CAMP.w, frameHeight: CAMP.h });
+    this.load.image(BACK.src, media(BACK.src));
+    this.load.spritesheet(CAMP.src, media(CAMP.src), { frameWidth: CAMP.w, frameHeight: CAMP.h });
     for (const { hero, icons, w, h } of CARDS) {
-      this.load.spritesheet(`select-${hero}`, `seleccion/${hero}.png`, { frameWidth: w, frameHeight: h });
+      this.load.spritesheet(`select-${hero}`, media(`seleccion/${hero}.png`), { frameWidth: w, frameHeight: h });
       for (const icon of icons) this.load.image(icon, icon);
     }
   }

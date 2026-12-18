@@ -1,3 +1,4 @@
+import { media } from '../media';
 import { loadingJob } from '../loading';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
@@ -34,5 +35,5 @@ async function fetchModel(url: string) {
       console.warn('Retrying with original GLB', url, error);
     }
   }
-  return loader.loadAsync(url);
+  return loader.loadAsync(media(url));
 }

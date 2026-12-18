@@ -1,3 +1,4 @@
+import { media } from '../media';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -28,7 +29,7 @@ let loading: Promise<THREE.Group> | null = null;
 function shape(): Promise<THREE.Group> {
   loading ??= (async () => {
     const body = await model('apestado/3d/apestado_animado.glb', POSEIDO_DRAWN);
-    for (const name of APART) body.animations.push(...(await new GLTFLoader().loadAsync(`apestado/3d/anims/${name}.glb`)).animations.filter(a => a.name === name));
+    for (const name of APART) body.animations.push(...(await new GLTFLoader().loadAsync(media(`apestado/3d/anims/${name}.glb`))).animations.filter(a => a.name === name));
     return body;
   })();
   return loading;

@@ -23,6 +23,7 @@ export function beginLoading(scene: Phaser.Scene) {
   const current = batch;
   const fail = () => {
     current.failed = true;
+    window.dispatchEvent(new Event('media-load-failed'));
     document.getElementById('loading-help')!.hidden = false;
   };
   const images = (share: number) => progress(5 + 40 * share, 'Cargando imágenes');
@@ -45,6 +46,7 @@ export function loadingJob() {
     if (current !== batch) return;
     current.done++;
     current.failed ||= failed;
+    if (failed) window.dispatchEvent(new Event('media-load-failed'));
     progress(45 + 50 * current.done / current.total, 'Preparando el escenario');
   };
 }

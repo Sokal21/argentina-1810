@@ -1,3 +1,4 @@
+import { media } from './media';
 // The music. One tune at a time, each looping: over the title (the Cabildo) and the choice of who
 // to play, `intro`; while playing, the hero's own, if they have one (`cabral`). One fades into the
 // next. How loud it is, and whether it is heard at all, is set in the pause menu and kept.
@@ -24,7 +25,7 @@ const level = () => (music.muted ? 0 : music.volume);
 function player(tune: Tune): HTMLAudioElement {
   let p = players.get(tune);
   if (!p) {
-    p = new Audio(TUNES[tune]);
+    p = new Audio(media(TUNES[tune]));
     p.loop = true;
     players.set(tune, p);
   }

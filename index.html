@@ -96,6 +96,8 @@
     font: 19px/1 'Silkscreen', ui-monospace, monospace; transition: opacity .4s;
   }
   #pad-toast[hidden] { display: block; opacity: 0; }
+  #update-note { color: #e2c478; text-align: center; overflow-wrap: anywhere; }
+  #update-note:empty { display: none; }
   #release { color: #cdbf9d; font: 11px/1.4 Silkscreen, monospace; text-align: center; margin: 18px 0 4px; overflow-wrap: anywhere; }
   #pause .saved { margin: 0 0 8px; color: #cdbf9d; }
   #pause .music { display: flex; align-items: center; gap: 14px; }
@@ -397,6 +399,7 @@
     <h2>Partida</h2>
     <p class="saved">Se guarda sola mientras jugás. Al volver, seguís donde quedaste.</p>
     <button id="again" class="again">Empezar de nuevo</button>
+    <p id="update-note"></p>
     <p id="release"></p>
     <small>Esc para seguir</small>
   </div>

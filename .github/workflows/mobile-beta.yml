@@ -1,0 +1,61 @@
+name: Contenido móvil de 1810 (beta)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/**'
+      - 'mobile/**'
+      - 'tools/publishMobile.mjs'
+      - 'tools/mobileInventory.mjs'
+      - 'tools/verifyMobile.mjs'
+      - 'wrangler.updates.jsonc'
+      - '.github/workflows/mobile-beta.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-beta
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    environment: mobile-beta
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verificar y firmar con Node sin dependencias instaladas
+        id: pack
+        env:
+          MOBILE_SIGNING_KEY: ${{ secrets.MOBILE_SIGNING_KEY }}
+        run: node tools/publishMobile.mjs beta --ci --prepare
+      - name: Validar antes de publicar
+        if: steps.pack.outputs.directory != ''
+        run: |
+          npm install --global pnpm@10.28.0 --ignore-scripts
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec tsc --noEmit
+          pnpm test
+      - name: Publicar solo en la CDN de beta
+        if: steps.pack.outputs.directory != ''
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SITE: ${{ steps.pack.outputs.directory }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Falta configurar Cloudflare en mobile-beta"; exit 1; }
+          pnpm exec wrangler deploy --config wrangler.updates.jsonc --name 1810-updates-beta --assets "$SITE"
+      - name: Verificar manifest y contenido desde la CDN
+        if: steps.pack.outputs.directory != ''
+        env:
+          SITE: ${{ steps.pack.outputs.directory }}
+        run: node tools/verifyMobile.mjs "$SITE"
