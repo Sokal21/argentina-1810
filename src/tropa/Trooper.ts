@@ -46,6 +46,14 @@ export class Trooper {
     this.draw();
   }
 
+  destroy(): void {
+    this.zone.destroy();
+    this.sprite.destroy();
+    this.shadow.destroy();
+    this.bar.destroy();
+    this.barBack.destroy();
+  }
+
   static preload(scene: Phaser.Scene): void {
     for (const look of Object.values(LOOKS)) {
       for (const s of [look.walk, look.blow, look.aim, look.rally, look.death]) {

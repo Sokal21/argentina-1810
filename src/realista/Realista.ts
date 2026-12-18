@@ -80,6 +80,14 @@ export class Realista {
     this.draw();
   }
 
+  destroy(): void {
+    this.zone.destroy();
+    this.sprite.destroy();
+    this.shadow.destroy();
+    this.bar.destroy();
+    this.barBack.destroy();
+  }
+
   static preload(scene: Phaser.Scene): void {
     for (const { src } of Object.values(SHEETS)) {
       scene.load.spritesheet(src, src, { frameWidth: SIZE, frameHeight: SIZE });

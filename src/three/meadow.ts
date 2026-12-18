@@ -1,3 +1,6 @@
+import { trimRing } from './meadowGrid';
+
+const trial = import.meta.env.MODE === 'desktop-profile';
 import { breeze, walkShader, type Wind } from './wind';
 import { coverShader, type Soil } from './soil';
 import * as THREE from 'three';
@@ -64,6 +67,7 @@ export function growMeadow(map: WorldMap, terrain: Terrain, soil: Soil, wind: Wi
   shape.attributes = tuft(map).attributes;
   shape.instanceCount = room;
   const mesh = new THREE.Mesh(shape, flat());
+  if (trial) mesh.name = 'meadow';
   (mesh.material as THREE.MeshToonMaterial).side = THREE.DoubleSide;
   // It hides nobody: nobody is shown in red through it.
   mesh.renderOrder = UNHIDING;
@@ -71,6 +75,7 @@ export function growMeadow(map: WorldMap, terrain: Terrain, soil: Soil, wind: Wi
   // Only the houses there are, for the shader to go round: none, on a map without one.
   const within = houses.slice(0, HOUSES);
   const uniforms = {
+    ...(trial ? { skipRows: { value: new THREE.Vector2() } } : {}),
     time: { value: 0 }, origin: { value: new THREE.Vector2() }, field: { value: new THREE.Vector2(1, 1) }, lie: { value: lie }, span: { value: span }, texels: { value: texels },
     houses: { value: within.map(h => new THREE.Vector4(h.x, h.z, h.hw, h.hd)) },
     turns: { value: within.map(h => h.turn) },
@@ -83,7 +88,7 @@ export function growMeadow(map: WorldMap, terrain: Terrain, soil: Soil, wind: Wi
       .replace('#include <common>', `#include <common>
 uniform float time;
 uniform vec2 origin;
-uniform vec2 field;
+uniform vec2 field;${trial ? '\nuniform vec2 skipRows;' : ''}
 uniform sampler2D lie;
 uniform vec2 span;
 uniform vec2 texels;
@@ -92,7 +97,7 @@ float hash1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
       .replace('#include <begin_vertex>', `
   // Which slot of the field this copy is (the field is as many across as the view needs, this frame),
   // and the cell of the ground it stands in: the one of its kind within the field round the camera.
-  vec2 slot = vec2(mod(float(gl_InstanceID), field.x), floor(float(gl_InstanceID) / field.x));
+  vec2 slot = vec2(mod(float(gl_InstanceID), field.x), floor(float(gl_InstanceID) / field.x));${trial ? '\n  slot.y += step(skipRows.x, slot.y) * skipRows.y;' : ''}
   vec2 cell = origin + mod(slot - origin, field);
   vec2 at = (cell + vec2(hash1(cell), hash1(cell + 7.1))) * ${CELL.toFixed(1)};
   float ground = texture2D(lie, (at / span * (texels - 1.0) + 0.5) / texels).r;
@@ -143,6 +148,8 @@ float hash1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
   };
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
+  let highest = 0;
+  if (trial) for (const height of terrain.heights) highest = Math.max(highest, height);
   const forward = new THREE.Vector3(), hit = new THREE.Vector3();
   // Kept round where the camera looks, as wide and deep as it sees (the screen's height is twice
   // that along the ground, seen from 30° up) and a little past; not drawn from far off, where it
@@ -157,8 +164,31 @@ float hash1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
     camera.getWorldDirection(forward);
     hit.copy(camera.position).addScaledVector(forward, -camera.position.y / forward.y);
     uniforms.origin.value.set(Math.floor(hit.x / CELL - across / 2), Math.floor(hit.z / CELL - deep / 2));
+    if (!trial) {
+      shape.instanceCount = across * deep <= room ? across * deep : 0;
+      return;
+    }
+    // Keep the full grid for nonstandard projections and out-of-range effects.
+    // A closer camera needs fewer cells, but changing the underlying field would
+    // reorder grass. Only compact the submitted slots, leaving field.xy intact.
+    const look = soil.uniforms.soilLook.value;
+    const standard = cam.zoom >= 1 && !cam.view?.enabled && cam.top === -cam.bottom &&
+      Math.abs(forward.x) < 1e-7 && Math.abs(forward.y + Math.sin(PITCH)) < 1e-7 && forward.z < 0 &&
+      Math.abs(cam.matrixWorld.elements[1]) < 1e-7 && cam.matrixWorld.elements[5] > 0 &&
+      Math.abs(wind.uniforms.windPower.value) <= 1 && Math.abs(wind.uniforms.flatten.value) <= 1 &&
+      look.y >= 0 && look.y <= 1 && look.x * look.z >= 0 && look.x * look.z <= 1;
+    // Leave 48 units for contact (20 * 1.1 * 1.2), gusts, blade width,
+    // rounding and the lowest dry ground (-1.7). On the near edge, hills and
+    // blades project upwards, so also keep their height along the ground.
+    const fraction = standard ? (1 - 1 / cam.zoom) / 2 : 0;
+    const vertical = PAST.deep + (cam.top - cam.bottom) * fraction / Math.sin(PITCH);
+    const rise = (highest + 20) / Math.tan(PITCH);
+    const back = standard ? Math.max(0, Math.floor((vertical - 48) / CELL)) : 0;
+    const front = standard ? Math.max(0, Math.floor((vertical - 48 - rise - CELL) / CELL)) : 0;
+    const origin = uniforms.origin.value;
+    const depth = trimRing(uniforms.skipRows!.value, deep, origin.y, back, front);
     // (Hidden by its count, not by its material: a hidden material is never asked again.)
-    shape.instanceCount = across * deep <= room ? across * deep : 0;
+    shape.instanceCount = across * deep <= room ? across * depth : 0;
   };
   return mesh;
 }

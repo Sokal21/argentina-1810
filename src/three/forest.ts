@@ -1,3 +1,4 @@
+import type { SunCasters } from './sunCasters';
 import { Dust } from './dust';
 import type { Wind } from './wind';
 import type { Soil } from './soil';
@@ -96,6 +97,9 @@ function holed(material: THREE.Material): THREE.Material {
 
 export class Forest3D {
   readonly group = new THREE.Group();
+  private readonly colour = new THREE.Frustum();
+  private readonly clip = new THREE.Matrix4();
+  private colourFrame = -1;
   /** How tall the tallest tree stands, in world units (0 on a bare map): the sun's shadows are reckoned up to there. */
   tallest = 0;
 
@@ -108,7 +112,7 @@ export class Forest3D {
     cut.span.value.set((camera.right - camera.left) / 2, (camera.top - camera.bottom) / 2);
   }
 
-  constructor(map: WorldMap, soil: Soil, private readonly wind: Wind) {
+  constructor(map: WorldMap, soil: Soil, private readonly wind: Wind, private readonly casters?: SunCasters) {
     // In a clearing she is out in the open, and by its edge the shaft showed as a round of sun in
     // the trees' shade about her wherever she went (the user, 28/10/2026).
     cut.shaft.value = map.round ? 0 : SHAFT;
@@ -243,6 +247,81 @@ export class Forest3D {
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.customDepthMaterial = shadow;
       mesh.computeBoundingSphere();
+      // Instance matrices already place these trees in world coordinates. Keep the
+      // sphere test and reject batches entirely outside a frustum plane even
+      // after wind and contact. Falling trees retain the original test.
+      mesh.computeBoundingBox();
+      const identity = new THREE.Matrix4();
+      // wind.ts bounds for unit wind and brush: gust <= 1.16 * 170 * .055.
+      // The brush term d * (1 - smoothstep(10, 42, d)) is <= 26 up to
+      // d=26, then <= 42/2. Combined displacement < 28 world units.
+      const margin = new THREE.Vector3(29, 1, 29);
+      const bounds = mesh.boundingBox!.clone().expandByVector(margin);
+      // A diagonal frustum plane can cross empty space between trees in a cell.
+      // The original instance order and matrices stay in place, including for tree falls.
+      const treesInCell: THREE.Box3[] = [];
+      if (mesh.count > 1) for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m);
+        treesInCell.push(part.geometry.boundingBox!.clone().applyMatrix4(m).expandByVector(margin));
+      }
+      const version = mesh.instanceMatrix.version;
+      const { windPower, brush } = this.wind.uniforms;
+      if (import.meta.env.MODE !== 'desktop-profile') {
+        const moved = () => mesh.instanceMatrix.version !== version || !mesh.matrixWorld.equals(identity) ||
+          Math.abs(windPower.value) > 1 || Math.abs(brush.value) > 1;
+        mesh.intersectsFrustum = frustum => frustum.intersectsObject(mesh) && (
+          moved() || (frustum.intersectsBox(bounds) &&
+            (frustum !== this.casters?.frustum || this.casters.intersects(bounds)) &&
+            (!treesInCell.length || treesInCell.some(box => frustum.intersectsBox(box) &&
+              (frustum !== this.casters?.frustum || this.casters.intersects(box)))))
+        );
+        if (treesInCell.length) {
+          const full = mesh.count;
+          // Only trim a contiguous suffix. Keep instance order, colours and
+          // the stable indices used when a tree falls. Restore after each pass.
+          const trim = (frustum: THREE.Frustum, sun?: SunCasters) => {
+            if (moved()) return;
+            while (mesh.count > 1) {
+              const box = treesInCell[mesh.count - 1];
+              if (frustum.intersectsBox(box) && (!sun || sun.intersects(box))) break;
+              mesh.count--;
+            }
+          };
+          mesh.onBeforeRender = (renderer, _scene, camera) => {
+            // Three increments frame once per render, including reflections.
+            if (this.colourFrame !== renderer.info.render.frame) {
+              this.colourFrame = renderer.info.render.frame;
+              this.clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+              this.colour.setFromProjectionMatrix(this.clip);
+            }
+            trim(this.colour);
+          };
+          mesh.onBeforeShadow = (_renderer, _object, _camera, shadowCamera) => {
+            if (this.casters && shadowCamera === this.casters.camera) trim(this.casters.frustum, this.casters);
+          };
+          mesh.onAfterRender = mesh.onAfterShadow = () => { mesh.count = full; };
+        }
+      } else {
+        const fullCount = mesh.count;
+        let end = fullCount;
+        mesh.intersectsFrustum = frustum => {
+          end = fullCount;
+          if (!frustum.intersectsObject(mesh)) return false;
+          if (mesh.instanceMatrix.version !== version || !mesh.matrixWorld.equals(identity) ||
+              Math.abs(windPower.value) > 1 || Math.abs(brush.value) > 1) return true;
+          if (!frustum.intersectsBox(bounds)) return false;
+          // Find the last potentially visible tree instead of the first. Three's
+          // WebGLShadowMap tests and immediately draws each mesh for each light face.
+          if (treesInCell.length) while (end && !frustum.intersectsBox(treesInCell[end - 1])) end--;
+          return end > 0;
+        };
+        if (treesInCell.length) {
+          // Limit only that shadow draw. The colour pass builds its render list
+          // before shadows, so its earlier visibility result cannot be reused here.
+          mesh.onBeforeShadow = () => { mesh.count = end; };
+          mesh.onAfterShadow = () => { mesh.count = fullCount; };
+        }
+      }
       this.group.add(mesh);
     }
   }

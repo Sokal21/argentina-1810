@@ -16,6 +16,7 @@ import type { Flames } from '../machi/flames';
 import { cheats, tune } from '../tuning';
 import { Charge, reachesOrb, ULTIMATE } from '../machi/ultimate';
 import { RAGE, Rage } from '../machi/rage';
+import { musketSweep } from './combatTargets';
 import { NAHUEL } from '../nahuel/brain';
 import { Nahuel } from '../nahuel/Nahuel';
 import { closedTo, openDialog } from '../npc/dialog';
@@ -331,6 +332,7 @@ const HINT_FADE = { in: 0.35, out: 0.6 };
 /** Anything that can be fought. */
 /** Any of the king's men: the fusilier, or one of the other kinds. */
 type Soldier = Realista | Trooper;
+const NO_PREY: never[] = [];
 type Foe = Enemy | Chonchon | Soldier | Rival;
 
 export class GameScene extends Phaser.Scene {
@@ -584,6 +586,7 @@ export class GameScene extends Phaser.Scene {
   get journeyItems() { return this.runItems; }
   private journey?: ReturnType<typeof intiRun>;
   private roomIndex = 0;
+  private readonly roomOverlaps: Phaser.Physics.Arcade.Collider[] = [];
   private crossing = 0;
   private traveler = new Traveler();
   private farewell?: ReturnType<Traveler['farewell']>;
@@ -610,6 +613,7 @@ export class GameScene extends Phaser.Scene {
     const preview = ruka === 'tripo' || ruka === 'blender';
     this.clearHunt();
     this.previewHunt = false;
+    this.roomOverlaps.length = 0;
     this.runItems = undefined;
     this.journey = undefined;
     this.traveler = new Traveler();
@@ -1651,11 +1655,8 @@ export class GameScene extends Phaser.Scene {
     this.balls.update(dt);
     // A musket ball bursts on the first thing it is seen to touch, anywhere
     // along the stretch it flew this step.
-    this.balls.sweep(4, (x, y) => {
-      const struck = this.foes.find(e => exposed(e) && overlaps({ x, y, hw: MUSKET.girth, hh: MUSKET.girth }, e.body));
-      if (struck) this.blast(struck.ground, MUSKET.radius, MUSKET.damage, 'first');
-      return !!struck;
-    });
+    if (!this.balls.empty) this.balls.sweep(4, musketSweep(() => this.foes, exposed, MUSKET.girth,
+      struck => this.blast(struck.ground, MUSKET.radius, MUSKET.damage, 'first')));
     this.lightning.update(dt);
     this.updateGrenades(dt);
     this.updateOrbs(dt, watching || reading || this.openingForest);
@@ -2486,7 +2487,7 @@ export class GameScene extends Phaser.Scene {
       const {actor,fight} = this.arrayan;
       fight.group.removeFromParent();
       this.standing.delete(actor);
-      actor.zone.destroy();
+      actor.destroy();
       this.arrayan = undefined;
     }
     if (!this.hunt) return;
@@ -2494,7 +2495,7 @@ export class GameScene extends Phaser.Scene {
     this.hunt.team.forEach((actor,i) => {
       if (i !== 1) this.three?.enemyLife('hunt'+i,null,0,null);
       this.standing.delete(actor);
-      actor.zone.destroy();
+      actor.destroy();
     });
     this.replayIntro = undefined;
     this.hunt = undefined;
@@ -2526,7 +2527,7 @@ export class GameScene extends Phaser.Scene {
     actor.zone.setSize(68,106);
     body.setSize(68,106);
     body.enable = false;
-    this.physics.add.overlap(this.bolts.bodies,actor.zone,this.struck);
+    this.watchRoomActor(actor);
     const fight = guardianEncounter((amount,root)=>{
       if (this.hurt(amount) && root && this.arrayan) this.arrayan.bind = .38;
     },pixels=>this.three?.view.impact(pixels));
@@ -2577,7 +2578,7 @@ export class GameScene extends Phaser.Scene {
         actor.zone.setSize(36,36);
         (actor.zone.body as Phaser.Physics.Arcade.Body).setSize(36,36);
       }
-      this.physics.add.overlap(this.bolts.bodies,actor.zone,this.struck);
+      this.watchRoomActor(actor);
       return actor;
     });
     if (import.meta.env.DEV && this.previewHunt && new URLSearchParams(location.search).has('solo')) {
@@ -2620,14 +2621,31 @@ export class GameScene extends Phaser.Scene {
     figures.update(fight,step,team.map(t=>t.hurt));
   }
 
+  // The scene outlives its rooms. Arcade keeps an overlap even after its zone is gone.
+  private watchRoomActor(actor: Chonchon | Soldier): void {
+    this.roomOverlaps.push(this.physics.add.overlap(this.bolts.bodies, actor.zone, this.struck));
+  }
+
   private enterRoom(): void {
+    for (const overlap of this.roomOverlaps) overlap.destroy();
+    this.roomOverlaps.length = 0;
     this.clearHunt();
     const run = this.journey!;
     this.crossing = 0;
     this.farewell = undefined;
     this.three?.visit(null);
     this.three?.forest.resetCut();
-    for (const soldier of this.realistas) this.three?.bury(soldier);
+    for (const soldier of this.realistas) {
+      this.three?.bury(soldier);
+      this.standing.delete(soldier);
+      this.due.delete(soldier);
+      soldier.destroy();
+    }
+    for (const bird of this.chonchones) {
+      this.standing.delete(bird);
+      bird.destroy();
+    }
+    this.called.clear();
     this.realistas = [];
     this.chonchones = [];
     this.column.clear();
@@ -2659,12 +2677,12 @@ export class GameScene extends Phaser.Scene {
           const bird = new Chonchon(this, x, y, bounds);
           bird.brain.returns = false;
           this.chonchones.push(bird);
-          this.physics.add.overlap(this.bolts.bodies, bird.zone, this.struck);
+          this.watchRoomActor(bird);
         } else {
           const soldier = new Trooper(this, kind, x, y).sent(this.walkable);
           this.realistas.push(soldier);
           this.column.add(soldier);
-          this.physics.add.overlap(this.bolts.bodies, soldier.zone, this.struck);
+          this.watchRoomActor(soldier);
         }
       }
       const boss = run.boss === 'roca' ? 'Roca' : 'el Wekufe';
@@ -3278,7 +3296,11 @@ export class GameScene extends Phaser.Scene {
       if (this.overlaid) this.three?.summoned({ x: this.machi.x + 34, y: this.machi.y + 6 });
       this.greatShake();
     }
-    const torn = this.nahuel.update(dt, this.foes.map(f => ({ ...f.ground, girth: f.girth, alive: f.alive, foe: f })), this.machi);
+    // Keep ticking the drawing even when the spirit has no prey to look for.
+    const prey = this.nahuel.present
+      ? this.foes.map(f => ({ ...f.ground, girth: f.girth, alive: f.alive, foe: f }))
+      : NO_PREY;
+    const torn = this.nahuel.update(dt, prey, this.machi);
     this.nahuel.hidden = this.overlaid;
     if (this.overlaid) this.three?.beast(dt, this.nahuel.brain);
     if (torn) {
@@ -3523,7 +3545,7 @@ export class GameScene extends Phaser.Scene {
       const soldier = this.enlist(undefined, x, y, bounds).sent(this.walkable);
       this.realistas.push(soldier);
       standing.push(soldier);
-      this.physics.add.overlap(this.bolts.bodies, soldier.zone, this.struck);
+      this.watchRoomActor(soldier);
     }
     this.called.set(caller, standing);
   }

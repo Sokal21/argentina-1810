@@ -1,3 +1,4 @@
+import { boundActor } from './skinBounds';
 import { Motion } from './motion';
 import { model } from './figure';
 import { Footprints } from './footprints';
@@ -211,6 +212,7 @@ export class World3D {
       this.traveler.visible = false;
       this.people.group.add(this.traveler);
       void model('gente/3d/viajero/viajero.glb', 87).then(body => {
+        boundActor(body);
         body.name = 'El viajero';
         // Keep his face and poncho readable under the canopy at the northern edge.
         body.traverse(part => {
@@ -267,7 +269,7 @@ export class World3D {
     }
     this.sign.style.cssText = "opacity:0;transition:opacity 0.25s;position:fixed;left:0;top:0;z-index:12;pointer-events:none;width:max-content;max-width:300px;text-align:center;font:16px/1.25 'Silkscreen',ui-monospace,monospace;color:#f0e3c4;text-shadow:0 2px 0 #14110f,0 0 6px #14110f;transform:translate(-50%,-100%)";
     document.body.appendChild(this.sign);
-    const forest = this.forest = new Forest3D(map, country.soil, country.wind);
+    const forest = this.forest = new Forest3D(map, country.soil, country.wind, this.view.sunCasters);
     // The sun's shadows are reckoned only as high as the tallest thing on this map (a man, at least).
     this.view.tallest = Math.max(120, country.tallest, forest.tallest);
     this.view.scene.add(country.group, forest.group, ...(this.nahuel ? [this.nahuel.group] : []), ...(this.orbs ? [this.orbs.group] : []), ...(this.lightning ? [this.lightning.group] : []), ...(this.healing ? [this.healing.group] : []), ...(this.calling ? [this.calling.group] : []), this.people.group, this.strewn.group, this.errands.group, this.hero.group, ...(this.hero instanceof IntiFigure ? [this.hero.around] : []), this.royalists.group, this.marks.group, this.lockRing.group);
@@ -303,7 +305,7 @@ export class World3D {
     this.impacts.spawn(ground(away.x, away.y, 40), ground(away.x + 10, away.y, 40));
     // About him wherever he is, so ended as soon as it is compiled.
     this.mendings.begin(0xffffff);
-    this.view.warm();
+    this.view.warm(() => this.royalists.warmup());
     this.mendings.stop();
   }
 

@@ -1,3 +1,4 @@
+import { boundActor } from './skinBounds';
 import * as THREE from 'three';
 import { NAHUEL, type NahuelBrain } from '../nahuel/brain';
 import { model } from './figure';
@@ -24,6 +25,7 @@ export class NahuelFigure {
   constructor() {
     this.group.visible = false;
     void model('nahuel/3d/jaguar.glb', DRAWN).then(loaded => {
+      boundActor(loaded);
       this.body = loaded;
       this.motion = new Motion(loaded);
       this.spirit = new Spirit(loaded);

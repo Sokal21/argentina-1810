@@ -120,6 +120,8 @@ export class Bolts {
     spot.setData('bolt', bolt);
   }
 
+  get empty(): boolean { return this.live.length === 0; }
+
   /** Those in flight: where each is on the ground, and how high over it. */
   get flying(): { id: number; x: number; y: number; z: number }[] {
     return this.live.filter(b => !b.spent).map(({ id, x, y, z }) => ({ id, x, y, z }));
@@ -134,6 +136,7 @@ export class Bolts {
   }
 
   update(dt: number): void {
+    if (this.empty) return;
     for (const bolt of this.live) {
       // One that has struck something stays where it did, to burst there.
       if (bolt.spent) continue;

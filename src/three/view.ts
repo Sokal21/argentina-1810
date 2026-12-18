@@ -1,3 +1,4 @@
+import { SunCasters } from './sunCasters';
 import type { Wind } from './wind';
 import type { Soil } from './soil';
 import { EyeAdaptation, prepareGlow } from './lightFinish';
@@ -78,6 +79,7 @@ export class View {
   private readonly glow: UnrealBloomPass;
   private readonly finisher: ShaderPass;
   private readonly sun = new THREE.DirectionalLight();
+  readonly sunCasters = new SunCasters(this.sun.shadow.getFrustum(), this.sun.shadow.camera);
   private atCamp = false;
   private readonly twilight = new THREE.Color('#849bc3');
   private readonly reflectedSky = new THREE.Color('#525674');
@@ -138,6 +140,10 @@ export class View {
     this.scene.add(this.sun, this.sun.target);
 
     this.composer = new EffectComposer(this.renderer);
+    // Only fullscreen quads write these targets. Scene depth for outlines
+    // and atmospheric lighting stays on PixelPass's separate MRT.
+    this.composer.renderTarget1.depthBuffer = false;
+    this.composer.renderTarget2.depthBuffer = false;
     this.pixels = new PixelPass(this.look.pixel, this.scene, this.camera);
     this.composer.addPass(this.pixels);
     this.glow = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0, 0.35, 0.92);
@@ -362,16 +368,26 @@ export class View {
     return new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, -((y - box.top) / box.height) * 2 + 1);
   }
 
-  /**
-   * Compiles every material in the scene now, hidden things too (shown for the moment), so none is
-   * compiled the first time it shows, a freeze in the middle of play.
-   */
-  warm(): void {
-    for (const scene of [this.scene, this.over]) {
-      const hidden: THREE.Object3D[] = [];
-      scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
-      this.renderer.compile(scene, this.camera);
-      for (const o of hidden) o.visible = false;
+  private pendingWarmup?: () => THREE.Group | null;
+
+  warm(sample: () => THREE.Group | null): void {
+    this.pendingWarmup = sample;
+  }
+
+  private compileWorld(): void {
+    const sample = this.pendingWarmup!();
+    this.pendingWarmup = undefined;
+    const previous = this.renderer.getRenderTarget();
+    try {
+      // Three keys programs by output colour space and active lights.
+      // compile() traverses hidden meshes without turning hidden lights on.
+      this.renderer.setRenderTarget(this.pixels.target);
+      this.renderer.compile(this.scene, this.camera);
+      if (sample) this.renderer.compile(sample, this.camera, this.scene);
+      this.renderer.setRenderTarget(null);
+      this.renderer.compile(this.over, this.camera);
+    } finally {
+      this.renderer.setRenderTarget(previous);
     }
   }
 
@@ -397,14 +413,25 @@ export class View {
       }
       updateAir(this.finisher.uniforms, this.camera, this.sun, this.pixels.depth, this.look, outside);
     }
+    const warming = !!this.pendingWarmup;
+    if (warming) this.compileWorld();
     if (this.soil) {
       this.soil.reflections.draw(this.renderer, this.scene, this.camera, this.cols, this.rows,
         this.look.reflections, this.soil.regions.detail, this.soil.uniforms.regional.value * this.look.battleMud);
+    }
+    if (this.sun.castShadow) {
+      this.camera.updateMatrixWorld();
+      this.sunCasters.update(this.camera, this.sunward, SHADOWED.low,
+        SHADOWED.past + 2 * this.texel.length(), !!this.soil && !!this.look.reflections);
     }
     this.composer.render();
     this.renderer.autoClear = false;
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.over, this.camera);
     this.renderer.autoClear = true;
+    // Three defers diagnostics and uniform/attribute discovery to first use.
+    // Let the first frame run before finishing the remaining programs while
+    // the loading screen is still up. Keep shader error checks enabled.
+    if (warming) for (const program of this.renderer.info.programs ?? []) program.getUniforms();
   }
 }

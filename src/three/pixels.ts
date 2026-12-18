@@ -117,7 +117,7 @@ export class PixelPass extends Pass {
   aoRadius = 14;
   normalEdgeStrength: number;
   depthEdgeStrength: number;
-  private readonly target: THREE.WebGLRenderTarget;
+  readonly target: THREE.WebGLRenderTarget;
   private readonly quad: FullScreenQuad;
   private readonly material: THREE.ShaderMaterial;
   private readonly resolution = new THREE.Vector2();

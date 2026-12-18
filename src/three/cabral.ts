@@ -1,3 +1,4 @@
+import { boundActor } from './skinBounds';
 import { Footprints } from './footprints';
 import type { Soil } from './soil';
 import type { House } from './house';
@@ -182,6 +183,7 @@ export class CabralFigure {
     this.group.add(this.body);
     // His model, once it has loaded; the figure of blocks until then.
     void model(url, CABRAL_DRESS.drawn).then(loaded => {
+      boundActor(loaded);
       this.shaped = loaded;
       this.motion = new Motion(loaded);
       this.flash = flashes(loaded);

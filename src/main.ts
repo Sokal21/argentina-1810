@@ -1,3 +1,4 @@
+import { paceLimitedFrames } from './framePacing';
 import { mountShop } from './shop';
 import { mountSheet } from './sheet';
 import Phaser from 'phaser';
@@ -49,6 +50,7 @@ const game = new Phaser.Game({
   // READY runs before Phaser installs its frame callback. Starting the loop
   // there would lock returning players at 30 FPS into an empty callback.
   fps: { limit: STEPS[quality].fps },
+  callbacks: { preBoot: game => paceLimitedFrames(game.loop) },
   parent: 'game',
   backgroundColor: '#14110f',
   // Clear, so that the world drawn in 3D under it shows through (see GameScene); the page is this colour.
@@ -100,11 +102,10 @@ visualViewport?.addEventListener('resize', fit);
 const FLUID = 45, WATCHED = 6;
 const NAMES = STEPS.map(s => s.name);
 const limit = (fps: number) => {
-  const loop = game.loop as unknown as { fpsLimit: number; hasFpsLimit: boolean; _limitRate: number; callback: (time: number, delta: number) => void; stop(): void; start(cb: (time: number, delta: number) => void): void };
+  const loop = game.loop;
   if (loop.fpsLimit === fps) return;
   loop.fpsLimit = fps;
   loop.hasFpsLimit = fps > 0;
-  loop._limitRate = fps > 0 ? 1000 / fps : 0;
   // The loop chooses how it steps when it starts.
   const step = loop.callback;
   loop.stop();

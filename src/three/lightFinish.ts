@@ -23,6 +23,10 @@ export class EyeAdaptation {
 // Reuse the half-resolution bright pass and its existing mip chain. Classify
 // by colour and intensity so the same treatment works on reflected light.
 export function prepareGlow(pass: UnrealBloomPass): void {
+  // Three r186 reads the bright image only in the first horizontal blur.
+  // Its vertical pass then overwrites this same half-size RGBA16F target.
+  // Do this before the first render, while neither target owns GPU storage.
+  pass.renderTargetBright = pass.renderTargetsVertical[0];
   const high = pass.materialHighPassFilter;
   high.uniforms.fireGlow = { value: 0 };
   high.uniforms.spiritGlow = { value: 0 };

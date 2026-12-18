@@ -26,13 +26,28 @@ export function seenThrough(body: THREE.Object3D): void {
     if (mesh instanceof THREE.SkinnedMesh && twin instanceof THREE.SkinnedMesh) {
       twin.bindMode = mesh.bindMode;
       twin.bind(mesh.skeleton, mesh.bindMatrix);
+      // Three sorts the parent before visiting its children. The red copy has
+      // the same vertices, bones and local space, so the first pose needs
+      // only one CPU skinning pass. Later explicit recomputations stay independent.
+      if (!mesh.boundingSphere && !mesh.geometry.morphAttributes.position?.length) {
+        const compute = mesh.computeBoundingSphere;
+        mesh.computeBoundingSphere = function () {
+          this.computeBoundingSphere = compute;
+          compute.call(this);
+          if (this.boundingSphere && twin.parent === this && !twin.boundingSphere &&
+              this.skeleton === twin.skeleton && this.geometry === twin.geometry &&
+              this.bindMatrix.equals(twin.bindMatrix) && this.bindMatrixInverse.equals(twin.bindMatrixInverse)) {
+            twin.boundingSphere = this.boundingSphere.clone();
+          }
+        };
+      }
     }
     twin.userData.twin = true;
     mesh.userData.twinned = true;
     twin.renderOrder = TWIN;
     mesh.renderOrder = FIGURE;
-    // Drawn whenever its mesh is: a body's moves out of its box (figure.ts); a cart's does not.
-    twin.frustumCulled = mesh.frustumCulled;
+    // A skinned twin has no pose bounds of its own. Never use its rest pose.
+    twin.frustumCulled = !(twin instanceof THREE.SkinnedMesh) && mesh.frustumCulled;
     twin.castShadow = twin.receiveShadow = false;
     // Its child, standing where it stands: shown and hidden with it.
     mesh.add(twin);

@@ -1,3 +1,4 @@
+import { boundActor } from './skinBounds';
 import * as THREE from 'three';
 import type { WorldMap } from '../world/zones';
 import { middle } from '../world/zones';
@@ -103,6 +104,7 @@ export class People {
       if (!at) continue;
       this.heads.push({ at, over: drawn * UPRIGHT + OVER });
       void model(`gente/3d/${who}/${file}.glb`, drawn).then(body => {
+        boundActor(body);
         body.name = name;
         body.userData.gait = 'still';
         body.position.copy(ground(at.x, at.y, lift));
@@ -237,6 +239,7 @@ export class People {
       this.signs.set(who, { sign, asking: false, over: dress.drawn * UPRIGHT + ASK.over });
       if (!dress.url) { stand(figure(dress)); continue; }
       void model(dress.url, dress.drawn).then(loaded => {
+        boundActor(loaded);
         let body: THREE.Object3D = loaded;
         // One who lies back against a wheel does so with it behind him.
         if (dress.against) {

@@ -59,3 +59,14 @@ it('bounds the grass calculation to active prints and resets on a jump', () => {
   wind.step(0.02, new Vector3(500, 0, 10));
   expect(bounds.toArray()).toEqual([480, -10, 520, 30]);
 });
+
+it('bounds the 12 selected actors in world space including the full tree contact radius', () => {
+  const wind = new Wind();
+  const actors = Array.from({ length: 13 }, (_, i) => ({ x: -5 + i, y: 2 * i }));
+  const hero = { x: 0, y: 0 };
+  wind.nearby(actors, hero);
+  const bounds = wind.uniforms.nearbyBounds!.value;
+  expect(bounds.toArray()).toEqual([-48, -43, 49, 87]);
+  wind.nearby([], hero);
+  expect(bounds.toArray()).toEqual([0, 0, 0, 0]);
+});

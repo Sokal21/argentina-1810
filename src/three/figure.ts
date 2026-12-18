@@ -69,7 +69,7 @@ const SHINE = 4;
  * origin, front along +Z, its texture in a few flat colours. It is given the game's flat,
  * stepped light and grown to their drawn height.
  */
-export async function model(url: string, drawn: number): Promise<THREE.Group> {
+export async function model(url: string, drawn: number, sampling: 'pixel' | 'smooth' = 'pixel'): Promise<THREE.Group> {
   const { scene, animations } = await loadModel(url);
   // Its clips go with it, for whoever animates it.
   scene.animations = animations;
@@ -88,7 +88,15 @@ export async function model(url: string, drawn: number): Promise<THREE.Group> {
       material.defines = { ...material.defines, FIGURE: scene.userData.gait === 'paw' ? 6 : brass ? 5 : metal ? 2 : leather ? 3 : wood ? 4 : 1 };
     }
     if (was.map) {
-      was.map.minFilter = was.map.magFilter = THREE.NearestFilter;
+      // GLTFLoader sets generateMipmaps before we replace the model's sampler.
+      // Only the HUD samples those smaller levels.
+      if (sampling === 'pixel') {
+        was.map.minFilter = was.map.magFilter = THREE.NearestFilter;
+        was.map.generateMipmaps = false;
+      } else {
+        was.map.minFilter = THREE.LinearMipmapLinearFilter;
+        was.map.magFilter = THREE.LinearFilter;
+      }
       material.map = was.map;
     } else material.color.copy(was.color);
     // What the model says shines (tools/blender/glow.py: the plague-dead soldier's sores) is lit by a
@@ -96,6 +104,7 @@ export async function model(url: string, drawn: number): Promise<THREE.Group> {
     // is the whole body's own: its red when struck, its fire in a rage.
     if (was.emissiveMap) {
       was.emissiveMap.minFilter = was.emissiveMap.magFilter = THREE.NearestFilter;
+      was.emissiveMap.generateMipmaps = false;
       was.emissiveMap.channel = was.map?.channel ?? 0;
       material.lightMap = was.emissiveMap;
       material.lightMapIntensity = SHINE;
@@ -105,7 +114,7 @@ export async function model(url: string, drawn: number): Promise<THREE.Group> {
     node.material = material;
     node.castShadow = node.receiveShadow = true;
     // A body that moves can leave the box it was measured in at rest: it is drawn whether or not
-    // that box is in view. Anything else (a building, its furniture, a thing held in a hand, which
+    // that box is in view, unless boundActor installs pose bounds after loading. Anything else (a building, its furniture, a thing held in a hand, which
     // goes with its bone) is drawn only while its box is: every model drawn always, the buildings
     // out of sight cost a fifth of the vado's picture, three times over.
     node.frustumCulled = !(node instanceof THREE.SkinnedMesh);

@@ -231,15 +231,12 @@ export class Hud3D {
       requestAnimationFrame(watch);
     };
     requestAnimationFrame(watch);
-    void model(shape.url, 1).then(body => {
+    void model(shape.url, 1, 'smooth').then(body => {
       // Drawn at its own size here: the whole is scaled to the screen.
       body.scale.setScalar(1);
       body.traverse(node => {
         node.castShadow = node.receiveShadow = false;
         node.frustumCulled = false;
-        // Seen at the screen's own pixels and smaller than its texture, it is smoothed, not blocked as the world's are.
-        const map = node instanceof THREE.Mesh ? (node.material as THREE.MeshToonMaterial).map : null;
-        if (map) { map.minFilter = THREE.LinearMipmapLinearFilter; map.magFilter = THREE.LinearFilter; map.needsUpdate = true; }
       });
       this.group.add(body);
     });

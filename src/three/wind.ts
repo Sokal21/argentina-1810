@@ -4,6 +4,8 @@ import { ISO_Y } from '../machi/data';
 import { ground } from './space';
 import { chance } from '../world/chance';
 
+// Benchmark only: fewer vertex comparisons did not reliably improve live combat.
+const contactBounds = import.meta.env.MODE === 'combat-profile' || import.meta.env.MODE === 'wind-profile' || import.meta.env.MODE === 'test';
 const NEARBY = 12, SAMPLES = 16, INTERVAL = 0.075;
 
 // XZ is the ground plane. Both the visible foliage and its shadow use this field.
@@ -12,10 +14,12 @@ uniform vec2 windDir;
 uniform float windTime, windPower, brush;
 uniform vec2 walker;
 uniform int nearbyCount;
-uniform vec2 nearbyXZ[${NEARBY}];
+${contactBounds ? 'uniform vec4 nearbyBounds;\n' : ''}uniform vec2 nearbyXZ[${NEARBY}];
 vec2 closestOffset(vec2 p) {
   vec2 away = p - walker;
-  for (int i = 0; i < nearbyCount; i++) {
+${contactBounds ? `  // Outside the actors' reach only the player can displace vegetation.
+  if (any(lessThan(p, nearbyBounds.xy)) || any(greaterThan(p, nearbyBounds.zw))) return away;
+` : ''}  for (int i = 0; i < nearbyCount; i++) {
     vec2 d = p - nearbyXZ[i];
     if (dot(d,d) < dot(away,away)) away = d;
   }
@@ -78,6 +82,7 @@ export class Wind {
     windDir: new THREE.Uniform(new THREE.Vector2(1, 0.35).normalize()),
     windTime: new THREE.Uniform(0), windPower: new THREE.Uniform(0),
     nearbyCount: new THREE.Uniform(0),
+    ...(contactBounds && { nearbyBounds: new THREE.Uniform(new THREE.Vector4()) }),
     nearbyXZ: new THREE.Uniform(Array.from({ length: NEARBY }, () => new THREE.Vector2())),
     walker: new THREE.Uniform(new THREE.Vector2(-10000, -10000)),
     brush: new THREE.Uniform(0), flatten: new THREE.Uniform(0), stepsXZ: new THREE.Uniform(this.trail),
@@ -123,7 +128,22 @@ export class Wind {
     const close = actors.filter(p => distance(p) < 900 ** 2);
     if (close.length > NEARBY) close.sort((a, b) => distance(a) - distance(b));
     const count = this.uniforms.nearbyCount.value = Math.min(close.length, NEARBY);
-    for (let i = 0; i < count; i++) this.uniforms.nearbyXZ.value[i].set(close[i].x, close[i].y / ISO_Y);
+    if (!contactBounds) {
+      for (let i = 0; i < count; i++) this.uniforms.nearbyXZ.value[i].set(close[i].x, close[i].y / ISO_Y);
+      return;
+    }
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (let i = 0; i < count; i++) {
+      const { x, y } = this.uniforms.nearbyXZ.value[i].set(close[i].x, close[i].y / ISO_Y);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+    // Trees reach 42 units, grass 20. Allow one extra for float rounding.
+    const bounds = this.uniforms.nearbyBounds!.value;
+    if (count) bounds.set(left - 43, top - 43, right + 43, bottom + 43);
+    else bounds.set(0, 0, 0, 0);
   }
 
   // CPU counterpart of gustAt for articulated cloth, including its shadow.

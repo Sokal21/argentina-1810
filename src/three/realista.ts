@@ -1,3 +1,5 @@
+import { prepareFirstPose } from './firstPose';
+import { boundActor } from './skinBounds';
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { AIM, MUZZLE, SLASH_TIME, type Mode as RealistaMode } from '../realista/brain';
@@ -178,6 +180,33 @@ function frontierPose(t: number, hit: number, duration: number): number {
   return (22 + 14 * ease(t, hit, duration)) / 62;
 }
 
+// Only clones of the same pristine template share a stride. Pose, mixer
+// and playback speed remain per actor. Scale is applied after sampling.
+const strides = new WeakMap<THREE.Group, Map<string, number>>();
+function stride(shape: THREE.Group, motion: Motion, clip: string): number {
+  let clips = strides.get(shape);
+  if (!clips) strides.set(shape, clips = new Map());
+  let distance = clips.get(clip);
+  if (distance === undefined) {
+    distance = motion.reach(clip, 'L_Foot');
+    clips.set(clip, distance);
+  }
+  return distance * shape.scale.x;
+}
+
+// Build only the model and its private materials in advance. Gameplay state,
+// clocks and effects start on the actual frame of appearance.
+function prepareBody(shape: THREE.Group) {
+  const body = clone(shape) as THREE.Group;
+  if (import.meta.env.MODE === 'combat-profile') boundActor(body);
+  body.animations = shape.animations;
+  const motion = new Motion(body);
+  const flash = flashes(body);
+  prepareFirstPose(body);
+  seenThrough(body);
+  return { body, motion, flash };
+}
+
 class Figure {
   readonly body: THREE.Group;
   private readonly motion: Motion;
@@ -229,20 +258,17 @@ class Figure {
   /** What of his is drawn apart from his body (the stench, the earth, the pools): put in the scene with him. */
   readonly around: THREE.Object3D[] = [];
 
-  constructor(shape: THREE.Group, private readonly blood: Blood, private readonly look?: (typeof LOOKS)[string], private readonly shouts?: Shouts, private readonly dust?: Dust) {
-    this.body = clone(shape) as THREE.Group;
-    this.body.animations = shape.animations;
-    this.motion = new Motion(this.body);
-    this.flash = flashes(this.body);
-    // Seen through whatever hides him, in red: behind a tree or a house he is not to be lost.
-    seenThrough(this.body);
-    this.reach = this.motion.reach(look?.walk ?? 'caminata_mixamo', 'L_Foot') * shape.scale.x;
+  constructor(shape: THREE.Group, private readonly blood: Blood, private readonly look?: (typeof LOOKS)[string], private readonly shouts?: Shouts, private readonly dust?: Dust, prepared = prepareBody(shape)) {
+    this.body = prepared.body;
+    this.motion = prepared.motion;
+    this.flash = prepared.flash;
+    this.reach = stride(shape, this.motion, look?.walk ?? 'caminata_mixamo');
     const tall = (look?.drawn ?? DRAWN) * UPRIGHT;
     if (look?.stench) { this.stench = new Stench(this.body, tall); this.around.push(this.stench.group); }
     if (look?.rises) { this.rising = new Rising(tall, look.rises.up); this.around.push(this.rising.group); }
     if (look?.retch) for (let i = 0; i < 2; i++) { const v = new Vomit(this.body, tall); this.vomits.push(v); this.around.push(v.group); }
-    this.runReach = look?.run ? this.motion.reach(look.run, 'L_Foot') * shape.scale.x : 0;
-    this.chargeReach = look?.charge ? this.motion.reach(look.charge.run, 'L_Foot') * shape.scale.x : 0;
+    this.runReach = look?.run ? stride(shape, this.motion, look.run) : 0;
+    this.chargeReach = look?.charge ? stride(shape, this.motion, look.charge.run) : 0;
     this.warning.add(this.glow, this.halo, this.star);
     this.warning.visible = false;
   }
@@ -469,6 +495,29 @@ class Figure {
     this.flung.back();
   }
 
+  /** Permanent removal only. A buried soldier can still stand up again. */
+  dispose(): void {
+    this.bury(); // Return any dropped weapons to the body before traversal.
+    const skeletons = new Set<THREE.Skeleton>();
+    this.body.traverse(node => {
+      // flashes owns each material, but the red twins and model geometry are shared.
+      if (!(node instanceof THREE.Mesh) || node.userData.twin) return;
+      if (node instanceof THREE.SkinnedMesh) skeletons.add(node.skeleton);
+      node.material.dispose();
+    });
+    for (const skeleton of skeletons) skeleton.dispose();
+    this.glow.material.dispose();
+    this.halo.material.dispose();
+    this.star.material.dispose();
+    // Each effect builds its own meshes. Sprites share their quad and texture.
+    const geometries = new Set<THREE.BufferGeometry>();
+    for (const effect of this.around) effect.traverse(node => {
+      if (node instanceof THREE.Mesh) geometries.add(node.geometry);
+      if (node instanceof THREE.Mesh || node instanceof THREE.Sprite) node.material.dispose();
+    });
+    for (const geometry of geometries) geometry.dispose();
+  }
+
   /** Where his boots are, on the ground under them. */
   private feet(): THREE.Vector3[] {
     this.body.updateMatrixWorld(true);
@@ -548,6 +597,7 @@ function alive(mode: Mode): boolean {
 export class Royalists {
   readonly group = new THREE.Group();
   private shape: THREE.Group | null = null;
+  private readonly ready: ReturnType<typeof prepareBody>[] = [];
   /** The other kinds' models, by their kind, once loaded. */
   private readonly shapes = new Map<string, THREE.Group>();
   private readonly figures = new Map<Royalist, Figure>();
@@ -566,7 +616,30 @@ export class Royalists {
     for (const [kind, look] of Object.entries(LOOKS)) void model(look.url, look.drawn).then(shape => { this.shapes.set(kind, shape); });
   }
 
-  /** Shows each as he is this step; any no longer on the field is taken away. */
+  /** Compile the loaded template without adding an enemy to the live scene. */
+  warmup(): THREE.Group | null {
+    if (!this.shape) return null;
+    const sample = new THREE.Group();
+    const body = clone(this.shape);
+    stride(this.shape, new Motion(body), 'caminata_mixamo');
+    sample.add(body, new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glow(), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    })));
+    body.traverse(node => {
+      if (!(node instanceof THREE.Mesh) || !node.castShadow) return;
+      // Match the back faces and texture used by WebGLShadowMap.
+      const map = node.material.map;
+      const side = node.material.side === THREE.DoubleSide ? THREE.DoubleSide :
+        node.material.side === THREE.FrontSide ? THREE.BackSide : THREE.FrontSide;
+      for (const material of [new THREE.MeshDepthMaterial({ map, side }), new THREE.MeshDistanceMaterial({ map, side })]) {
+        const caster = node.clone(false);
+        caster.material = material;
+        sample.add(caster);
+      }
+    });
+    return sample;
+  }
+
   /**
    * Shows each as he is this step; any no longer on the field is taken away. Those too far off to be
    * seen (`seen` says) are neither drawn nor moved: there were dozens over the map, every one drawn
@@ -579,10 +652,11 @@ export class Royalists {
     if (!this.shape) return;
     for (const [who, figure] of this.figures) {
       if (everyone.includes(who)) continue;
-      figure.bury();
+      figure.dispose();
       this.group.remove(figure.body, figure.warning, ...figure.around);
       this.figures.delete(who);
     }
+    let created = false;
     for (const who of everyone) {
       let figure = this.figures.get(who);
       if (!figure) {
@@ -590,12 +664,18 @@ export class Royalists {
         const shape = kind ? this.shapes.get(kind) : this.shape;
         // Not loaded yet: drawn once it is.
         if (!shape) continue;
-        figure = new Figure(shape, this.blood, kind ? LOOKS[kind] : undefined, this.shouts, this.dust);
+        created = true;
+        figure = new Figure(shape, this.blood, kind ? LOOKS[kind] : undefined, this.shouts, this.dust,
+          kind ? undefined : this.ready.shift());
         this.figures.set(who, figure);
         this.group.add(figure.body, figure.warning, ...figure.around);
       }
       if (seen(who.mind.x, who.mind.y)) figure.update(dt, who);
       else figure.rest(who);
+    }
+    // One fresh fusilier per spare frame, never a used pose or a delayed spawn.
+    if (!created && this.ready.length < 12 && dt > 0 && dt < 0.025) {
+      this.ready.push(prepareBody(this.shape));
     }
   }
 

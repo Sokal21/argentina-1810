@@ -21,14 +21,18 @@ function gradient(steps: number, darkest: number): THREE.DataTexture {
 
 let steps = gradient(STEPS, DARKEST);
 /** Every flat material made, so that its steps of light can be changed after. */
-const made: THREE.MeshToonMaterial[] = [];
+const made = new Set<THREE.MeshToonMaterial>();
+function forget(event: { target: THREE.MeshToonMaterial }): void {
+  made.delete(event.target);
+}
 
 /** A material of one flat colour, or of the colours painted on each vertex. */
 export function flat(colour?: THREE.ColorRepresentation): THREE.MeshToonMaterial {
   const material = colour === undefined
     ? new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps })
     : new THREE.MeshToonMaterial({ color: colour, gradientMap: steps });
-  made.push(material);
+  made.add(material);
+  material.addEventListener('dispose', forget);
   return material;
 }
 

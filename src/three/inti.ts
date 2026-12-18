@@ -1,3 +1,4 @@
+import { boundActor } from './skinBounds';
 import * as THREE from 'three';
 import type { MachiController, Vec } from '../machi/controller';
 import { HEAL } from '../machi/abilities';
@@ -131,6 +132,7 @@ export class IntiFigure {
 
   constructor() {
     void model('machi/3d/inti_animado.glb', DRAWN).then(loaded => {
+      boundActor(loaded);
       this.shaped = loaded;
       this.motion = new Motion(loaded);
       this.flash = flashes(loaded);
