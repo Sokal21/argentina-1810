@@ -1,3 +1,4 @@
+import { graphicsRecovery } from './graphicsRecovery';
 import { paceLimitedFrames } from './framePacing';
 import { mountShop } from './shop';
 import { mountSheet } from './sheet';
@@ -62,6 +63,10 @@ const game = new Phaser.Game({
   physics: { default: 'arcade' },
   // Only the first starts by itself; it starts the others.
   scene: [TitleScene, SelectScene, GameScene, HudScene],
+});
+
+graphicsRecovery(game, () => {
+  if (game.scene.isActive('game')) (game.scene.getScene('game') as GameScene).keep();
 });
 
 // Handy from the browser console while developing.

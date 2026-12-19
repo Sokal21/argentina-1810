@@ -311,6 +311,7 @@ export function mountTouch(game: Phaser.Game): void {
     if (points.textContent !== owed) points.textContent = owed;
   });
   addEventListener('blur', letGo);
+  game.events.on('pause', letGo);
   document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
 }
 

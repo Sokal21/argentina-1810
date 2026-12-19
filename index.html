@@ -22,6 +22,9 @@
   /* The world drawn in 3D, where a map has been made in 3D: under the game's canvas, which then
      draws only the HUD (both positioned, so drawn in the order they come, and what comes after
      them over both). */
+  #graphics-recovery { box-sizing: border-box; max-width: min(90vw, 420px); padding: 22px; border: 2px solid #c99a54; background: #171310; color: #ffeac6; font: 14px/1.6 Silkscreen, monospace; text-align: center; }
+  #graphics-recovery::backdrop { background: #14110fee; }
+  #graphics-recovery button { background: #302218; color: #ffda88; border: 1px solid #c99a54; padding: 12px; font: inherit; }
   #world { position: fixed; inset: 0; }
   #loading:not([hidden]) {
     position: fixed; inset: 0; z-index: 1000; display: grid; align-content: center; justify-items: center;
@@ -214,8 +217,7 @@
 </style>
 <script>
   // Where there is no console to look at (a phone), what went wrong is written on the screen: an
-  // error, a promise refused, or a 3D canvas lost (the phone taking its memory back). Nothing shows
-  // while all goes well.
+  // error or a promise refused. Recoverable graphics events have their own dialog.
   (() => {
     const report = text => {
       let box = document.getElementById('fault');
@@ -230,7 +232,6 @@
     };
     addEventListener('error', e => report(e.error?.stack || (e.message ? `${e.message} (${e.filename}:${e.lineno})` : `no se cargó: ${e.target?.src || e.target?.href}`)), true);
     addEventListener('unhandledrejection', e => report('promesa: ' + (e.reason?.stack || e.reason)));
-    addEventListener('webglcontextlost', e => report('se perdió un lienzo 3D (' + (e.target?.parentElement?.id || e.target?.tagName) + ')'), true);
   })();
 </script>
 </head>
@@ -277,6 +278,10 @@
     window.addEventListener('game-painted', () => clearTimeout(slow));
   }
 </script>
+<dialog id="graphics-recovery" aria-labelledby="graphics-message">
+  <p id="graphics-message" role="status"></p>
+  <button type="button" hidden>Reiniciar juego</button>
+</dialog>
 <div id="world" hidden></div>
 <div id="game"></div>
 <button id="title-mute" type="button" aria-label="Silenciar música" aria-pressed="false">
