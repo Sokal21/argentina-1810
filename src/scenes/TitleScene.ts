@@ -2,7 +2,7 @@ import { media } from '../media';
 import { touch } from '../touch';
 import { beginLoading, loading, waitingForScene } from '../loading';
 import Phaser from 'phaser';
-import { TitleEmblem } from '../three/emblem';
+import { TitleEmblem, releaseEmblems } from '../three/emblem';
 import { SKY_RES, TitleCabildo } from '../three/title';
 import { LookFX } from '../fx/LookFX';
 import { fx } from '../fx/settings';
@@ -93,7 +93,10 @@ export class TitleScene extends Phaser.Scene {
     this.add.image(0, 0, BACK).setOrigin(0, 0).setDepth(-10);
     // The Cabildo in 3D where the painted one stood, at the painting's size, under whoever crosses the plaza.
     this.cabildo = new TitleCabildo(W, H, touch.on);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cabildo?.dispose());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.cabildo?.dispose();
+      releaseEmblems();
+    });
     if (this.textures.exists(CABILDO_3D)) this.textures.remove(CABILDO_3D);
     this.cabildoTexture = this.textures.addCanvas(CABILDO_3D, this.cabildo.canvas) ?? undefined;
     this.add.image(0, 0, CABILDO_3D).setOrigin(0, 0).setDepth(-8);

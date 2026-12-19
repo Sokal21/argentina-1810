@@ -123,6 +123,7 @@ export class TitleCabildo {
   dispose(): void {
     this.sky.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 
   /** Draws it at a moment (seconds); nothing until the model has loaded, so the painted one shows. */

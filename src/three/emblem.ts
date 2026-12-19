@@ -10,6 +10,15 @@ import { loadModel } from './loadModel';
 /** One renderer for all of them: each picture is drawn in turn and copied out. */
 let shared: THREE.WebGLRenderer | null = null;
 
+// Both emblems leave the title together. Their offscreen renderer is not
+// needed while the player is choosing a hero or exploring the world.
+export function releaseEmblems(): void {
+  if (!shared) return;
+  shared.dispose();
+  shared.forceContextLoss();
+  shared = null;
+}
+
 function renderer(): THREE.WebGLRenderer {
   if (shared) return shared;
   shared = new THREE.WebGLRenderer({ alpha: true, antialias: false });

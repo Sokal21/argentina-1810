@@ -1,4 +1,4 @@
-import { graphicsRecovery } from './graphicsRecovery';
+import { graphicsRecovery, graphicsRetry } from './graphicsRecovery';
 import { paceLimitedFrames } from './framePacing';
 import { mountShop } from './shop';
 import { mountSheet } from './sheet';
@@ -47,7 +47,7 @@ while (!innerWidth || !innerHeight) await new Promise(next => requestAnimationFr
 // still uses its own Three.js renderer when the player enters the game.
 const chromeIOS = /CriOS\//.test(navigator.userAgent);
 const game = new Phaser.Game({
-  type: chromeIOS ? Phaser.CANVAS : Phaser.AUTO,
+  type: chromeIOS || graphicsRetry ? Phaser.CANVAS : Phaser.AUTO,
   // READY runs before Phaser installs its frame callback. Starting the loop
   // there would lock returning players at 30 FPS into an empty callback.
   fps: { limit: STEPS[quality].fps },

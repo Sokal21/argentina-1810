@@ -1,5 +1,15 @@
 import type Phaser from 'phaser';
 
+const retryKey = '1810.graphics.retry';
+// Only the explicitly requested restart. Don't change the saved quality setting.
+export const graphicsRetry = (() => {
+  try {
+    const retry = sessionStorage.getItem(retryKey) === '1';
+    sessionStorage.removeItem(retryKey);
+    return retry;
+  } catch { return false; }
+})();
+
 // Phaser and Three rebuild their own GL state. Keep the simulation stopped until
 // every affected canvas has finished restoring, including both layers in #world.
 export function graphicsRecovery(game: Phaser.Game, checkpoint: () => void) {
@@ -11,7 +21,10 @@ export function graphicsRecovery(game: Phaser.Game, checkpoint: () => void) {
   let resume = false;
 
   dialog.oncancel = event => event.preventDefault();
-  retry.onclick = () => location.reload();
+  retry.onclick = () => {
+    try { sessionStorage.setItem(retryKey, '1'); } catch { /* Storage may be unavailable. */ }
+    location.reload();
+  };
 
   window.addEventListener('webglcontextlost', event => {
     const canvas = event.target;
@@ -23,7 +36,7 @@ export function graphicsRecovery(game: Phaser.Game, checkpoint: () => void) {
     retry.hidden = true;
     dialog.showModal();
     timeout = window.setTimeout(() => {
-      message.textContent = 'La imagen todavía no volvió. Podés esperar o reiniciar desde el último guardado.';
+      message.textContent = 'Podés esperar o reiniciar con interfaz 2D y mundo 3D. Se perderá el progreso sin guardar.';
       retry.hidden = false;
     }, 8000);
     resume = !game.isPaused;

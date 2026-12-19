@@ -1,3 +1,4 @@
+import { graphicsRetry } from '../graphicsRecovery';
 import { LOOKS as SOLDIER_LOOKS } from '../three/realista';
 import { preloadGuardian } from '../three/guardianSkin';
 import { guardianEncounter } from '../three/guardianDuel';
@@ -108,7 +109,7 @@ const LOCK = { reach: BOLT_RANGE, keep: BOLT_RANGE * 1.4 };
  * The heroes' HUDs drawn in 3D (three/hud3d.ts) instead of over the game in 2D, as the user asked
  * (26 October 2026): Inti's first, then Cabral's. Their colours and pictures are the 2D HUD's.
  */
-const HUD_IN_3D = true;
+const HUD_IN_3D = !graphicsRetry;
 const HUD_LOOKS = Object.fromEntries((['inti', 'cabral'] as const).map(hero => {
   const layout = LAYOUTS[hero];
   const look: HudLook = {
