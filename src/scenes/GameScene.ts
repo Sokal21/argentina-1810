@@ -88,6 +88,7 @@ import { BREATH, LAYOUTS, SETTLE } from './HudScene';
 import { sunCursor } from '../three/cursor';
 import { MODELS } from '../three/buildings';
 import { compareRukas } from '../three/ruka';
+import { GroundGuide } from '../three/aim';
 import { World3D } from '../three/world3d';
 import { heightAt, PITCH, UPRIGHT } from '../three/space';
 import { extent, letterAt, middle, PLOT_H, PLOT_W, walk, zoneAt, type Charge as Cargo, type Spot, type WorldMap } from '../world/zones';
@@ -1623,6 +1624,7 @@ export class GameScene extends Phaser.Scene {
     const cast = this.machi.takeCast();
     // In 3D the orb leaves the tip of her branch as it is drawn there, toward what she aims at.
     const guiding = touch.on && this.hero === 'inti' && input.attack && !this.abilities.aim && !reading;
+    if (this.guide) this.guide.mesh.visible = false;
     if (guiding) this.orbGuide(input.aim ?? this.machi.faces, input.target ? this.touchFoe?.ground : undefined);
     const tip = cast && this.overlaid ? this.three?.tip() : null;
     if (cast && tip) {
@@ -3073,35 +3075,59 @@ export class GameScene extends Phaser.Scene {
   }
 
   private touchFoe?: Foe;
+  private guide?: GroundGuide;
+  private guideArt?: Phaser.GameObjects.Graphics;
 
-  private orbGuide(way: Vec, foe?: Vec): void {
-    const groundY = (p: Vec) => p.y - (this.overlaid ? heightAt(p.x, p.y) * Math.cos(PITCH) : 0);
-    const x = this.machi.x, y = groundY(this.machi);
-    const target = foe && { x: foe.x, y: groundY(foe) };
+  private orbGuide(way: Vec, target?: Vec): void {
+    const { x, y } = this.machi;
     const dx = target ? target.x - x : way.x;
     const dy = target ? target.y - y : way.y * ISO_Y;
     const length = Math.hypot(dx, dy);
     if (!length) return;
     const ux = dx / length, uy = dy / length;
     const end = target ? length : BOLT_RANGE * length;
-    const g = this.marks;
     const pxSize = 1 / (this.cameras.main.zoom * this.scale.zoom);
-    const ink = 0x08212a, light = 0x73d6ce, gold = 0xe0b36e;
     // Rotate the entire stepped pattern with the shot, including its centre thread.
     let reach = end / pxSize;
     if (!target) {
       const view = this.cameras.main.worldView;
       const edgeX = ux > 0 ? view.right - x : x - view.left;
-      const edgeY = uy > 0 ? view.bottom - y : y - view.top;
+      const screenY = y - (this.overlaid ? heightAt(x, y) * Math.cos(PITCH) : 0);
+      const edgeY = uy > 0 ? view.bottom - screenY : screenY - view.top;
       if (ux) reach = Math.min(reach, (edgeX / pxSize - 16) / Math.abs(ux));
       if (uy) reach = Math.min(reach, (edgeY / pxSize - 16) / Math.abs(uy));
       if (reach < 24) return;
     }
     // Lay the motif on the ground plane, preserving its projected endpoint.
     reach *= Math.hypot(ux, uy / ISO_Y);
+    const angle = Math.atan2(uy / ISO_Y, ux);
+    if (this.overlaid && this.three) {
+      if (!this.guide) {
+        this.guide = new GroundGuide();
+        this.three.view.scene.add(this.guide.mesh);
+        this.guideArt = this.make.graphics({}, false);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+          this.guide?.dispose();
+          this.guideArt?.destroy();
+          this.guide = this.guideArt = undefined;
+        });
+      }
+      this.guide.show(x, this.machi.y, angle, pxSize, reach, !!target, (canvas, distance) => {
+        const art = this.guideArt!;
+        art.clear().save().translateCanvas(20, 20);
+        this.paintGuide(art, distance, !!target);
+        art.restore().generateTexture(canvas, canvas.width, canvas.height);
+      });
+      return;
+    }
+    this.marks.save().translateCanvas(x, y).scaleCanvas(pxSize, pxSize * ISO_Y).rotateCanvas(angle);
+    this.paintGuide(this.marks, reach, !!target);
+    this.marks.restore();
+  }
+
+  private paintGuide(g: Phaser.GameObjects.Graphics, reach: number, target: boolean): void {
+    const ink = 0x08212a, light = 0x73d6ce, gold = 0xe0b36e;
     const trail = reach - (target ? 13 : 15);
-    g.save().translateCanvas(x, y).scaleCanvas(pxSize, pxSize * ISO_Y)
-      .rotateCanvas(Math.atan2(uy / ISO_Y, ux));
     if (trail > 7) {
       g.fillStyle(ink, 0.6).fillRect(7, -2, trail - 7, 4);
       g.fillStyle(gold, 0.65).fillRect(7, -0.8, trail - 7, 1.6);
@@ -3145,7 +3171,6 @@ export class GameScene extends Phaser.Scene {
       diamond(trail, 0, 5, gold);
       diamond(trail, 0, 2, ink);
     }
-    g.restore();
   }
 
   // By touch: the stick walks at any angle, and an attack goes where its button is dragged,

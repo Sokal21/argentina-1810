@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { BALL } from '../bolts';
 import { MUSKET } from '../machi/musket';
-import { ground } from './space';
+import { ground, heightAt } from './space';
+import { ISO_Y } from '../machi/data';
 
 // What the 2D game draws while the musket is up, stood in 3D: the line of the shot, from the
 // barrel out as far as a ball carries, and the ring of the blast round the spot aimed at, a true
@@ -84,5 +85,63 @@ export class LockRing {
     this.time += dt;
     this.ring.position.copy(ground(at.x, at.y, LIFT));
     (this.ring.material as THREE.LineBasicMaterial).opacity = 0.65 + 0.35 * Math.sin(this.time * 1000 / 120);
+  }
+}
+
+/** A narrow decal draped over the terrain. The character and props occlude it. */
+export class GroundGuide {
+  private readonly canvas = document.createElement('canvas');
+  private readonly texture = new THREE.CanvasTexture(this.canvas);
+  private readonly geometry = new THREE.PlaneGeometry(1, 1, 48, 4);
+  readonly mesh = new THREE.Mesh(this.geometry, new THREE.MeshBasicMaterial({
+    map: this.texture, transparent: true, depthWrite: false, toneMapped: false,
+  }));
+  private lastReach = -1;
+  private lastTarget = false;
+
+  constructor() {
+    this.canvas.width = 512;
+    this.canvas.height = 40;
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+    this.texture.generateMipmaps = false;
+    this.texture.minFilter = THREE.LinearFilter;
+    this.mesh.material.color.setRGB(1.4, 1.4, 1.4);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+  }
+
+  show(x: number, y: number, angle: number, scale: number, reach: number, target: boolean,
+    paint: (canvas: HTMLCanvasElement, distance: number) => void): void {
+    const distance = Math.round(reach);
+    if (distance !== this.lastReach || target !== this.lastTarget) {
+      // Reuse the GPU allocation while steering near an edge of the screen.
+      if (distance + 40 > this.canvas.width) {
+        this.texture.dispose();
+        this.canvas.width = THREE.MathUtils.ceilPowerOfTwo(distance + 40);
+      }
+      this.texture.repeat.x = (distance + 40) / this.canvas.width;
+      this.canvas.getContext('2d')!.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      paint(this.canvas, distance);
+      this.texture.needsUpdate = true;
+      this.lastReach = distance;
+      this.lastTarget = target;
+    }
+    const u = Math.cos(angle), v = Math.sin(angle);
+    const pos = this.geometry.getAttribute('position'), uv = this.geometry.getAttribute('uv');
+    for (let i = 0; i < pos.count; i++) {
+      const along = (uv.getX(i) * (distance + 40) - 20) * scale;
+      const across = (0.5 - uv.getY(i)) * this.canvas.height * scale;
+      const px = x + along * u - across * v, pz = y / ISO_Y + along * v + across * u;
+      pos.setXYZ(i, px, heightAt(px, pz * ISO_Y) + 1, pz);
+    }
+    pos.needsUpdate = true;
+    this.mesh.visible = true;
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.geometry.dispose();
+    this.mesh.material.dispose();
+    this.texture.dispose();
   }
 }
