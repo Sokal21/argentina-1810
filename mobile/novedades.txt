@@ -1,1 +1,1 @@
-La guía de Inti sigue el relieve del terreno. Ahora la flecha de apuntado pasa por debajo de Inti y de los enemigos.
+Inti mantiene el objetivo mientras sostenés el ataque. Arrastrá el orbe hacia otro enemigo para cambiar de objetivo o apuntá al espacio libre para disparar manualmente.

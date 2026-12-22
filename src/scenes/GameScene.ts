@@ -32,6 +32,7 @@ import { Lightning } from '../fx/lightning';
 import { LookFX } from '../fx/LookFX';
 import { controls, fx } from '../fx/settings';
 import { Keys } from '../input';
+import { touchTarget } from '../machi/touchTarget';
 import { Abilities, ground, inStrike, HEAL, MANA, STRIKE, type Ability } from '../machi/abilities';
 import { lands, MachiController, STEER, type Arm, type MachiInput, type Strike, type Vec } from '../machi/controller';
 import { BOLT_RANGE, FRAME, ISO_Y, INTI_3D, KITS, type Hero } from '../machi/data';
@@ -3176,17 +3177,18 @@ export class GameScene extends Phaser.Scene {
   // By touch: the stick walks at any angle, and an attack goes where its button is dragged,
   // or else at whoever of the enemy is nearest, or else the way the hero is walking.
   private byTouch(input: MachiInput): MachiInput {
-    this.touchFoe = undefined;
     const { stick, drags } = touch;
     // The stick is pushed the way the hero should be seen to go; the ground is foreshortened.
     const along = (v: Vec): Vec => { const far = Math.hypot(v.x, v.y / ISO_Y) || 1; return { x: v.x / far, y: v.y / ISO_Y / far }; };
     if (stick) { input.move = along(stick); this.heading = input.move; }
-    if (!input.attack) return input;
+    if (!input.attack) { this.touchFoe = undefined; return input; }
     const from = { x: this.machi.x, y: this.machi.y - CHEST };
-    if (drags.attack) { input.aim = along(drags.attack); return input; }
-    const foe = this.nearest(this.hero === 'inti' ? BOLT_RANGE : SABRE_SEEKS);
+    const foe = this.hero === 'inti'
+      ? touchTarget(this.machi, this.foes, exposed, this.touchFoe, drags.attack)
+      : drags.attack ? undefined : this.nearest(SABRE_SEEKS);
+    this.touchFoe = foe;
+    if (!foe && drags.attack) { input.aim = along(drags.attack); return input; }
     if (foe) {
-      this.touchFoe = foe;
       const at = { x: foe.body.x, y: foe.body.y };
       input.aim = along({ x: at.x - from.x, y: at.y - from.y });
       input.target = at;
