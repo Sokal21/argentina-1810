@@ -7,14 +7,16 @@ export interface GameRelease {
   schema: 2;
   channel: string;
   native: string;
+  iosNative?: string;
   version: number;
   build: string;
   files: Item[];
 }
 
-export async function gameManifest(raw: string, native: string, key: JsonWebKey = pinned): Promise<GameRelease> {
+export async function gameManifest(raw: string, native: string, key: JsonWebKey = pinned, platform = 'android'): Promise<GameRelease> {
   const m: GameRelease = JSON.parse(await signedPayload(raw, maxManifest, key));
   if (m.schema !== 2 || m.channel !== game.channel || m.native !== game.native || native !== game.native
+    || (platform === 'ios' ? m.iosNative !== native : platform !== 'android')
     || !Number.isSafeInteger(m.version) || m.version <= 0 || typeof m.build !== 'string'
     || !/^[a-zA-Z0-9.+_-]{1,80}$/.test(m.build) || !Array.isArray(m.files) || m.files.length > 4000)
     throw Error('Incompatible game release');

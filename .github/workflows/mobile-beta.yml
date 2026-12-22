@@ -1,10 +1,11 @@
-name: Juego completo de 1810 para Android (beta)
+name: Juego completo de 1810 para Android e iOS (beta)
 on:
   push:
     branches: [main]
     paths:
       - 'assets/**'
       - 'mobile/**'
+      - 'ios/App/App.xcodeproj/project.pbxproj'
       - 'src/**'
       - 'index.html'
       - 'vite.config.ts'
@@ -53,7 +54,7 @@ jobs:
         run: node tools/publishGame.mjs
       - name: Validar el paquete con el verificador del juego
         run: CHECK_GAME_SITE=1 pnpm exec vitest run tests/manifest.test.ts
-      - name: Publicar en la beta de Android
+      - name: Publicar en la beta de Android e iOS
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

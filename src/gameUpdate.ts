@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { release } from './release';
 import { CapacitorUpdater as updater } from '@capgo/capacitor-updater';
 import game from '../mobile/game.json';
 import { gameManifest, maxManifest } from './gameManifest';
@@ -18,7 +20,8 @@ export async function updateGame(): Promise<boolean> {
   const url = game.origin + '/manifest.json';
   show(0, 'Buscando novedades');
   const raw = new TextDecoder().decode(await download(url, maxManifest, 3500));
-  const next = await gameManifest(raw, native);
+  const next = await gameManifest(raw, native, undefined, Capacitor.getPlatform());
+  if (next.build === release) return false;
   const version = String(next.version);
   if (bundle.version === version || next.version <= Number(localStorage.getItem(highest) || 0)) return false;
   if (!protectBeforeUpdate('cabral') || !protectBeforeUpdate('inti')) return false;

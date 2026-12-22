@@ -6,6 +6,8 @@ const { channel, native } = JSON.parse(readFileSync('mobile/game.json', 'utf8'))
 const build = process.env.VITE_BUILD_ID;
 if (!build || !readFileSync('android/app/build.gradle', 'utf8').includes('versionName "' + native + '"'))
   throw Error('Check Android version and build ID');
+const ios = readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8');
+if (!ios.includes('MARKETING_VERSION = ' + native + ';')) throw Error('Check iOS version');
 const root = '.tmp/mobile';
 const site = '.tmp/game-site';
 rmSync(site, { recursive: true, force: true });
@@ -16,7 +18,7 @@ for (const [path, { sha256, bytes }] of inventory(root)) {
   files.push({ path, sha256, size: bytes });
   copyFileSync(root + '/' + path, site + '/objects/' + sha256 + '.bin');
 }
-const payload = JSON.stringify({ schema: 2, channel, native, version: Date.now(), build, files });
+const payload = JSON.stringify({ schema: 2, channel, native, iosNative: native, version: Date.now(), build, files });
 const signature = sign('sha256', Buffer.from(payload), {
   key: process.env.MOBILE_SIGNING_KEY, dsaEncoding: 'ieee-p1363',
 }).toString('base64');

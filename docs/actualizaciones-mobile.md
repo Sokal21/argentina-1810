@@ -1,6 +1,6 @@
-# Beta de Android de 1810
+# Beta de 1810 para Android e iOS
 
-Instalar una vez el APK generado con `pnpm mobile:beta` y Gradle. Al iniciar, Android consulta el [manifest firmado](https://1810-game-beta.tomas-lautaro-lopez.workers.dev/manifest.json). La beta anterior queda congelada en 1810-updates-beta. iOS recibe los cambios junto con la app por TestFlight o App Store. Producción sigue separada.
+Instalar el APK de la beta o la versión de TestFlight 1.1.0 (2) con Capgo. Al iniciar en frío, ambas plataformas consultan el [manifest firmado](https://1810-game-beta.tomas-lautaro-lopez.workers.dev/manifest.json). La beta anterior queda congelada en 1810-updates-beta. Se conserva el identificador interno android-beta para las instalaciones existentes. iOS exige además que iosNative en el manifest firmado coincida con la versión nativa instalada. La build 1.0 (1) necesita actualizarse por TestFlight. Producción sigue separada.
 
 ## Publicar
 
@@ -10,7 +10,7 @@ El workflow prueba y compila la versión móvil, firma el inventario completo co
 
 Capgo en modo manual reutiliza archivos locales, descarga los objetos que necesita y cambia de directorio como unidad. Se protegen las partidas antes del cambio. El cliente confirma el arranque tras el primer render y recuerda la versión intentada para evitar bucles. Sin conexión se usa la instalación local.
 
-Los cambios de plugins, permisos o código nativo requieren otra instalación. Antes de integrar cambios incompatibles, subir versionCode y versionName en android/app/build.gradle y actualizar native en mobile/game.json en el mismo commit. Los clientes de otra versión nativa conservan su instalación.
+Los cambios de plugins, permisos o código nativo requieren otra instalación. Antes de integrar cambios incompatibles, actualizar versionCode y versionName en android/app/build.gradle, CURRENT_PROJECT_VERSION y MARKETING_VERSION en Xcode y native en mobile/game.json en el mismo commit. Los clientes de otra versión nativa conservan su instalación.
 
 ## Entorno mobile-beta
 

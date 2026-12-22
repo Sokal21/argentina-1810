@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appId: 'com.turbiocity.argentina1810',
   appName: '1810 Argentina',
   webDir: '.tmp/mobile',
-  ios: { contentInset: 'always', includePlugins: ['@sentry/capacitor'] },
+  ios: { contentInset: 'always', includePlugins: ['@sentry/capacitor', '@capgo/capacitor-updater'] },
   plugins: {
     SystemBars: { hidden: true },
     CapacitorUpdater: {

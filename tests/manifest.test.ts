@@ -38,6 +38,11 @@ it('authenticates an entire Android build for one native version', async () => {
   const release = { ...game, schema: 2, build: 'test', files };
   const raw = await signed(release);
   expect((await gameManifest(raw, game.native, jwk)).files).toEqual(files);
+  await expect(gameManifest(raw, game.native, jwk, 'ios')).rejects.toThrow();
+  await expect(gameManifest(await signed({ ...release, iosNative: '1.0' }), game.native, jwk, 'ios')).rejects.toThrow();
+  const shared = await signed({ ...release, iosNative: game.native });
+  for (const platform of ['ios', 'android'])
+    expect((await gameManifest(shared, game.native, jwk, platform)).files).toEqual(files);
   await expect(gameManifest(raw, '0.0.1', jwk)).rejects.toThrow();
   await expect(gameManifest(raw.replace('hero', 'fake'), game.native, jwk)).rejects.toThrow();
   for (const bad of [files.slice(1), [files[0]], [...files, files[1]], [...files, { ...item, path: '../x.js' }]]) {
@@ -46,5 +51,6 @@ it('authenticates an entire Android build for one native version', async () => {
 });
 
 if (process.env.CHECK_GAME_SITE) it('accepts the actual signed build before deployment', async () => {
-  await gameManifest(readFileSync('.tmp/game-site/manifest.json', 'utf8'), game.native);
+  for (const platform of ['ios', 'android'])
+    await gameManifest(readFileSync('.tmp/game-site/manifest.json', 'utf8'), game.native, undefined, platform);
 });

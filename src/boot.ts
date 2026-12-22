@@ -6,10 +6,10 @@ async function boot() {
   const channel = import.meta.env.VITE_UPDATE_CHANNEL;
   if (import.meta.env.MODE === 'mobile' && (channel === 'beta' || channel === 'production')) {
     try {
-      if (channel === 'beta' && Capacitor.getPlatform() === 'android') {
+      if (channel === 'beta' && Capacitor.isNativePlatform()) {
         const { updateGame } = await import('./gameUpdate');
         if (await updateGame()) return;
-      } else if (channel !== 'beta' || Capacitor.getPlatform() !== 'ios') {
+      } else {
         const { update } = await import('./updates');
         await update(channel);
       }
