@@ -1203,6 +1203,9 @@ export class GameScene extends Phaser.Scene {
     if (this.three && !this.overlaid) cam.setVisible(false);
     if (this.overlaid) {
       cam.stopFollow();
+      // The 3D camera already frames the room. Clamping the overlay separately
+      // displaces aim markers when the phone shows more than the map's height.
+      cam.removeBounds();
       this.marker.setScrollFactor(0);
     }
 
@@ -1619,6 +1622,8 @@ export class GameScene extends Phaser.Scene {
     if (blow) this.land(blow);
     const cast = this.machi.takeCast();
     // In 3D the orb leaves the tip of her branch as it is drawn there, toward what she aims at.
+    const guiding = touch.on && this.hero === 'inti' && input.attack && !this.abilities.aim && !reading;
+    if (guiding) this.orbGuide(input.aim ?? this.machi.faces, input.target ? this.touchFoe?.ground : undefined);
     const tip = cast && this.overlaid ? this.three?.tip() : null;
     if (cast && tip) {
       cast.x = tip.x;
@@ -3067,9 +3072,86 @@ export class GameScene extends Phaser.Scene {
     return input;
   }
 
+  private touchFoe?: Foe;
+
+  private orbGuide(way: Vec, foe?: Vec): void {
+    const groundY = (p: Vec) => p.y - (this.overlaid ? heightAt(p.x, p.y) * Math.cos(PITCH) : 0);
+    const x = this.machi.x, y = groundY(this.machi);
+    const target = foe && { x: foe.x, y: groundY(foe) };
+    const dx = target ? target.x - x : way.x;
+    const dy = target ? target.y - y : way.y * ISO_Y;
+    const length = Math.hypot(dx, dy);
+    if (!length) return;
+    const ux = dx / length, uy = dy / length;
+    const end = target ? length : BOLT_RANGE * length;
+    const g = this.marks;
+    const pxSize = 1 / (this.cameras.main.zoom * this.scale.zoom);
+    const ink = 0x08212a, light = 0x73d6ce, gold = 0xe0b36e;
+    // Rotate the entire stepped pattern with the shot, including its centre thread.
+    let reach = end / pxSize;
+    if (!target) {
+      const view = this.cameras.main.worldView;
+      const edgeX = ux > 0 ? view.right - x : x - view.left;
+      const edgeY = uy > 0 ? view.bottom - y : y - view.top;
+      if (ux) reach = Math.min(reach, (edgeX / pxSize - 16) / Math.abs(ux));
+      if (uy) reach = Math.min(reach, (edgeY / pxSize - 16) / Math.abs(uy));
+      if (reach < 24) return;
+    }
+    // Lay the motif on the ground plane, preserving its projected endpoint.
+    reach *= Math.hypot(ux, uy / ISO_Y);
+    const trail = reach - (target ? 13 : 15);
+    g.save().translateCanvas(x, y).scaleCanvas(pxSize, pxSize * ISO_Y)
+      .rotateCanvas(Math.atan2(uy / ISO_Y, ux));
+    if (trail > 7) {
+      g.fillStyle(ink, 0.6).fillRect(7, -2, trail - 7, 4);
+      g.fillStyle(gold, 0.65).fillRect(7, -0.8, trail - 7, 1.6);
+    }
+    for (let d = 16; d <= trail - 10; d += 18) {
+      const alpha = 0.85 - 0.45 * d / reach;
+      const unit = Math.max(1.2, 2.5 - 1.6 * d / reach);
+      for (let row = -2; row <= 2; row++) {
+        const half = (3 - Math.abs(row)) * unit;
+        const top = (row - 0.5) * unit;
+        g.fillStyle(ink, alpha).fillRect(d - half - 1, top - 1, half * 2 + 2, unit + 2);
+      }
+      for (let row = -2; row <= 2; row++) {
+        const half = (3 - Math.abs(row)) * unit;
+        const top = (row - 0.5) * unit;
+        g.fillStyle(light, alpha).fillRect(d - half, top, half * 2, unit);
+        if (half > unit) g.fillStyle(ink, alpha).fillRect(d - half + unit, top, 2 * (half - unit), unit);
+      }
+      g.fillStyle(gold, alpha).fillRect(d - unit, -unit / 2, 2 * unit, unit);
+    }
+    const diamond = (cx: number, cy: number, r: number, colour: number) => {
+      g.fillStyle(colour, 0.84)
+        .fillTriangle(cx - r, cy, cx, cy - r, cx + r, cy)
+        .fillTriangle(cx - r, cy, cx, cy + r, cx + r, cy);
+    };
+    if (target) {
+      g.lineStyle(5, ink, 0.7).strokeCircle(reach, 0, 13);
+      g.lineStyle(2.5, light, 0.8).strokeCircle(reach, 0, 13);
+      for (let i = 0; i < 4; i++) {
+        const cx = reach + Math.cos(i * Math.PI / 2) * 13;
+        const cy = Math.sin(i * Math.PI / 2) * 13;
+        diamond(cx, cy, 4, ink);
+        diamond(cx, cy, 2.5, gold);
+      }
+    } else {
+      for (const sign of [-1, 1]) {
+        g.lineStyle(6, ink, 0.75).lineBetween(reach, 0, reach - 12, sign * 10);
+        g.lineStyle(3, light, 0.85).lineBetween(reach, 0, reach - 12, sign * 10);
+      }
+      diamond(trail, 0, 7, ink);
+      diamond(trail, 0, 5, gold);
+      diamond(trail, 0, 2, ink);
+    }
+    g.restore();
+  }
+
   // By touch: the stick walks at any angle, and an attack goes where its button is dragged,
   // or else at whoever of the enemy is nearest, or else the way the hero is walking.
   private byTouch(input: MachiInput): MachiInput {
+    this.touchFoe = undefined;
     const { stick, drags } = touch;
     // The stick is pushed the way the hero should be seen to go; the ground is foreshortened.
     const along = (v: Vec): Vec => { const far = Math.hypot(v.x, v.y / ISO_Y) || 1; return { x: v.x / far, y: v.y / ISO_Y / far }; };
@@ -3079,6 +3161,7 @@ export class GameScene extends Phaser.Scene {
     if (drags.attack) { input.aim = along(drags.attack); return input; }
     const foe = this.nearest(this.hero === 'inti' ? BOLT_RANGE : SABRE_SEEKS);
     if (foe) {
+      this.touchFoe = foe;
       const at = { x: foe.body.x, y: foe.body.y };
       input.aim = along({ x: at.x - from.x, y: at.y - from.y });
       input.target = at;

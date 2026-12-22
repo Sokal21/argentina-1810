@@ -94,6 +94,8 @@ const STYLE = `
   #pad .run { flex-direction: column; gap: 0; }
   #pad .attack { right: 10px; bottom: calc(var(--hud) + 14px); --u: 4; }
   #pad .attack img { width: 48px; }
+  #pad .attack.held .orb { filter: drop-shadow(0 0 6px var(--accent)); }
+  #pad .attack:not(.held) .orb { transition: transform 90ms ease-out; }
   #pad .dash { right: 106px; bottom: calc(var(--hud) + 14px); }
   #pad .first { right: 106px; bottom: calc(var(--hud) + 88px); }
   #pad .second { right: 21px; bottom: calc(var(--hud) + 110px); }
@@ -216,6 +218,7 @@ export function mountTouch(game: Phaser.Game): void {
       finger = null;
       held.delete(release);
       b.classList.remove('held');
+      if (aims === 'attack') orb.style.transform = '';
       up?.();
       if (aims) {
         delete touch.drags[aims];
@@ -238,6 +241,11 @@ export function mountTouch(game: Phaser.Game): void {
       let x = (e.clientX - from.x) / AIM, y = (e.clientY - from.y) / AIM;
       const far = Math.hypot(x, y);
       if (far > 1) { x /= far; y /= far; }
+      if (aims === 'attack' && hero === 'inti') {
+        orb.style.transform = `translate(${x * TRAVEL}px, ${y * TRAVEL}px)`;
+        // Let a centred thumb return to auto-aim instead of firing a zero vector.
+        if (far < SLACK) { delete touch.drags.attack; return; }
+      }
       // Once it has been dragged it stays an aim, even brought back to the middle.
       if (far >= SLACK || touch.drags[aims]) touch.drags[aims] = { x, y };
     });
