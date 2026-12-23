@@ -84,7 +84,9 @@ for prop in filter(None, opts.get('--carries', '').split(',')):
 # Blender is Z up and Y back: glTF's +X forward is Blender's +X; +Z, the target, is Blender's -Y.
 TURN = {'+x': -90, '-x': 90, '+z': 0, '-z': 180}[FRONT]
 depsgraph = bpy.context.evaluated_depsgraph_get()
-points = np.array([(o.matrix_world @ v.co)[:] for o in body for v in o.evaluated_get(depsgraph).to_mesh().vertices])
+# A pre-attached weapon can reach well past the model's centre and height.
+points = np.array([(o.matrix_world @ v.co)[:] for o in body if o.parent_type != 'BONE'
+                   for v in o.evaluated_get(depsgraph).to_mesh().vertices])
 low, high = points.min(0), points.max(0)
 tall = high[2] - low[2]
 centre = Vector(((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2]))
@@ -100,5 +102,6 @@ for action in bpy.data.actions:
     track.name = action.name
     track.strips.new(action.name, int(action.frame_range[0]), action)
 bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_yup=True,
-                          export_animation_mode='NLA_TRACKS', export_apply=False)
+                          export_animation_mode='NLA_TRACKS', export_apply=False,
+                          export_anim_slide_to_zero=opts.get('--carries') == 'guemes')
 print(f'WROTE {dst}: clips {[a.name for a in bpy.data.actions]}, {tall:.3f} tall before')

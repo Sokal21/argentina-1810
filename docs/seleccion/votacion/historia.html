@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:j;src:url(../../../assets/fonts/Jacquard12-Regular.ttf)}
+@font-face{font-family:s;src:url(../../../assets/fonts/Silkscreen-Regular.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#0d0c16}main{width:1080px;height:1920px;position:relative;overflow:hidden;text-align:center;color:#fff1ce;background:radial-gradient(ellipse at 50% 20%,#453026,transparent 46%),radial-gradient(ellipse at 50% 100%,#24313c,transparent 56%),#0d0c16;font:80px j;text-shadow:0 5px #150c10}
+img{image-rendering:pixelated;display:block}header{padding-top:142px}header img{margin:auto;width:376px}h1{font:96px/.93 j;margin:25px 0 52px}strong{font-weight:400;color:#ffce68}
+section{display:flex;gap:14px;justify-content:center}article{width:330px;background:#171119;border:4px solid #b98b49;box-shadow:0 0 0 5px #100c11,0 12px 0 #07070b;position:relative}
+article img{width:322px;height:576px;object-fit:cover;border-bottom:4px solid #b98b49}
+footer{font:66px/100px j;height:102px;color:#ffe2a0}b{position:absolute;left:50%;transform:translate(-50%,-50%) rotate(45deg);background:#241619;border:4px solid #ffcf76;width:54px;height:54px}i{display:block;transform:rotate(-45deg);font:34px/46px s;color:#ffdc88}
+aside{font:32px s;color:#ffd57a;margin:35px auto;display:flex;align-items:center;justify-content:center;gap:28px}aside:before,aside:after{content:'';width:180px;height:3px;background:#a47645}em{position:absolute;width:5px;height:5px;background:#ecad51;pointer-events:none}
+</style><main><header><img src="../../../assets/titulo/logo.png"></header><h1>¿Quién se suma<br><strong>al juego?</strong></h1><section></section><aside>Votá acá abajo</aside></main>
+<script>
+for(let [i,n] of ['Güemes','Azurduy','Belgrano'].entries())document.querySelector('section').innerHTML+='<article><b><i>'+(i+1)+'</i></b><img src="spritecook/'+['guemes','azurduy','belgrano'][i]+'.png"><footer>'+n+'</footer></article>'
+for(let i=1;i<260;i++){let x=i*739%1080,y=i*i*59%1920;if(x>110&&x<970&&y<1680)continue;let e=document.createElement('em');e.style.cssText='left:'+x+'px;top:'+y+'px;opacity:'+(.1+i%6*.085);document.querySelector('main').prepend(e)}
+</script>

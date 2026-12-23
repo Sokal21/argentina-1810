@@ -224,16 +224,56 @@ let keptBrightness = 100;
 try { keptBrightness = Number(localStorage.getItem(BRIGHTNESS)) || 100; } catch { /* none kept */ }
 setBrightness(Math.min(200, Math.max(100, keptBrightness)));
 
-// Beginning again throws away the game kept for whoever is being played. It asks once more first.
 const again = document.getElementById('again')!;
-again.addEventListener('click', () => {
-  if (!again.classList.contains('sure')) {
-    again.classList.add('sure');
-    again.textContent = '¿Seguro? Se pierde todo. Tocá de nuevo';
+const change = document.getElementById('switch-hero')!;
+const saved = pause.querySelector<HTMLElement>('.saved')!;
+const currentGame = () => game.scene.getScene('game') as GameScene;
+
+function showSession(scene: GameScene) {
+  const mode = scene.session;
+  change.classList.remove('sure');
+  change.textContent = mode === 'campaign' ? 'Guardar y cambiar de personaje' : 'Cambiar de personaje';
+  again.classList.remove('sure');
+  again.textContent = mode === 'campaign' ? 'Reiniciar la campaña de Cabral' : 'Volver al campamento';
+  document.getElementById('restart')!.hidden = mode !== 'campaign' && mode !== 'run';
+  if (mode === 'campaign') {
+    saved.textContent = scene.keep()
+      ? 'Partida de Cabral guardada en este dispositivo.'
+      : saveWarning(scene.playing) ?? 'No se pudo guardar la partida.';
+  } else if (mode === 'versus') {
+    saved.textContent = 'Al salir, termina el duelo.';
+  } else {
+    saved.textContent = mode === 'preview' ? 'Esta prueba no se guarda.'
+      : 'Al volver con Inti, empezás un viaje nuevo desde el campamento.';
+  }
+}
+
+change.addEventListener('click', () => {
+  if (!paused) return;
+  const scene = currentGame();
+  const mode = scene.session;
+  const failed = mode === 'campaign' && !scene.keep();
+  if (!change.classList.contains('sure') && (failed || mode === 'run' || mode === 'versus')) {
+    if (failed) saved.textContent = saveWarning(scene.playing) ?? 'No se pudo guardar la partida.';
+    change.textContent = failed ? 'Confirmar salida sin guardar'
+      : mode === 'run' ? 'Abandonar el viaje y salir' : 'Abandonar el duelo y salir';
+    change.classList.add('sure');
     return;
   }
-  forget((game.scene.getScene('game') as GameScene).playing);
-  location.reload();
+  location.replace(location.pathname + '?jugar=seleccion');
+});
+
+again.addEventListener('click', () => {
+  if (!paused) return;
+  const scene = currentGame();
+  if (scene.session !== 'campaign' && scene.session !== 'run') return;
+  if (!again.classList.contains('sure')) {
+    again.classList.add('sure');
+    again.textContent = scene.session === 'campaign' ? '¿Borrar la partida de Cabral? Tocá de nuevo' : '¿Abandonar el viaje? Tocá de nuevo';
+    return;
+  }
+  if (scene.session === 'campaign') forget(scene.playing);
+  location.replace(location.pathname + '?jugar=' + scene.playing);
 });
 
 // Without keys: the menu is left by its own button.
@@ -249,16 +289,12 @@ const togglePause = () => {
   // Each hero's own buttons.
   if (game.scene.isActive('game')) pause.dataset.hero = (game.scene.getScene('game') as GameScene).playing;
   qualityButton.textContent = `Calidad: ${qualityName()}`;
-  again.classList.remove('sure');
-  again.textContent = 'Empezar de nuevo';
-  if (paused) game.scene.pause('game');
-  else game.scene.resume('game');
   if (paused) {
-    const hero = (game.scene.getScene('game') as GameScene).playing;
-    pause.querySelector('.saved')!.textContent = saveWarning(hero) ?? 'Se guarda sola mientras jugás. Al volver, seguís donde quedaste.';
-  }
+    game.scene.pause('game');
+    showSession(currentGame());
+  } else game.scene.resume('game');
   pause.hidden = !paused;
-  if (paused && touch.on) pause.querySelector('.panel')!.scrollTop = 0;
+  if (paused) pause.querySelector('.panel')!.scrollTop = 0;
 };
 
 // Returning from another app should never drop the player straight into combat.

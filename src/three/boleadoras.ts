@@ -53,9 +53,43 @@ export class Boleadoras {
 
   readonly stones = this.arms.map(arm => arm.stone);
 
+  /** Three folded cords hanging from a belt, in the same units as the throw. */
+  hang() {
+    this.group.visible = true;
+    for (const { side, rope, stone } of this.arms) {
+      stone.position.set(side * 8, side ? -17 : -25, side ? 3 : 5);
+      stone.rotation.z = side * 0.4;
+      rope.position.copy(stone.position).multiplyScalar(0.5);
+      rope.scale.y = stone.position.length();
+      rope.quaternion.setFromUnitVectors(UP, this.delta.copy(stone.position).normalize());
+    }
+  }
+
   hide() {
     this.group.visible = false;
     this.released = false;
+  }
+
+  /** Güemes grips one weight. Unfold the cords above his head, then open
+   * all three around the moving knot as they leave his hand. */
+  spin(at: THREE.Vector3, heading: number, phase: number, lift: number, open: number) {
+    this.group.visible = true;
+    this.group.position.copy(at);
+    const length = lerp(8, 24, lift);
+    const angle = phase;
+    const direction = (a: number) => this.delta.set(Math.cos(a),
+      lerp(-1, .13 * Math.cos(a), lift), Math.sin(a))
+      .applyAxisAngle(UP, heading).normalize();
+    this.hub.copy(direction(angle)).multiplyScalar(length * (1-open));
+    for (const { side, stone, rope } of this.arms) {
+      const dir = direction(angle + side * lerp(.23, Math.PI/3, open));
+      if (!side) dir.negate();
+      stone.position.copy(this.hub).addScaledVector(dir, length);
+      stone.rotation.set(phase, heading, side);
+      rope.position.copy(this.hub).lerp(stone.position, .5);
+      rope.quaternion.setFromUnitVectors(UP, dir);
+      rope.scale.y = length;
+    }
   }
 
   // The first stone stays in the palm while the other two swing together.

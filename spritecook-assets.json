@@ -3038,6 +3038,48 @@
       "asset_id": "ce6ca04a-dff3-45a8-a330-0bdf091439b1",
       "label": "Inti — El Baqueano B, vistas 2",
       "file": "docs/historia/inti/baqueano/giro_2.jpg"
+    },
+    {
+      "asset_id": "99ab1c3b-803e-4d3c-a85f-43920a54628b",
+      "sha12": "5b9076e8f7da",
+      "label": "select card concept, guemes",
+      "file": "docs/seleccion/votacion/spritecook/guemes.png"
+    },
+    {
+      "asset_id": "c0b88097-247b-4a26-b8c1-a16d049609cf",
+      "sha12": "b62b4c2c106f",
+      "label": "select card concept, azurduy",
+      "file": "docs/seleccion/votacion/spritecook/azurduy.png"
+    },
+    {
+      "asset_id": "8c2f21a8-9e97-4bf9-b3b9-254fb2a15cc7",
+      "sha12": "3355833ecb6b",
+      "label": "select card concept, belgrano",
+      "file": "docs/seleccion/votacion/spritecook/belgrano.png"
+    },
+    {
+      "asset_id": "1f73cbc0-40ba-4ab3-8b94-8e8ce72ea048",
+      "sha12": "ce6cac392be9",
+      "label": "Historia de votación, retrato grupal",
+      "file": "docs/seleccion/votacion/spritecook/trio.png"
+    },
+    {
+      "asset_id": "ab8bcbdb-bf1e-4456-bfb2-c4932d83e610",
+      "sha12": "0dd175a5bbd4",
+      "label": "Güemes, diseño de personaje",
+      "file": "docs/historia/guemes/concepto.png"
+    },
+    {
+      "asset_id": "7a42df0d-cf2c-401b-8ec0-12f2438ca967",
+      "sha12": "ce6d283b359c",
+      "label": "Güemes, giro 1",
+      "file": "docs/historia/guemes/giro_1.jpg"
+    },
+    {
+      "asset_id": "71f5637b-b813-4153-8f97-d570d12a9f2e",
+      "sha12": "83c95ae2848a",
+      "label": "Güemes, giro 2",
+      "file": "docs/historia/guemes/giro_2.jpg"
     }
   ]
 }

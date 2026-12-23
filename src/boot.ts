@@ -30,6 +30,17 @@ async function boot() {
       document.getElementById('update-note')!.append(details);
     }).catch(() => {});
   }
-  await import('./main');
+  const query = new URLSearchParams(location.search);
+  if (query.has('guemes') || query.get('jugar') === 'guemes') {
+    try {
+      const { startBattle } = await import('./guemes/demo');
+      await startBattle();
+    } catch (error) {
+      console.error(error);
+      document.getElementById('loading-label')!.textContent = 'Error de carga';
+      document.getElementById('loading-help')!.hidden = false;
+      window.dispatchEvent(new Event('media-load-failed'));
+    }
+  } else await import('./main');
 }
 void boot();

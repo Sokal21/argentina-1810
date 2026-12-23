@@ -57,6 +57,19 @@ if clip.lower().endswith('.fbx'):
 else:
     bpy.ops.import_anim.bvh(filepath=clip, update_scene_fps=False, update_scene_duration=False)
 src = next(o for o in set(bpy.data.objects) - before if o.type == 'ARMATURE')
+if '--quaternius' in opts:
+    # Universal Animation Library skeleton (KinemIQ FBX). Use the existing
+    # three-link spine and reference-pose solver with Mixamo joint names.
+    joints = {'pelvis': 'Hips', 'spine_01': 'Spine', 'spine_02': 'Spine1',
+              'spine_03': 'Spine2', 'neck_01': 'Neck'}
+    for suffix, side in (('_l', 'Left'), ('_r', 'Right')):
+        for part, target in [('clavicle', 'Shoulder'), ('upperarm', 'Arm'),
+                             ('lowerarm', 'ForeArm'), ('hand', 'Hand'),
+                             ('thigh', 'UpLeg'), ('calf', 'Leg'),
+                             ('foot', 'Foot'), ('ball', 'ToeBase')]:
+            joints[part + suffix] = side + target
+    for joint, target in joints.items():
+        src.data.bones[joint].name = target
 action = src.animation_data.action
 SOURCE_FPS = 30 if clip.lower().endswith('.fbx') else 120
 first, last = (int(v) for v in action.frame_range)
@@ -103,7 +116,7 @@ def hips_at(frame: float) -> Vector:
 
 travel = hips_at(last) - hips_at(first)
 travel.z = 0
-if travel.length > 1e-3:
+if travel.length > 1e-3 and '--in-place' not in opts:
     # Falling back (--backward), ahead is whence he goes: the actor stood side on, on guard, and
     # squared by his hips he fell to his side.
     t_forward = -travel.normalized() if '--backward' in opts else travel.normalized()
@@ -199,7 +212,7 @@ SQUARES = {}
 def square(frame: float) -> float:
     if '--backward' in opts or '--keep-turn' in opts:
         return 0.0
-    if STILL:
+    if STILL and '--in-place' not in opts:
         return SQUARES.setdefault('still', -heading(first))
     if '--gait' in opts:
         # A walk or run cycle is squared once, by how it faces on average round the cycle: squared

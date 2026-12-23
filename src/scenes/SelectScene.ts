@@ -4,12 +4,14 @@ import { touch } from '../touch';
 import { playMusic } from '../music';
 import type { Hero } from '../machi/data';
 import { openLobby } from '../vs/lobby';
+import { beginLoading, loading, waitingForScene } from '../loading';
+import { load, saveWarning } from '../save';
 
 // The screen is laid out on a canvas of this size, shown as large as fits.
 const W = 460, H = 410;
 const CARD_Y = 196;     // centre of the cards
-const CARDS_W = 400;     // how wide the two cards are together, with a little air
-const APART = 104;      // each card's centre, from the middle of the screen
+const CARDS_W = 400;
+const APART = 208;
 const FADE = 350;       // milliseconds to fade in and out
 const DIM = 0x4a4654;   // tint of the card that is not chosen
 const SMALL = 0.93;     // and its size beside the chosen one
@@ -54,6 +56,7 @@ interface Shown {
   border: Phaser.GameObjects.Rectangle;
   name: Phaser.GameObjects.Text;
   calling: Phaser.GameObjects.Text;
+  progress: Phaser.GameObjects.Text;
   icons: Phaser.GameObjects.Image[];
   /** How far forward it is: 1 chosen, 0 in shadow. */
   lit: number;
@@ -72,6 +75,8 @@ export class SelectScene extends Phaser.Scene {
   }
 
   preload(): void {
+    // Switching heroes skips the title, including its loading screen.
+    if (!document.getElementById('loading')!.hidden) beginLoading(this);
     this.load.image(BACK.src, media(BACK.src));
     this.load.spritesheet(CAMP.src, media(CAMP.src), { frameWidth: CAMP.w, frameHeight: CAMP.h });
     for (const { hero, icons, w, h } of CARDS) {
@@ -104,8 +109,11 @@ export class SelectScene extends Phaser.Scene {
       fontFamily: GOTHIC, fontSize: BIG, color: '#b8ad98', stroke: '#0d0b12', strokeThickness: 4,
     }).setOrigin(0.5).setScale(HALF));
 
+    const campaign = load('cabral');
+    const cabral = campaign ? 'Continuar · Nivel ' + (campaign.growth?.level ?? 1)
+      : saveWarning('cabral') ? 'Guardado no disponible' : 'Nueva campaña';
     CARDS.forEach((card, i) => {
-      const x = W / 2 + (i === 0 ? -APART : APART);
+      const x = W / 2 + (i - (CARDS.length - 1) / 2) * APART;
       const key = `select-${card.hero}`;
       if (!this.anims.exists(key)) {
         this.anims.create({ key, frames: this.anims.generateFrameNumbers(key), frameRate: FPS, repeat: -1 });
@@ -123,8 +131,12 @@ export class SelectScene extends Phaser.Scene {
       }).setOrigin(0, 0.5).setScale(HALF);
       const icons = card.icons.map((icon, n) =>
         this.add.image(x + picture.width / 2 - 10 - (card.icons.length - 1 - n) * 21, below + 20, icon).setScale(ICON));
-      this.texts.push(name, calling);
-      this.shown.push({ card, picture, border, name, calling, icons, lit: i === this.chosen ? 1 : 0 });
+      const progress = this.add.text(x, below - 27, card.hero === 'cabral' ? cabral : 'Nuevo viaje', {
+        fontFamily: GOTHIC, fontSize: BIG, color: '#ffdf97', backgroundColor: '#17110eff',
+        padding: { x: 10, y: 3 },
+      }).setOrigin(0.5).setScale(0.85);
+      this.texts.push(name, calling, progress);
+      this.shown.push({ card, picture, border, name, calling, progress, icons, lit: i === this.chosen ? 1 : 0 });
 
       // One not to be played yet stays in shadow, saying so.
       if (card.soon) {
@@ -146,10 +158,10 @@ export class SelectScene extends Phaser.Scene {
 
     const keys = this.input.keyboard;
     keys?.on('keydown-V', () => this.versus());
-    keys?.on('keydown-LEFT', () => this.choose(0));
-    keys?.on('keydown-A', () => this.choose(0));
-    keys?.on('keydown-RIGHT', () => this.choose(1));
-    keys?.on('keydown-D', () => this.choose(1));
+    keys?.on('keydown-LEFT', () => this.choose(Math.max(0, this.chosen - 1)));
+    keys?.on('keydown-A', () => this.choose(Math.max(0, this.chosen - 1)));
+    keys?.on('keydown-RIGHT', () => this.choose(Math.min(CARDS.length - 1, this.chosen + 1)));
+    keys?.on('keydown-D', () => this.choose(Math.min(CARDS.length - 1, this.chosen + 1)));
     keys?.on('keydown-ENTER', () => this.leave());
     keys?.on('keydown-SPACE', () => this.leave());
 
@@ -177,6 +189,7 @@ export class SelectScene extends Phaser.Scene {
   // The chosen card comes forward and the other falls back, a little at a
   // time: quick at first, settling at the end.
   update(_time: number, delta: number): void {
+    if (loading() && waitingForScene(this)) return;
     const step = Math.min(0.05, delta / 1000) / TURN;
     this.shown.forEach((shown, i) => {
       const to = i === this.chosen ? 1 : 0;
@@ -186,7 +199,7 @@ export class SelectScene extends Phaser.Scene {
     });
   }
 
-  private show({ picture, border, name, calling, icons, lit }: Shown): void {
+  private show({ picture, border, name, calling, progress, icons, lit }: Shown): void {
     const p = lit * lit * (3 - 2 * lit);
     const size = SMALL + (1 - SMALL) * p;
     picture.setScale(size);
@@ -199,6 +212,7 @@ export class SelectScene extends Phaser.Scene {
     picture.setTint(shade(16) | shade(8) | shade(0));
     name.setAlpha(0.35 + 0.65 * p);
     calling.setAlpha(0.3 + 0.7 * p);
+    progress.setAlpha(0.8 + 0.2 * p);
     for (const icon of icons) icon.setAlpha(0.3 + 0.7 * p);
   }
 
@@ -206,7 +220,7 @@ export class SelectScene extends Phaser.Scene {
   // cards stay crisp; the lettering is drawn at the size it is seen at.
   private layout(): void {
     const { width, height } = this.scale;
-    // On a screen held upright the two cards alone fill its width.
+    // On a screen held upright the cards alone fill its width.
     const upright = height > width;
     const fit = Math.min(width / (upright ? CARDS_W : W), height / H);
     const zoom = fit >= 1 && !upright ? Math.floor(fit * 2) / 2 : fit;
@@ -238,7 +252,7 @@ export class SelectScene extends Phaser.Scene {
   }
 
   private leave(): void {
-    if (this.leaving) return;
+    if (this.leaving || loading()) return;
     this.leaving = true;
     this.cameras.main.fadeOut(FADE, 6, 10, 20);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {

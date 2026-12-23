@@ -1,3 +1,9 @@
+import { isQuite, travelAt, QUITE_TIME } from '../guemes/quite';
+import { GuemesQuite } from './guemesQuite';
+import { CHARGE, CHARGE_TIME, GuemesCharge } from './guemesCharge';
+import { GuemesCounter } from './guemesCounter';
+import { GuemesSlash } from './guemesSlash';
+import { GuemesPractice } from './guemes';
 import { guardianGallery } from './guardianDuel';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
@@ -18,6 +24,8 @@ import { Vomit } from './vomit';
 import { Shots } from './shot';
 import { Battery3D } from './battery';
 import { Dust } from './dust';
+import { HalberdSweep } from './halberd';
+import { Shouts } from './shout';
 import { plan, type SalvoKind } from '../tropa/battery';
 import { SHOT as BALLS } from '../bolts';
 import { CABRAL_DRESS, model } from './figure';
@@ -37,20 +45,22 @@ import { UPRIGHT } from './space';
 // kinds of the king's men with a model of their own, whoever keeps a house), and a model's clips are
 // read off its file, so a new character or a new clip is here as soon as the game has it.
 
-interface Who { name: string; url: string; drawn: number; cart?: boolean; spirit?: boolean; kneels?: boolean; pistol?: boolean; lunge?: (typeof LOOKS)[string]['lunge']; dives?: boolean; stench?: boolean; vomits?: boolean; revolver?: boolean; spots?: boolean; wekufe?: boolean; possessed?: boolean }
+interface Who { rally?: (typeof LOOKS)[string]['rally']; name: string; url: string; drawn: number; cart?: boolean; spirit?: boolean; kneels?: boolean; pistol?: boolean; lunge?: (typeof LOOKS)[string]['lunge']; dives?: boolean; stench?: boolean; vomits?: boolean; revolver?: boolean; spots?: boolean; wekufe?: boolean; possessed?: boolean }
 
 /** The kinds of the king's men, named as the game names them. */
 const KIND_NAMES: Record<string, string> = { sargento: 'Sargento', capitan: 'El capitán', sableador: 'Sableador', tirador: 'Tirador', frontera: 'Soldado de frontera' };
 /** Whoever keeps a house or stands about a map, named as the story names them. */
 const KEEPER_NAMES: Record<string, string> = { braulio: 'Don Braulio', anselmo: 'Fray Anselmo', tobias: 'Tobías', mateo: 'Mateo' };
 
+const horse: Who = { name: 'Caballo del Infernal', url: 'infernal/3d/caballo.glb', drawn: 111 };
+const mounted: Who = { name: 'Infernal montado', url: 'infernal/3d/montado.glb', drawn: 111 };
 const WHO: Who[] = [
   { name: 'Cabral', url: 'cabral/3d/cabral_animado.glb', drawn: CABRAL_DRESS.drawn },
   // Inti, the machi (Tripo from turnaround B, 25 October 2026), with every clip of the Pro Magic Pack on
   // her to choose among: 81 tall, as her 2D drawing.
   { name: 'Inti', url: 'machi/3d/inti_animado.glb', drawn: 81 },
   { name: 'Realista', url: 'realista/3d/realista_animado.glb', drawn: ROYALIST },
-  ...Object.entries(LOOKS).map(([kind, look]) => ({ name: KIND_NAMES[kind] ?? kind, url: look.url, drawn: look.drawn, kneels: !!look.kneels, pistol: !!look.pistol, lunge: look.lunge })),
+  ...Object.entries(LOOKS).map(([kind, look]) => ({ name: KIND_NAMES[kind] ?? kind, rally: look.rally, url: look.url, drawn: look.drawn, kneels: !!look.kneels, pistol: !!look.pistol, lunge: look.lunge })),
   ...Object.values(MODELS).flatMap(b => b.inside?.keepers ?? [])
     .map(k => ({ name: KEEPER_NAMES[k.who] ?? k.who, url: k.url, drawn: k.drawn })),
   // And whoever stands about a map with a model of their own.
@@ -69,6 +79,10 @@ const WHO: Who[] = [
   // sabre in his right hand, his revolver in his left; his slash, Mixamo's Sword And Shield Slash; his
   // signal to his battery keyed by hand (anims/senal.py). A head over the captain. Not in the game yet.
   { name: 'El Baqueano', url: 'baqueano/3d/baqueano_animado.glb', drawn: 96 },
+  { name: 'Güemes', url: 'guemes/3d/guemes_animado.glb', drawn: 98 },
+  { name: 'Infernal', url: 'infernal/3d/infernal.glb', drawn: 94 },
+  horse,
+  mounted,
   { name: 'Roca', url: 'roca/3d/roca_animado.glb', drawn: 100, pistol: true, revolver: true },
   // Roca's artillery spotter (Tripo from turnaround B, 28 October 2026): a red flag in his right hand and
   // a white in his left (props.signal_flag); Mixamo's breathing idle, Running and the fusilier's fall,
@@ -109,13 +123,14 @@ const DRAW = 0.45, SHOT = 0.8;
  */
 const UNSLING = MUSKET_TIMES.shoulder, SLING = MUSKET_TIMES.putBack, HOLD = 1.2, SLUNG_AGAIN = 'descolgar_y_guardar';
 const TIMING: Record<string, { lasts?: number; once?: boolean }> = {
+  contraataque: { once: true },
   'El Baqueano:tiro': { lasts: HUNT.release + HUNT.flight },
   'Nahuel:Attack': { lasts: NAHUEL.strike },
   mosquete_sacar: { lasts: DRAW }, mosquete_disparo: { lasts: SHOT },
   mosquete_descolgar: { lasts: UNSLING }, mosquete_guardar: { lasts: SLING }, [SLUNG_AGAIN]: { lasts: UNSLING + HOLD + SLING },
   granada_sacar: { lasts: DRAW }, granada_lanzar: { lasts: SHOT },
   tajo: { lasts: 0.5 }, 'Realista:tajo': { lasts: 0.8 }, 'Sableador:tajo': { once: true },
-  barrido: { once: true }, estocada: { once: true }, zarpazo: { once: true }, 'El capitán:grito': { lasts: 2.0 }, grito: { lasts: 2.0 }, tiro: { once: true },
+  barrido: { lasts: KINDS.sargento.blow.time }, estocada: { once: true }, zarpazo: { once: true }, 'El capitán:grito': { lasts: 2.0 }, grito: { lasts: 2.0 }, tiro: { once: true },
   muerte: { once: true }, muerte_b: { once: true }, 'Apestado:golpe': { once: true }, 'Apestado poseído:golpe': { once: true }, agonia: { once: true }, salto: { once: true }, vomito: { once: true }, levantarse: { once: true }, sablazo: { once: true }, senal: { once: true }, senas: { once: true }, rafaga: { once: true }, rodada_mixamo: { once: true }, zambullida: { once: true }, invocar: { once: true }, lanzar: { once: true }, beber: { once: true },
 };
 /** How long a clip's end is held before it starts over, for one whose end goes on after it, in seconds. */
@@ -165,7 +180,7 @@ const BURST = 'rafaga', FAN = { shots: 5, apart: 0.09, cone: 50, at: 14 / 49 };
 const REVOLVER_MUZZLE = new THREE.Vector3(0.21, 0, 0.042);
 
 /** The clips a character stands and walks with, listed first. */
-const FIRST = ['reposo_mixamo', 'caminata_mixamo', 'caminata_atras', 'Idle', 'Walk', 'Trot', 'Gallop', 'Attack', 'Bite'];
+const FIRST = ['mando', 'avance', 'escolta', 'marcha', 'reposo_mixamo', 'caminata_mixamo', 'caminata_atras', 'Idle', 'Walk', 'Trot', 'Gallop', 'Attack', 'Bite'];
 /** How fast the cart goes in the gallery, world units a second (the 2D game's carts go 40 to 46). */
 const CART_PACE = 44;
 /** How far apart they stand when all are shown, in world units. */
@@ -178,7 +193,7 @@ view.scene.add(game.group);
 let played: { who: Royalist & { mind: TroopBrain }; target: { x: number; y: number }; over: number } | null = null;
 let hunting: { brain: ChonchonBrain; figure: ChonchonFigure; her: { x: number; y: number }; close: boolean; downed: boolean; since: number; struck: number } | null = null;
 view.apply({ ...view.look, far: 0.6 });
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), flat('#8a7a50'));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), flat('#8a7a50'));
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 view.scene.add(floor);
@@ -206,6 +221,9 @@ const ROCA_SALVO = 'senal_salva', ROCA_CALL = { at: 26 / 48, ahead: 180 };
  * ground at `lands` of it; there the camera is shaken for `shaken` seconds, `jolt` pixels.
  */
 const LANDING = 'caida', DROP = { high: 320, fall: 0.6, lands: 12 / 48, shaken: 0.6, jolt: 9 };
+let sweep: HalberdSweep | undefined;
+const shouts = new Shouts();
+view.scene.add(shouts.group);
 const dust = new Dust();
 view.scene.add(dust.group);
 const battery = new Battery3D();
@@ -214,6 +232,13 @@ battery.blasted = blast => view.jolt(blast.great ? 0.45 : 0.25, blast.great ? 6 
 /** Where the view is held while a salvo falls (it must be followed each frame for the shake to die away). */
 let framed: THREE.Vector3 | null = null;
 const spirits: Spirit[] = [];
+let practice: GuemesPractice | undefined;
+let slash: GuemesSlash | undefined;
+let quite: GuemesQuite | undefined;
+let counter: GuemesCounter | undefined;
+let loadingCounter = false;
+let charge: GuemesCharge | undefined;
+let loadingCharge = false;
 const boleadoras = new Boleadoras();
 boleadoras.hide();
 view.scene.add(boleadoras.group);
@@ -225,7 +250,7 @@ const preyMark = new THREE.Mesh(new THREE.SphereGeometry(4, 8, 6), new THREE.Mes
 preyMark.visible = false;
 view.scene.add(preyMark);
 const loaded = new Map<Who, { body: THREE.Group; motion: Motion; clips: string[]; flung: Fling; home: number }>();
-let shown: Who[] = [], clip = 'reposo_mixamo', into = 0, paused = false, turn = 0, pace = 1, loop = true;
+let shown: Who[] = [], clip = new URLSearchParams(location.search).get('clip') || 'reposo_mixamo', into = 0, paused = false, turn = 0, pace = 1, loop = true;
 
 const who = document.getElementById('who')!, clipsBar = document.getElementById('clips')!, told = document.getElementById('told')!;
 
@@ -262,6 +287,22 @@ async function load(w: Who) {
   let it = loaded.get(w);
   if (!it) {
     const body = await model(w.url, w.drawn);
+    if (w.url === LOOKS.sargento.url) {
+      sweep = new HalberdSweep(body);
+      body.add(sweep.mesh);
+    }
+    let belt: THREE.Group | undefined;
+    if (w.name === 'Güemes') {
+      const sable = await model('guemes/3d/sable.glb', 1 / UPRIGHT);
+      const bolas = new Boleadoras();
+      bolas.hang();
+      bolas.group.scale.setScalar(.0037);
+      body.getObjectByName('Empunadura')!.add(sable);
+      body.getObjectByName('Cinto')!.add(bolas.group);
+      belt = bolas.group;
+      slash = new GuemesSlash(body);
+      quite = new GuemesQuite(body,view.scene);
+    }
     // A spirit, as the game shows it: its halo, its inner light, its motes, its pool of light.
     if (w.spirit) { const s = new Spirit(body); spirits.push(s); view.scene.add(s.group); }
     // The plague-dead soldier's stench, carried off behind him.
@@ -277,9 +318,11 @@ async function load(w: Who) {
       // His blow on the ground: Mixamo's, both hands brought down on it. His getting up as the Wekufe comes into him (Mixamo's Getting Up).
       for (const url of ['agonia', 'salto', 'levantado']) body.animations.push(...(await new GLTFLoader().loadAsync(`apestado/3d/anims/${url}.glb`)).animations.filter(a => a.name === url));
     }
-    const clips = body.animations.map(a => a.name);
+    const motion = new Motion(body);
+    if (belt) practice = new GuemesPractice(view, body, motion, belt, dust);
+    const clips = body.animations.map(a => a.name).filter(name => name !== 'soltar_boleadoras' && name !== 'orden_carga');
     clips.sort((a, b) => (FIRST.indexOf(a) + 1 || 99) - (FIRST.indexOf(b) + 1 || 99) || a.localeCompare(b));
-    it = { body, motion: new Motion(body), clips, flung: new Fling(() => 0), home: 0 };
+    it = { body, motion, clips, flung: new Fling(() => 0), home: 0 };
     loaded.set(w, it);
   }
   return it;
@@ -287,6 +330,7 @@ async function load(w: Who) {
 
 /** How the game times a clip for a character. */
 function timing(w: Who, name: string): { lasts?: number; once?: boolean } | undefined {
+  if (isQuite(name)) return { once:true, lasts:QUITE_TIME };
   return TIMING[`${w.name}:${name}`] ?? TIMING[name];
 }
 
@@ -309,6 +353,7 @@ function length(name: string): number {
 
 /** Shows one character, or all of them; their clips as buttons. */
 async function show(list: Who[]): Promise<void> {
+  practice?.stop();
   for (const it of loaded.values()) { it.flung.back(); view.scene.remove(it.body); }
   shown = list;
   const all = await Promise.all(list.map(load));
@@ -317,20 +362,23 @@ async function show(list: Who[]): Promise<void> {
   // Their clips: with several, those any of them has (each one lacking a clip stands as he is).
   const names = [...new Set([...all.flatMap(it => it.clips), ...(list.some(w => w.lunge) ? [LUNGE] : []), ...(list.some(w => w.dives) ? [DIVE, BITE, DOWNED] : []),
     ...(all.some(it => it.motion.has('mosquete_descolgar')) ? [SLUNG_AGAIN] : []), ...(all.some(it => it.motion.has('levantarse')) ? [RISEN] : []), ...(list.some(w => w.vomits) ? [RETCH] : []), ...(list.some(w => w.possessed) ? [SUMMONED] : []), ...(list.some(w => w.revolver) ? [BURST] : []), ...(list.some(w => w.spots) ? Object.keys(SALVOES) : []), ...(list.some(w => w.revolver) ? [ROCA_SALVO, LANDING] : [])])];
+  if (list.length === 1 && list[0].name === 'Güemes') names.push(CHARGE);
+  if (list.length > 1 && names.includes('boleadoras')) names.splice(names.indexOf('boleadoras'), 1);
   if (!names.includes(clip)) clip = names[0] ?? 'sin animaciones';
   clipsBar.replaceChildren();
-  const playing = (n: string) => used(n) || n === LUNGE || n === DIVE || n === BITE || n === DOWNED || n === SLUNG_AGAIN || n === RISEN || n === RETCH || n === SUMMONED || n === BURST || !!SALVOES[n] || n === ROCA_SALVO || n === LANDING;
+  const playing = (n: string) => isQuite(n) || n === CHARGE || n === 'mando' || n === 'avance' || n === 'contraataque' || n === 'sablazo' || n === 'boleadoras' || used(n) || n === LUNGE || n === DIVE || n === BITE || n === DOWNED || n === SLUNG_AGAIN || n === RISEN || n === RETCH || n === SUMMONED || n === BURST || !!SALVOES[n] || n === ROCA_SALVO || n === LANDING;
   const ordered = [...names.filter(playing), ...names.filter(n => !playing(n))];
   for (const name of ordered) {
     const b = button(clipsBar, name, () => { play(name); for (const x of clipsBar.children) x.classList.toggle('on', x === b); });
     if (name === clip) b.classList.add('on');
     if (!playing(name)) b.classList.add('unused');
   }
-  play(clip);
-  view.apply({ ...view.look, far: list.length > 1 ? 1.4 : 0.6 });
+  view.apply({ ...view.look, far: list.length > 1 ? 1.4 : list[0] === mounted ? 1.3 : list[0] === horse ? 1.1 : 0.6 });
   tools.querySelectorAll("input")[2].value = String(view.look.far);
+  play(clip);
+  if (clip === CHARGE || clip === 'boleadoras' || (list.length === 1 && list[0].name === 'Güemes' && (clip === 'sablazo' || clip === 'contraataque'))) return;
   // Framed on the middle of whoever is tallest.
-  view.follow(new THREE.Vector3(0, Math.max(...list.map(w => w.drawn)) * 0.5, 0));
+  view.follow(new THREE.Vector3(0, Math.max(...list.map(w => w.drawn)) * (list.length === 1 && list[0] === mounted ? .74 : .5), 0));
 }
 
 function play(name: string): void {
@@ -338,6 +386,7 @@ function play(name: string): void {
   leave();
   clip = name;
   into = 0;
+  if (name === 'boleadoras') { practice?.start(); return; }
   for (const w of shown) {
     const it = loaded.get(w);
     if (!it) continue;
@@ -355,7 +404,55 @@ function play(name: string): void {
     if (wekufe) { if (name === 'zarpazo') wekufe.claw(it.motion.seconds(name)); else wekufe.unclaw(); }
     if (wekufe) { if (name === 'invocar') wekufe.invoke(it.motion.seconds(name)); else wekufe.uninvoke(); }
     if (wekufe) { if (name === 'lanzar') wekufe.throwFire(it.motion.seconds(name)); else wekufe.unthrowFire(); }
-    if (shown.length === 1) view.follow(new THREE.Vector3(0, w.drawn * 0.5, 0));
+    if (shown.length === 1) {
+      const overhead = w.name === 'Güemes' && name === 'sablazo';
+      if (w.rally && name === w.rally.clip) {
+        shouts.shout(it.body.position, w.rally.reach);
+        view.camera.zoom = Math.min(1, (view.camera.right-view.camera.left)/(2.25*w.rally.reach));
+        view.camera.updateProjectionMatrix();
+      }
+      if (name === 'barrido') {
+        view.camera.zoom = Math.min(1,(view.camera.right-view.camera.left)/310,
+          (view.camera.top-view.camera.bottom)/225);
+        view.camera.updateProjectionMatrix();
+      }
+      if (isQuite(name)) {
+        view.camera.zoom = .71;
+        view.camera.updateProjectionMatrix();
+      }
+      if (overhead) {
+        // Leave room above the shoulder for the curved tip at full wind-up.
+        view.camera.zoom = .76;
+        view.camera.updateProjectionMatrix();
+      }
+      view.follow(new THREE.Vector3(0, w.drawn * (overhead ? .65 : w === mounted ? .74 : .5), 0));
+    }
+    if (name === CHARGE && shown.length === 1) {
+      it.motion.hold('orden_carga', 0, { afresh: true });
+      if (charge) { floor.scale.setScalar(2); charge.start(view); }
+      else if (!loadingCharge) {
+        loadingCharge = true;
+        GuemesCharge.load().then(loadedCharge => {
+          charge = loadedCharge;
+          if (clip === CHARGE && shown.length === 1 && shown[0] === w) play(CHARGE);
+        }).catch(error => {
+          console.warn('Infernales unavailable', error);
+          if (clip === CHARGE) play('mando');
+        }).finally(() => { loadingCharge = false; });
+      }
+      continue;
+    }
+    if (name === 'contraataque' && shown.length === 1) {
+      if (counter) counter.start(view);
+      else if (!loadingCounter) {
+        loadingCounter = true;
+        GuemesCounter.load(it.body).then(duel => {
+          counter = duel;
+          if (clip === name && shown.length === 1 && shown[0] === w) play(name);
+        }).catch(error => console.warn('Sableador unavailable', error))
+          .finally(() => { loadingCounter = false; });
+      }
+    }
     if (name === LUNGE && w.lunge) { act(it.body); continue; }
     if ((name === DIVE || name === BITE || name === DOWNED) && w.dives) { hunt(it.body, name === BITE, name === DOWNED); continue; }
     if (name === SLUNG_AGAIN && it.motion.has('mosquete_descolgar')) { slungAgain(it.motion, 0, true); continue; }
@@ -383,7 +480,7 @@ function play(name: string): void {
       it.motion.play('grito', { once: true, lasts: SCREAM, afresh: true, blend: 0.12 });
       continue;
     }
-    const c = it.motion.has(name) ? name : 'reposo_mixamo';
+    const c = it.motion.has(name) ? name : w === mounted ? 'Idle' : 'reposo_mixamo';
     it.motion.play(c, { once: !!t.lasts || !!t.once, lasts: t.lasts, afresh: true, blend: 0.12 });
     // One who holds his musket in both hands lets it fall from them as he falls, as in the game.
     it.flung.back();
@@ -554,6 +651,17 @@ function step(dt: number): void {
 
 /** Leaves the move played by the game: the captain and Cabral as the gallery shows them again. */
 function leave(): void {
+  counter?.stop();
+  quite?.stop();
+  shouts.clear();
+  sweep?.clear();
+  if (clip === CHARGE) { floor.scale.setScalar(1); charge?.stop(view); }
+  if ((isQuite(clip) || clip === 'barrido' || clip === 'grito' || clip === CHARGE || clip === 'sablazo' || clip === 'contraataque') && view.camera.zoom !== 1) {
+    view.camera.zoom = 1;
+    view.camera.updateProjectionMatrix();
+  }
+  slash?.update(0);
+  practice?.stop();
   if (hunting) {
     view.scene.remove(hunting.figure.group);
     hunting = null;
@@ -622,7 +730,7 @@ function slider(text: string, min: number, max: number, value: number, step: num
   label.append(text, input);
   tools.append(label);
 }
-slider('giro', -180, 180, 0, 15, v => { turn = THREE.MathUtils.degToRad(v); });
+slider('giro', -180, 180, 0, 15, v => { turn = THREE.MathUtils.degToRad(v); if (clip === 'boleadoras') practice?.turn(turn); });
 slider('velocidad', 0.1, 1, 1, 0.05, v => { pace = v; });
 slider('cerca', 0.25, 1.8, 0.6, 0.05, v => view.apply({ ...view.look, far: v }));
 
@@ -656,6 +764,23 @@ view.renderer.setAnimationLoop(() => {
     view.draw();
     return;
   }
+  if (clip === CHARGE && shown.length === 1) {
+    const it = loaded.get(shown[0]);
+    if (charge && it) {
+      if (loop && into >= CHARGE_TIME) play(CHARGE);
+      charge.update(view, Math.min(into,CHARGE_TIME), dt, turn, it.body, it.motion);
+      told.textContent = 'Güemes · Carga de los Infernales' + (paused ? ' (pausa)' : '');
+    } else told.textContent = 'Cargando Infernales…';
+    view.draw();
+    return;
+  }
+  if (clip === 'boleadoras' && practice && shown.length === 1) {
+    practice.update(dt);
+    dust.update(dt);
+    told.textContent = 'Güemes · Mantené, apuntá y soltá.' + (paused ? ' (pausa)' : '');
+    view.draw();
+    return;
+  }
   // A clip played once starts over after a moment held on its end (longer for one whose end goes on
   // after it: the Wekufe's splash), while "repetir" is on.
   const once = clip !== LUNGE && (clip === RISEN || clip === RETCH || clip === SUMMONED || clip === LANDING || shown.some(w => timing(w, clip)));
@@ -682,10 +807,20 @@ view.renderer.setAnimationLoop(() => {
     if (clip === RETCH && w.vomits) { vomits.get(w)?.update(dt); if (into > SCREAM) it.motion.play('reposo', { blend: 0.25 }); }
     const throwing = w.name === 'El Baqueano' && clip === 'tiro';
     if (throwing) it.motion.hold('tiro', throwPose(into));
+    it.body.rotation.y = turn;
+    if (shown.length === 1 && w === horse) it.body.rotation.y -= Math.PI * 5/12;
+    if (shown.length === 1 && w === mounted) it.body.rotation.y -= Math.PI / 3;
+    if (clip === 'contraataque' && shown.length === 1) counter?.update(view, into, dt, turn, it.motion);
     it.motion.update(dt);
     it.flung.update(dt);
-    it.body.rotation.y = turn;
     carried(w, it.body);
+    if (w.url === LOOKS.sargento.url && clip === 'barrido') sweep?.update(into);
+    if (w.name === 'Güemes' && isQuite(clip)) {
+      const offset = (travelAt(clip,into) - travelAt(clip,QUITE_TIME)/2)*it.body.scale.x;
+      it.body.position.set(it.home+offset*Math.cos(turn),0,-offset*Math.sin(turn));
+      quite?.update(clip,into,dt);
+    }
+    if (w.name === 'Güemes' && clip === 'sablazo') slash?.update(into);
     if (throwing) {
       it.body.position.set(it.home, 0, 0);
       plantThrow(it.body, into);
@@ -712,10 +847,12 @@ view.renderer.setAnimationLoop(() => {
     preyMark.visible = clip === 'lanzar' && shown.includes(w);
     k.update(dt);
   }
+  shouts.update(dt);
   balls.update(dt);
   battery.update(dt);
   dust.update(dt);
   if (framed && (SALVOES[clip] || clip === ROCA_SALVO)) view.follow(framed, dt);
-  told.textContent = `${shown.length > 1 ? 'Todos' : shown[0]?.name ?? ''} — ${clip}${paused ? ' (pausa)' : ''}`;
+  const credit = shown.includes(horse) || shown.includes(mounted) ? ' · Western Horse adaptado de vinish.dev (CC BY 4.0)' : '';
+  told.textContent = `${shown.length > 1 ? 'Todos' : shown[0]?.name ?? ''} — ${clip}${paused ? ' (pausa)' : ''}${credit}`;
   view.draw();
 });

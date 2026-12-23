@@ -1,1 +1,1 @@
-Inti mantiene el objetivo mientras sostenés el ataque. Arrastrá el orbe hacia otro enemigo para cambiar de objetivo o apuntá al espacio libre para disparar manualmente.
+Ahora podés guardar la campaña de Cabral y cambiar de personaje desde la pausa. Para retomarla, elegí a Cabral y buscá tu nivel en el selector. Con Inti, cada viaje empieza en el campamento.

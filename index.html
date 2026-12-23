@@ -102,7 +102,12 @@
   #update-note { color: #e2c478; text-align: center; overflow-wrap: anywhere; }
   #update-note:empty { display: none; }
   #release { color: #cdbf9d; font: 11px/1.4 Silkscreen, monospace; text-align: center; margin: 18px 0 4px; overflow-wrap: anywhere; }
-  #pause .saved { margin: 0 0 8px; color: #cdbf9d; }
+  #pause .saved { margin: 12px 0 0; color: #cdbf9d; text-align: center; }
+  #pause .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin: 12px 0; }
+  #pause .actions .leave { display: block; box-sizing: border-box; max-width: 100%; margin: 0; padding: 11px 18px 12px; text-align: center; }
+  #pause .actions .leave:is(:hover, :focus-visible) { background: #493620; color: #ffefb8; }
+  #pause .actions .sure { background: #7a2416; }
+  #pause #restart[hidden] { display: none; }
   #pause .music { display: flex; align-items: center; gap: 14px; }
   #pause .music input { flex: 1; accent-color: #e2c478; height: 28px; }
   #pause .music span { min-width: 3em; text-align: right; color: #cdbf9d; }
@@ -123,7 +128,6 @@
   body.touch #pause .again { box-sizing: border-box; max-width: 100%; }
   body.touch #pause .music input { min-width: 0; }
   body.touch #pause .music { gap: 8px; }
-  #resume { margin: 10px auto 4px; padding: 11px 44px 12px; }
   @media (max-width: 560px) { #fx { grid-template-columns: 1fr; } #pause h1 { font-size: 42px; } }
   #start {
     position: fixed; left: 0; right: 0; bottom: 7vh; text-align: center; display: none;
@@ -306,7 +310,11 @@
 <div id="pause" hidden>
   <div class="panel">
     <h1>Pausa</h1>
-    <button id="resume" class="leave">Seguir</button>
+    <div class="actions">
+      <button id="resume" class="leave">Seguir</button>
+      <button id="switch-hero" class="leave">Cambiar de personaje</button>
+    </div>
+    <p class="saved" role="status"></p>
     <h2>Efectos</h2>
     <div id="fx"></div>
     <h2>Música</h2>
@@ -401,9 +409,10 @@
       </svg>
     </div>
     <button id="quality" class="again quality">Calidad: alta</button>
-    <h2>Partida</h2>
-    <p class="saved">Se guarda sola mientras jugás. Al volver, seguís donde quedaste.</p>
-    <button id="again" class="again">Empezar de nuevo</button>
+    <div id="restart">
+      <h2>Partida</h2>
+      <button id="again" class="again">Empezar de nuevo</button>
+    </div>
     <p id="update-note"></p>
     <p id="release"></p>
     <p style="text-align:center"><a style="color:#e2c478" href="https://1810.turbiocity.com/privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad</a></p>

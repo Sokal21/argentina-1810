@@ -80,3 +80,28 @@ Roca's spotter (assets/observador/3d) has Mixamo's Idle (`Idle.fbx`, `--name rep
 | Getting Up.fbx | the possessed plague-dead soldier getting up as the Wekufe comes into him: frames 1 to 155 (lying to standing), `--name levantado --ground`, on Tripo's rig `423e7cfe`; kept apart as `assets/apestado/3d/anims/levantado.glb` |
 | Pro Magic Pack/Standing 2H Magic Attack 05.fbx | the Wekufe summoning his cloud of spirits, `--name invocar --twist 1`, then `smoke_tail.py` |
 | Pro Magic Pack/Standing 2H Magic Attack 02.fbx | the Wekufe throwing his red fire, `--name lanzar --twist 1`, then `smoke_tail.py` |
+
+### Güemes
+
+The eight-second hand-keyed mando idle and the hand-keyed marcha (0.784 heights per 28 frames at 24 fps) use the Tripo skeleton in assets/guemes/3d/tripo.
+
+Use `mando` for idle and the Cabral captures `caminata_mixamo` and `caminata_atras` for locomotion. The original sword guard comes from `avance`. The gallery keeps `marcha` and `escolta` as alternatives.
+
+The clips avance and escolta combine Walk_forwards and Walk_formal respectively with the sword arm from Idle_with_a_sword. The three FBXs come from the [KinemIQ CC0 v1.0 release](https://github.com/Kinemiq/free-game-animations/releases/tag/v1.0), adapted from Quaternius' Universal Animation Library. The blade direction, grip, posture and poncho motion are tailored to Güemes. Run from the project root.
+
+```sh
+mkdir -p .tmp
+rig=assets/guemes/3d/tripo/6758af2b-9e14-41f9-8ab6-5d434ac8bce4_model_url.glb
+curl -fLsS https://github.com/Kinemiq/free-game-animations/releases/download/v1.0/KinemIQ_Free_Animations_CC0_FBX.zip -o .tmp/g-fbx.zip
+unzip -oq .tmp/g-fbx.zip 'FBX/Idle_with_a_sword.fbx' 'FBX/Walk_formal.fbx' 'FBX/Walk_forwards.fbx' -d .tmp/kin
+for clip in Walk_formal Walk_forwards Idle_with_a_sword; do
+    blender -b --python-exit-code 1 -P tools/blender/retarget_rot.py -- "$rig" ".tmp/kin/FBX/$clip.fbx" ".tmp/kin/$clip.glb" --name "$clip" --quaternius --in-place --feet --gait --twist 1
+done
+blender -b --python-exit-code 1 -P tools/blender/retarget_rot.py -- "$rig" tools/mocap/walking.fbx .tmp/kin/caminata.glb --name caminata --frames 1:32 --feet --gait
+blender -b --python-exit-code 1 -P tools/blender/retarget_rot.py -- "$rig" "tools/mocap/Walking Backwards.fbx" .tmp/kin/retroceso.glb --name retroceso --frames 1:36 --feet --gait
+blender -b --python tools/blender/anims/mando.py -- "$rig" .tmp/g-mando.glb .tmp/kin
+blender -b --python tools/blender/prepare_rigged.py -- assets/guemes/3d/guemes_animado.glb .tmp/g-mando.glb --front +x --cape yes --carries guemes --colors 32
+blender -b --python tools/blender/sable_guemes.py
+```
+
+The guemes prop hook closes the fist and separates the poncho. The gallery attaches the separate saber and boleadoras to Empunadura and Cinto. The right hand has a fixed grip without individual finger bones.

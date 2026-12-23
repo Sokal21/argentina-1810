@@ -235,7 +235,11 @@ export class TitleScene extends Phaser.Scene {
   private play(): void {
     document.body.classList.remove('title');
     const straight = new URLSearchParams(location.search).get('jugar');
-    if (straight === null) { this.scene.start('select'); return; }
+    if (straight === null || straight === 'seleccion') {
+      if (straight === 'seleccion') history.replaceState(null, '', location.pathname);
+      this.scene.start('select');
+      return;
+    }
     document.body.classList.add('playing');
     this.scene.launch('hud');
     this.scene.start('game', { hero: straight === 'inti' ? 'inti' : 'cabral' });

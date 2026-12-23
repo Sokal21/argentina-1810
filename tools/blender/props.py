@@ -603,33 +603,10 @@ def halberd(armature: bpy.types.Object, bone: str = 'R_Hand', action: str = 'rep
     heights = [(body.matrix_world @ v.co).z for v in body.data.vertices]
     floor, tall = min(heights), max(heights) - min(heights)
     length = tall * 1.15
-    shaft_r = tall * 0.011
-    # Built lying along +X from its butt at the origin (as the sabre and the musket, so that it can
-    # be aimed like them), the blade toward -Y (his right, outward), its flats facing up and down.
-    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=shaft_r, depth=length * 0.94, location=(length * 0.47, 0, 0), rotation=(0, math.pi / 2, 0))
-    shaft = bpy.context.active_object
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    shaft.data.materials.append(material('madera', WOOD))
-    parts = [shaft]
-    parts.append(box('cubo', (length * 0.08, shaft_r * 2.6, shaft_r * 2.6), (length * 0.9, 0, 0), IRON, 'hierro'))
-    bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=shaft_r * 1.6, radius2=0, depth=length * 0.13, location=(length * 1.0, 0, 0), rotation=(0, math.pi / 2, 0))
-    spike = bpy.context.active_object
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    spike.data.materials.append(material('acero', STEEL))
-    parts.append(spike)
-    # The axe: broad and flat, out from the shaft toward his right; its edge a little longer.
-    parts.append(box('hacha', (length * 0.08, length * 0.065, shaft_r * 1.2), (length * 0.9, -length * 0.045, 0), STEEL, 'acero'))
-    parts.append(box('filo', (length * 0.11, length * 0.02, shaft_r * 1.2), (length * 0.895, -length * 0.085, 0), STEEL, 'acero'))
-    # The hook behind it, toward his left.
-    parts.append(box('gancho', (length * 0.02, length * 0.05, shaft_r * 1.2), (length * 0.91, length * 0.035, 0), STEEL, 'acero'))
-    for p in parts:
-        p.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
-    bpy.ops.object.join()
-    pole = bpy.context.active_object
-    pole.name = name
-    # Its origin at its butt (the joined pieces kept the shaft's, half way along it).
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    from alabarda import forge
+    pole = bpy.data.objects.new(name, forge(length))
+    bpy.context.collection.objects.link(pole)
+    bpy.context.view_layer.update()
 
     # The fist closed round it (in the rest pose, as the sabre's), and where the grip is in it:
     # measured on the open hand, once, so that a second thing held is set as the first was.
@@ -824,3 +801,10 @@ def kultrun(armature: bpy.types.Object, bone: str = 'L_Hand') -> bpy.types.Objec
 
 # How far up a musket from its butt the right fist holds it (the wrist of the stock).
 HELD_AT = 0.13
+
+
+def guemes(armature):
+    """The sabre and boleadoras are separate assets attached to these sockets."""
+    import guemes as outfit
+    import props
+    outfit.equip(armature, props)

@@ -256,7 +256,7 @@ export class View {
    * and reaching toward the sun far enough to take in whatever casts a shadow onto it. Its size holds
    * until the camera or the sun changes; each frame only its place moves (`follow`), by whole texels.
    */
-  private fitShadows(): void {
+  fitShadows(minZoom = 1): void {
     // The light's frame, as Three turns the shadow camera toward its target (Matrix4.lookAt, up +Y).
     const toward = this.sunward.clone().normalize();
     this.sunRight.set(0, 1, 0).cross(toward);
@@ -265,8 +265,8 @@ export class View {
     this.sunUp.crossVectors(toward, this.sunRight).normalize();
     // The corners of what is seen: across the screen, up it, and at either height; a point `u` up
     // the screen at height `y` stands `(y - u·cos) / sin` along the camera's back.
-    const w = (this.camera.right - this.camera.left) / 2 + SHADOWED.past;
-    const h = (this.camera.top - this.camera.bottom) / 2 + SHADOWED.past;
+    const w = (this.camera.right - this.camera.left) / (2 * minZoom) + SHADOWED.past;
+    const h = (this.camera.top - this.camera.bottom) / (2 * minZoom) + SHADOWED.past;
     const high = this._tallest + SHADOWED.over;
     let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity, nearest = -Infinity, furthest = Infinity;
     const corner = new THREE.Vector3();

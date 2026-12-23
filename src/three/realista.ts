@@ -9,6 +9,7 @@ import { Stench } from './stench';
 import { Vomit } from './vomit';
 import { Blood } from './blood';
 import { Dust } from './dust';
+import { HalberdSweep } from './halberd';
 import { Shouts } from './shout';
 import { barrelOf } from './cabral';
 import { flashes, model } from './figure';
@@ -45,8 +46,8 @@ export const LOOKS: Record<string, { url: string; drawn: number; blow?: { clip: 
   // walks again. His shot (tiro_arrodillado.py) goes off at frame 27 of 50, played so it does when
   // his brain shoots.
   tirador: { url: 'tropa/tirador3d/tirador_animado.glb', drawn: 78, run: 'caminata_fusil', kneels: { clip: 'tiro', shot: 27 / 50, aim: KINDS.tirador.shot.aim, stand: 'reposo_fusil' } },
-  // A head over his men. His blow lands at frame 12 of 58, the halberd's head straight before him (golpe_pesado.py).
-  sargento: { url: 'tropa/sargento3d/sargento_animado.glb', drawn: 90, blow: { clip: 'barrido', lands: 12 / 58, hit: KINDS.sargento.blow.hit },
+  // A head over his men. The sweep is keyed to the full attack in barrido_sargento.py.
+  sargento: { url: 'tropa/sargento3d/sargento_animado.glb', drawn: 90, blow: { clip: 'barrido', lands: KINDS.sargento.blow.hit / KINDS.sargento.blow.time, hit: KINDS.sargento.blow.hit },
     // His shout, played over as long as it takes him (grito_sargento.py, Mixamo's battlecry).
     rally: { clip: 'grito', time: KINDS.sargento.rally.time, reach: KINDS.sargento.rally.reach } },
   // Whoever commands the column, his long cape behind him (Tripo from turnaround C, 23 October 2026);
@@ -210,6 +211,7 @@ function prepareBody(shape: THREE.Group) {
 class Figure {
   readonly body: THREE.Group;
   private readonly motion: Motion;
+  private readonly sweep?: HalberdSweep;
   private readonly flash: (amount: number) => void;
   private readonly reach: number;
   /** How far a stride of his run carries him, played at its own pace: his run is paced by it, so his feet do not slide. */
@@ -261,6 +263,10 @@ class Figure {
   constructor(shape: THREE.Group, private readonly blood: Blood, private readonly look?: (typeof LOOKS)[string], private readonly shouts?: Shouts, private readonly dust?: Dust, prepared = prepareBody(shape)) {
     this.body = prepared.body;
     this.motion = prepared.motion;
+    if (look === LOOKS.sargento) {
+      this.sweep = new HalberdSweep(this.body);
+      this.body.add(this.sweep.mesh);
+    }
     this.flash = prepared.flash;
     this.reach = stride(shape, this.motion, look?.walk ?? 'caminata_mixamo');
     const tall = (look?.drawn ?? DRAWN) * UPRIGHT;
@@ -281,6 +287,7 @@ class Figure {
     this.body.visible = this.warning.visible = false;
     for (const gun of this.flung.guns) gun.visible = false;
     this.resting = true;
+    this.sweep?.clear();
     if (alive(who.mind.mode) && this.modeWas && !alive(this.modeWas)) {
       this.blood.clear(this.id);
       this.buried = false;
@@ -376,7 +383,8 @@ class Figure {
       // At the pace that lands his blow when his brain does.
       const { clip, lands, hit } = this.look.blow;
       // Eased in from his guard: the clip begins with the weapon already dropped back to be swung.
-      if (frontier) m.hold(clip, frontierPose(t, hit, KINDS.frontera.blow.time), { blend: .16, afresh });
+      if (this.sweep) m.hold(clip, t/KINDS.sargento.blow.time, { blend: .1, afresh });
+      else if (frontier) m.hold(clip, frontierPose(t, hit, KINDS.frontera.blow.time), { blend: .16, afresh });
       else m.play(clip, { once: true, pace: (lands * m.seconds(clip)) / hit, afresh, blend: 0.2 });
     } else if (mode === 'lunge' && this.look?.charge && KINDS.apestado.lunge) {
       // Roaring, then running at her, then his swipe landing as he reaches her.
@@ -481,6 +489,10 @@ class Figure {
       }
     }
     this.body.rotation.y = this.facing;
+    if (this.sweep) {
+      if (mode === 'blow') this.sweep.update(t);
+      else if (this.sweep.mesh.visible) this.sweep.clear();
+    }
     this.rising?.update(dt);
     for (const v of this.vomits) v.update(dt);
     if (this.stench) { this.stench.power = alive(mode) ? 1 : 0; this.stench.update(dt); }
@@ -490,6 +502,7 @@ class Figure {
   /** Taken off the field where he lies: he and his blood are gone, until he is up again. */
   bury(): void {
     this.buried = true;
+    this.sweep?.clear();
     this.body.visible = false;
     this.blood.clear(this.id);
     this.flung.back();
@@ -498,6 +511,7 @@ class Figure {
   /** Permanent removal only. A buried soldier can still stand up again. */
   dispose(): void {
     this.bury(); // Return any dropped weapons to the body before traversal.
+    this.sweep?.mesh.geometry.dispose();
     const skeletons = new Set<THREE.Skeleton>();
     this.body.traverse(node => {
       // flashes owns each material, but the red twins and model geometry are shared.
@@ -609,11 +623,18 @@ export class Royalists {
   private readonly dust = new Dust();
   set shoutFelt(felt: (at: THREE.Vector3) => void) { this.shouts.felt = felt; }
 
-  constructor() {
+  readonly loaded: Promise<void>;
+
+  constructor(kinds = Object.keys(LOOKS)) {
     this.group.add(this.blood.group, this.shouts.group, this.dust.group);
     loading ??= model('realista/3d/realista_animado.glb', DRAWN);
-    void loading.then(shape => { this.shape = shape; });
-    for (const [kind, look] of Object.entries(LOOKS)) void model(look.url, look.drawn).then(shape => { this.shapes.set(kind, shape); });
+    this.loaded = Promise.all([
+      loading.then(shape => { this.shape = shape; }),
+      ...kinds.map(async kind => {
+        const look = LOOKS[kind];
+        this.shapes.set(kind, await model(look.url, look.drawn));
+      }),
+    ]).then(() => {});
   }
 
   /** Compile the loaded template without adding an enemy to the live scene. */

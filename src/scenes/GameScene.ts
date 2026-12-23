@@ -1122,7 +1122,7 @@ export class GameScene extends Phaser.Scene {
       this.story = his && this.map === vadoDeLasVizcachas ? new Story(VADO, RULES) : new Story([]);
       // A game left earlier is taken up where it was, before anyone is listening to the story,
       // so nothing is paid or told a second time.
-      const saved = this.versusAsked || this.paths ? undefined : load(this.hero);
+      const saved = this.session === 'campaign' ? load(this.hero) : undefined;
       if (saved) this.resume(saved);
       this.board = mountBoard(this.story, FACTS);
       // A mission done is worth experience.
@@ -1157,14 +1157,14 @@ export class GameScene extends Phaser.Scene {
       this.plotWas = '';
       this.story?.tell('empieza');
       const notice = saveWarning(this.hero);
-      if (notice && !this.versusAsked && !this.paths) this.board?.say(notice);
+      if (notice && this.session === 'campaign') this.board?.say(notice);
       if (saved) {
         // Inside somewhere they are put back in the room; anywhere off the map's ground, back where the story starts.
         const indoors = !!saved.inside && !!this.indoors?.resume(saved.inside);
         const lost = !indoors && (!this.map || !zoneAt(this.map, saved.at.x, saved.at.y));
         const at = lost ? this.start : saved.at;
         this.machi.x = at.x; this.machi.y = at.y; this.stood = { ...at };
-      }
+      } else this.stood = { x: this.machi.x, y: this.machi.y };
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.board?.remove());
       // The game is kept every few seconds, and whenever the page is left or hidden.
       const leaving = () => { if (document.visibilityState === 'hidden') this.keep(); };
@@ -3790,10 +3790,17 @@ export class GameScene extends Phaser.Scene {
     if (more > 0) this.vitals.heal(more);
   }
 
-  /** Keeps the game as it stands, for the next time it is opened. */
-  keep(): void {
-    if (this.paths || !this.story || !this.stood || this.vs || this.versusAsked) return;
-    keep(this.hero, {
+  get session() {
+    if (this.vs || this.versusAsked) return 'versus';
+    if (this.paths) return this.journey ? 'run' : 'camp';
+    if (this.hero === 'cabral' && this.map === MAPS.cabral) return 'campaign';
+    return 'preview';
+  }
+
+  /** Only a solo campaign can update its hero's save. */
+  keep(): boolean {
+    if (this.session !== 'campaign' || !this.story || !this.stood) return false;
+    return keep(this.hero, {
       at: { x: Math.round(this.stood.x), y: Math.round(this.stood.y) },
       inside: this.indoors?.within,
       growth: this.growth && grownOf(this.growth),
