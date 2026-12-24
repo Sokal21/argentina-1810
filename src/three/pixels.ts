@@ -19,9 +19,9 @@ import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
  * output goes nowhere, as GLSL ES 3.0 says.
  */
 function writeNormals(): void {
-  if (import.meta.env.MODE === 'mobile' || import.meta.env.MODE === 'lighting-profile') {
-    const toon = THREE.ShaderLib.toon;
-    toon.fragmentShader = toon.fragmentShader.replace(
+  // Some twenty point lights are always in the scene, most of them out (see lamps.ts).
+  for (const lib of [THREE.ShaderLib.toon, THREE.ShaderLib.lambert]) {
+    lib.fragmentShader = lib.fragmentShader.replace(
       '#include <lights_fragment_begin>', skipDarkLights(THREE.ShaderChunk.lights_fragment_begin),
     );
   }

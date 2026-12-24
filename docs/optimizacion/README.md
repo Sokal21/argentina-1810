@@ -2,6 +2,8 @@
 
 **[Navegador de escritorio · mediciones y comparación visual](escritorio.md)**
 
+**[Tercera ronda · CPU del dibujo](tercera-ronda.md)**
+
 **[Segunda ronda y aplicaciones de prueba](segunda-ronda.md)**
 
 **[Resultados de la primera implementación y pruebas visuales](primera-ronda.md)**

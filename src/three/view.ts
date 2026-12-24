@@ -1,3 +1,5 @@
+import './shadowMaterials';
+import { skipHidden } from './hiddenMatrices';
 import { SunCasters } from './sunCasters';
 import type { Wind } from './wind';
 import type { Soil } from './soil';
@@ -124,6 +126,7 @@ export class View {
     this.renderer.domElement.style.imageRendering = 'pixelated';
     parent.appendChild(this.renderer.domElement);
     this.scene.background = new THREE.Color('#14110f');
+    skipHidden(this.scene);
 
     this.camera.quaternion.setFromEuler(new THREE.Euler(-PITCH, 0, 0));
     this.camera.near = 1;
@@ -400,7 +403,7 @@ export class View {
     if (this.lamps) {
       this.camera.updateMatrixWorld();
       const now = performance.now() / 1000, focus = this.sun.target.position;
-      const outside = this.lamps.update(focus, now, this.look, this.sun.castShadow);
+      const outside = this.lamps.update(focus, now, this.look, this.sun.castShadow, this.camera);
       const canopy = this.look.adaptation && this.soil ? this.soil.canopy(focus.x, focus.z) : 0;
       const exposure = this.eye.sample(now, 1 - outside, canopy);
       this.finisher.uniforms.exposure.value = 1 + this.look.adaptation * (exposure - 1);

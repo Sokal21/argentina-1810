@@ -15,6 +15,14 @@ interface Source {
   house?: House;
 }
 
+/**
+ * How often the hearth's shadows are drawn again, in times a second: its six faces are a fifth of the
+ * calls of a frame by the fire, and at this pace whoever moves there still has their shadow with them.
+ */
+const HEARTH_HZ = 20;
+/** How far past the hearth's reach it may still be seen lit: its mirror image in the water. */
+const MIRRORED = 150;
+
 // A constant number of point lights keeps Three's lighting programs stable when
 // a bonfire is lit. The sources stay attached to the map, including off camera.
 export class Lamps {
@@ -22,6 +30,11 @@ export class Lamps {
   private readonly hearth?: THREE.PointLight;
   private readonly pool = Array.from({ length: 4 }, () => new THREE.PointLight('#ff9b48', 0, 240, 1.2));
   private readonly sources: Source[] = [];
+  private readonly seen = new THREE.Frustum();
+  private readonly clip = new THREE.Matrix4();
+  private readonly lit = new THREE.Sphere();
+  /** When the hearth's shadows were last drawn, or -Infinity if they must be at its next sight. */
+  private drawn = -Infinity;
 
   constructor(map: WorldMap, private readonly houses: House[]) {
     // Keep the hearth separate: sorting the pooled lights must never move its shadow.
@@ -92,14 +105,27 @@ export class Lamps {
     Object.assign(light, { fixture, bulb, house });
   }
 
-  update(centre: THREE.Vector3, time: number, look: Look, shadows = look.shadows): number {
+  /** Whether anything within a light's reach may be in view. */
+  private lights(light: THREE.PointLight, camera: THREE.Camera): boolean {
+    this.seen.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.lit.set(light.position, light.distance + MIRRORED);
+    return this.seen.intersectsSphere(this.lit);
+  }
+
+  update(centre: THREE.Vector3, time: number, look: Look, shadows = look.shadows, camera?: THREE.Camera): number {
     if (this.hearth) {
       const fire = this.hearth;
       fire.intensity = 66 * look.lamps * (1 + look.flicker * (0.6 * Math.sin(time * 7) + 0.4 * Math.sin(time * 13.7)));
       fire.castShadow = shadows && fire.intensity > 0;
-      // Skip the six cube faces once the camera moves to a combat room.
+      // Skip the six cube faces while nothing it lights is in view, as in a combat room.
       fire.shadow.autoUpdate = false;
-      fire.shadow.needsUpdate = fire.castShadow && fire.position.distanceToSquared(centre) < 1800 ** 2;
+      const near = !camera || this.lights(fire, camera);
+      if (!near || !fire.castShadow) this.drawn = -Infinity;
+      // Half a frame early, so that at 60 a second it is every third and never the fourth.
+      const due = Math.abs(time - this.drawn) >= 1 / HEARTH_HZ - 1 / 120;
+      // Three needs its map made once, wherever the camera is.
+      fire.shadow.needsUpdate = fire.castShadow && (!fire.shadow.map || (near && due));
+      if (fire.shadow.needsUpdate) this.drawn = time;
     }
     let inside = 0;
     for (const house of this.houses) inside = Math.max(inside, house.interior);
