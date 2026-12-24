@@ -1,130 +1,120 @@
-import { media } from '../media';
 import './demo.css';
+import { mountPause } from '../pause';
+import { alongGround, touch } from '../touch';
+import type { Look } from '../three/look';
+import { mountHud, type Skill } from './hud';
+export type { Skill } from './hud';
 
-const skills = {
-  slash: ['J', 'Sablazo'],
-  throw: ['Q', 'Boleadoras'],
-  dodge: ['Shift', 'Quite'],
-  guard: ['E', 'Contra'],
-  charge: ['F', 'Infernales'],
-} as const;
-export type Skill = keyof typeof skills;
 const actions: Record<string, Skill> = { ShiftLeft:'dodge', ShiftRight:'dodge', Space:'slash', KeyJ:'slash', KeyQ:'throw', KeyE:'guard', KeyF:'charge' };
 
-export function controls(use: (skill: Skill) => void, release: () => void, reset: () => void) {
+export function controls(use: (skill: Skill) => void, release: (cancelled?: boolean) => void, reset: () => void, durations: Record<Skill, number>, effectsChanged: () => void) {
   const root = document.getElementById('game')!;
   root.classList.add('vado');
   root.innerHTML = `
     <div class="readings">
-      <div class="leader"><img alt=""><div>Güemes<div class="health"><i></i></div></div></div>
+      <div class="hud"></div>
       <button class="wave" aria-label="Pausa"></button>
-      <div class="stick"><i></i></div>
-      <nav>${Object.entries(skills).map(([id,[key,name]]) =>
-        `<button data-skill="${id}"><b>${key}</b>${name}</button>`).join('')}</nav>
-      <aside>WASD · Mover &nbsp; Q · Mantener y soltar &nbsp; H · Interfaz &nbsp; R · Reiniciar</aside>
-    </div>
-    <section hidden><h1></h1><button class="resume">Seguir</button>
-      <button class="reset">Reiniciar</button><a>Volver al menú</a></section>`;
+    </div>`;
   const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
-  root.querySelector('img')!.src = media('seleccion/guemes.png');
-  root.querySelector('a')!.href = location.pathname;
-  const wave = find('.wave'), bar = find('.health i'), panel = find('section'), stick = find('.stick');
-  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('nav button'));
+  const hud = mountHud(find('.hud'), durations);
+  const wave = find('.wave');
   const keys = new Set<string>();
   const held = new Map<number,Skill>();
-  let joystick: { id: number; x: number; y: number } | undefined;
-  let dx = 0, dz = 0, ended = false;
+  const menu = mountPause({
+    active: () => true,
+    pauseOnHide: true,
+    effects: ['grain', 'light', 'crt'],
+    effectsChanged,
+    guide: {
+      keys: [
+        ['W A S D · Flechas', 'Moverse'],
+        ['Clic · J · Espacio', 'Sablazo'],
+        ['Shift', 'Esquivar con el poncho'],
+        ['Q', 'Mantené para apuntar las boleadoras y soltá para lanzarlas'],
+        ['Clic derecho · E', 'Contraataque'],
+        ['F', 'Llamar a los Infernales con el Temple completo'],
+        ['M', 'Apuntar con el mouse'],
+        ['H', 'Ocultar o mostrar el HUD'],
+        ['R', 'Reiniciar la pelea'],
+      ],
+      taps: [
+        ['Palanca', 'Moverse'],
+        ['Sable', 'Atacar al enemigo más cercano o arrastrar para apuntar'],
+        ['»', 'Esquivar con el poncho'],
+        ['Boleadoras', 'Mantené y arrastrá para apuntar. Soltá para lanzar'],
+        ['Sables cruzados', 'Contraataque'],
+        ['Caballo', 'Llamar a los Infernales con el Temple completo'],
+      ],
+    },
+    pause() {
+      clear();
+      return {
+        hero: 'guemes',
+        notice: 'Bloqueá justo antes del impacto para ganar 25 de Temple. Acertar las boleadoras suma 15 y errarlas resta 10. Cada herida te quita 15. Con 100, llamá a los Infernales.',
+        leaveLabel: 'Cambiar de personaje',
+        leave: () => location.replace(location.pathname + '?jugar=seleccion'),
+        restart: { label: 'Reiniciar la pelea', run: restart, inPlace: true },
+      };
+    },
+  });
   const input = {
-    get paused() { return !panel.hidden; },
+    loaded: hud.loaded,
+    get paused() { return menu.paused; },
     pointer: null as { x: number; y: number } | null,
     get slashing() { return keys.has('KeyJ') || keys.has('Space') || [...held.values()].includes('slash'); },
     movement() {
       const down = (a: string,b: string) => Number(keys.has(a) || keys.has(b));
-      const x = dx + down('KeyD','ArrowRight') - down('KeyA','ArrowLeft');
-      const z = dz + down('KeyS','ArrowDown') - down('KeyW','ArrowUp');
+      const stick = touch.stick && alongGround(touch.stick);
+      const x = (stick?.x ?? 0) + down('KeyD','ArrowRight') - down('KeyA','ArrowLeft');
+      const z = (stick?.y ?? 0) + down('KeyS','ArrowDown') - down('KeyW','ArrowUp');
       const len = Math.max(1, Math.hypot(x,z));
       return { x: x/len, z: z/len };
     },
-    paint(life: number, round: number, total: number, left: number, cooldown: Record<Skill,number>) {
-      bar.style.transform = `scaleX(${life})`;
+    paint(life: number, max: number, temple: number, round: number, total: number, left: number, cooldown: Record<Skill,number>, dt: number, light: Look) {
+      hud.paint(life, max, temple, cooldown, dt, light);
       const text = `Oleada ${round}/${total} · ${left}  Ⅱ`;
       if (wave.textContent !== text) wave.textContent = text;
-      for (const button of buttons) {
-        const [key] = skills[button.dataset.skill as Skill];
-        const time = Math.ceil(cooldown[button.dataset.skill as Skill]);
-        button.classList.toggle('waiting', time > 0);
-        const label = time ? String(time) : key;
-        if (button.firstChild!.textContent !== label) button.firstChild!.textContent = label;
-      }
     },
     finish(won: boolean) {
-      ended = true;
-      pause(won ? '¡Victoria!' : 'Caíste en combate');
+      menu.finish(won ? '¡Victoria!' : 'Caíste en combate');
     },
   };
 
   function clear() {
     keys.clear();
     held.clear();
-    joystick = undefined;
-    stick.style.display = '';
-    dx = dz = 0;
-    release();
-  }
-  function pause(label = 'Pausa') {
-    clear();
-    panel.hidden = false;
-    find('h1').textContent = label;
-    find('.resume').hidden = ended;
-  }
-  function toggle() {
-    if (ended) return;
-    if (panel.hidden) pause();
-    else panel.hidden = true;
+    hud.hidePad();
+    release(true);
   }
   function restart() {
     clear();
-    panel.hidden = true;
-    ended = false;
     input.pointer = null;
     reset();
   }
-  wave.onclick = toggle;
-  find('.resume').onclick = toggle;
-  find('.reset').onclick = restart;
+  wave.onclick = menu.toggle;
   window.addEventListener('blur', clear);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !input.paused) pause();
-  });
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
-    if (e.code === 'Escape') return toggle();
-    if (e.code === 'KeyR') return restart();
-    if (e.code === 'KeyH') { document.body.classList.toggle('clean-vado'); return; }
+    if (e.code === 'KeyR') return input.paused ? menu.restart() : restart();
     if (input.paused) return;
+    if (e.code === 'KeyH') { document.body.classList.toggle('clean-vado'); return; }
     if (e.code === 'Space') e.preventDefault();
     keys.add(e.code);
     if (actions[e.code]) use(actions[e.code]);
   });
   window.addEventListener('keyup', e => {
     keys.delete(e.code);
-    if (e.code === 'KeyQ') release();
+    if (e.code === 'KeyQ') release(touch.cancelled.delete('first'));
   });
   root.oncontextmenu = e => e.preventDefault();
   function aim(e: PointerEvent) {
     input.pointer = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null;
   }
   root.onpointerdown = e => {
-    if (input.paused) return;
+    if (input.paused || e.pointerType === 'touch') return;
     const button = (e.target as Element).closest('button');
     if (button && !button.dataset.skill) return;
     root.setPointerCapture(e.pointerId);
-    if (!button && e.pointerType !== 'mouse' && e.clientX < innerWidth*.55) {
-      joystick = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      Object.assign(stick.style, { display:'block', left:e.clientX+'px', top:e.clientY+'px' });
-      find('.stick i').style.transform = '';
-      return;
-    }
     if (button) input.pointer = null;
     else aim(e);
     const action = (button?.dataset.skill as Skill) ?? (e.button === 2 ? 'guard' : 'slash');
@@ -132,19 +122,9 @@ export function controls(use: (skill: Skill) => void, release: () => void, reset
     use(action);
   };
   root.onpointermove = e => {
-    if (joystick?.id === e.pointerId) {
-      const x = e.clientX - joystick.x, y = e.clientY - joystick.y;
-      const len = Math.max(36, Math.hypot(x,y));
-      dx = x/len; dz = y/len;
-      find('.stick i').style.transform = `translate(${dx*34}px,${dz*34}px)`;
-    } else if (!(e.target as Element).closest('button')) aim(e);
+    if (e.pointerType !== 'touch' && !(e.target as Element).closest('button')) aim(e);
   };
   root.onlostpointercapture = e => {
-    if (e.pointerId === joystick?.id) {
-      joystick = undefined;
-      dx = dz = 0;
-      stick.style.display = '';
-    }
     if (held.get(e.pointerId) === 'throw') release();
     held.delete(e.pointerId);
   };

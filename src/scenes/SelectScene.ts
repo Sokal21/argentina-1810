@@ -8,19 +8,18 @@ import { beginLoading, loading, waitingForScene } from '../loading';
 import { load, saveWarning } from '../save';
 
 // The screen is laid out on a canvas of this size, shown as large as fits.
-const W = 460, H = 410;
-const CARD_Y = 196;     // centre of the cards
-const CARDS_W = 400;
+const H = 420;
+const CARD_Y = 206;     // centre of the cards
 const APART = 208;
 const FADE = 350;       // milliseconds to fade in and out
 const DIM = 0x4a4654;   // tint of the card that is not chosen
 const SMALL = 0.93;     // and its size beside the chosen one
 const TURN = 0.16;       // seconds a card takes to come forward or fall back
 const FPS = 8;            // of a card's animation, which only the chosen one plays
-const ICON = 0.6;       // ability icons are drawn for the HUD, larger than wanted here
+const ICON = 18;        // display size, independent of the HUD image resolution
 
 interface Card {
-  hero: Hero;
+  hero: Hero | 'guemes';
   name: string;
   calling: string;
   accent: number;
@@ -37,7 +36,11 @@ const CARDS: Card[] = [
     icons: ['hud/iconos/rayo.png', 'hud/iconos/lawen.png'] },
   { hero: 'cabral', name: 'Cabral', calling: 'Granadero · furia', accent: 0xff7a00, w: 178, h: 314,
     icons: ['hud/iconos/mosquete.png', 'hud/iconos/granada.png'] },
+  { hero: 'guemes', name: 'Güemes', calling: 'Gaucho · temple', accent: 0xff6549, w: 180, h: 320,
+    icons: ['hud/iconos/boleadoras_guemes.png', 'hud/iconos/contraataque_guemes.png'] },
 ];
+const CARDS_W = (CARDS.length - 1) * APART + 192;
+const W = CARDS_W + 60;
 
 // The river at nightfall behind it all, and the stretch of shore with the
 // camp, which is animated and laid back over the same spot.
@@ -81,7 +84,7 @@ export class SelectScene extends Phaser.Scene {
     this.load.spritesheet(CAMP.src, media(CAMP.src), { frameWidth: CAMP.w, frameHeight: CAMP.h });
     for (const { hero, icons, w, h } of CARDS) {
       this.load.spritesheet(`select-${hero}`, media(`seleccion/${hero}.png`), { frameWidth: w, frameHeight: h });
-      for (const icon of icons) this.load.image(icon, icon);
+      for (const icon of icons) this.load.image(icon, media(icon));
     }
   }
 
@@ -130,8 +133,9 @@ export class SelectScene extends Phaser.Scene {
         fontFamily: GOTHIC, fontSize: BIG, color: hex(card.accent), stroke: '#0d0b12', strokeThickness: 4,
       }).setOrigin(0, 0.5).setScale(HALF);
       const icons = card.icons.map((icon, n) =>
-        this.add.image(x + picture.width / 2 - 10 - (card.icons.length - 1 - n) * 21, below + 20, icon).setScale(ICON));
-      const progress = this.add.text(x, below - 27, card.hero === 'cabral' ? cabral : 'Nuevo viaje', {
+        this.add.image(x + picture.width / 2 - 10 - (card.icons.length - 1 - n) * 21, below + 20, icon).setDisplaySize(ICON, ICON));
+      const status = card.hero === 'cabral' ? cabral : card.hero === 'guemes' ? 'Demo · 3 oleadas' : 'Nuevo viaje';
+      const progress = this.add.text(x, below - 27, status, {
         fontFamily: GOTHIC, fontSize: BIG, color: '#ffdf97', backgroundColor: '#17110eff',
         padding: { x: 10, y: 3 },
       }).setOrigin(0.5).setScale(0.85);
@@ -256,9 +260,14 @@ export class SelectScene extends Phaser.Scene {
     this.leaving = true;
     this.cameras.main.fadeOut(FADE, 6, 10, 20);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      const hero = CARDS[this.chosen].hero;
+      if (hero === 'guemes') {
+        location.replace(location.pathname + '?jugar=guemes');
+        return;
+      }
       document.body.classList.add('playing');
       this.scene.launch('hud');
-      this.scene.start('game', { hero: CARDS[this.chosen].hero });
+      this.scene.start('game', { hero });
     });
   }
 }

@@ -71,7 +71,7 @@ import { IntiFigure } from '../three/inti';
 import { showIntiIntro } from '../story/intiIntro';
 import { showIntiEnding, type IntiPath } from '../story/intiEnding';
 import { showEnding } from '../story/ending';
-import { prompt, touch } from '../touch';
+import { alongGround, prompt, touch } from '../touch';
 import { glyphs, pad, push, rumble } from '../pad';
 import { Indoors, ROOMS, type Entering } from '../world/inside';
 import { Road, Route } from '../world/route';
@@ -3179,18 +3179,17 @@ export class GameScene extends Phaser.Scene {
   private byTouch(input: MachiInput): MachiInput {
     const { stick, drags } = touch;
     // The stick is pushed the way the hero should be seen to go; the ground is foreshortened.
-    const along = (v: Vec): Vec => { const far = Math.hypot(v.x, v.y / ISO_Y) || 1; return { x: v.x / far, y: v.y / ISO_Y / far }; };
-    if (stick) { input.move = along(stick); this.heading = input.move; }
+    if (stick) { input.move = alongGround(stick); this.heading = input.move; }
     if (!input.attack) { this.touchFoe = undefined; return input; }
     const from = { x: this.machi.x, y: this.machi.y - CHEST };
     const foe = this.hero === 'inti'
       ? touchTarget(this.machi, this.foes, exposed, this.touchFoe, drags.attack)
       : drags.attack ? undefined : this.nearest(SABRE_SEEKS);
     this.touchFoe = foe;
-    if (!foe && drags.attack) { input.aim = along(drags.attack); return input; }
+    if (!foe && drags.attack) { input.aim = alongGround(drags.attack); return input; }
     if (foe) {
       const at = { x: foe.body.x, y: foe.body.y };
-      input.aim = along({ x: at.x - from.x, y: at.y - from.y });
+      input.aim = alongGround({ x: at.x - from.x, y: at.y - from.y });
       input.target = at;
     } else if (stick) input.aim = this.heading;
     return input;

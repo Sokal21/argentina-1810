@@ -3,6 +3,8 @@ import { ISO_Y } from '../machi/data';
 import { SHOT } from '../bolts';
 import { vadoDeLasVizcachas as map } from '../world/maps/vado';
 import { View } from '../three/view';
+import { controls as preferences, fx } from '../fx/settings';
+import { quality, STEPS } from '../quality';
 import { seenThrough } from '../three/xray';
 import { raiseCountry } from '../three/world';
 import { roomLight } from '../three/house';
@@ -25,11 +27,13 @@ import { Royalists } from '../three/realista';
 import { Shots } from '../three/shot';
 import { Boleo } from './boleo';
 import { controls, type Skill } from './controls';
+import { alongGround, touch } from '../touch';
+import { Temple } from './temple';
 import { centre, distance, facing, Field, inArc, type Soldier, waves } from './battle';
 
 const LIFE = 18;
 const BLOCK = 10/24, RIPOSTE = 19/24;
-const cooldowns = { slash:0, guard:2, dodge:1.35, throw:2.5, charge:10 };
+const cooldowns = { slash:0, guard:2, dodge:1.35, throw:2.5, charge:0 };
 
 function progress(percent: number, label: string) {
   const bar = document.getElementById('loading-track')!;
@@ -46,7 +50,17 @@ export async function startBattle() {
   const root = document.getElementById('world')!;
   root.hidden = false;
   document.body.style.cursor = sunCursor();
+  View.economise(STEPS[quality].economy);
   const view = new View(root);
+  const base = view.look;
+  function effectsChanged() {
+    view.apply({ ...view.look,
+      grain: fx.grain ? .14 : base.grain,
+      light: fx.light ? base.light + .16 : base.light,
+      scanlines: fx.crt ? .27 : base.scanlines,
+      bulge: fx.crt ? .045 : base.bulge,
+    });
+  }
   const fit = () => view.apply({ ...view.look, far:Math.max(478*view.pixel/innerWidth, 382*view.pixel/innerHeight) });
   fit();
   window.addEventListener('resize',fit);
@@ -79,7 +93,8 @@ export async function startBattle() {
   const walk = new GuemesWalk(body,motion);
   const quiteDust = new GuemesQuite(body,view.scene);
   let dodge: ReturnType<typeof quite>;
-  const bolas = new Boleo(), thrower = new BoleoFigure(body,motion,belt.group);
+  const temple = new Temple();
+  const bolas = new Boleo(hit => temple.boleo(hit)), thrower = new BoleoFigure(body,motion,belt.group);
   const impacts = new Impacts(view.camera, () => view.look);
   const sparks = clash();
   sparks.scale.setScalar(body.scale.x);
@@ -98,10 +113,16 @@ export async function startBattle() {
     return hit;
   }, () => {}, false, SHOT);
   view.scene.add(body,thrower.scene,impacts.group,sparks,shots.group);
-  const input = controls(use, () => {
+  const input = controls(use, cancelled => {
+    if (cancelled) {
+      if (queued?.skill === 'throw') queued = undefined;
+      bolas.cancel();
+      return;
+    }
     if (queued?.skill === 'throw') queued.released = true;
+    if (touch.drags.first) bolas.aim(aim());
     bolas.release();
-  }, restart);
+  }, restart, cooldowns, effectsChanged);
 
   function finishCharge() {
     charge.stop(view);
@@ -118,6 +139,7 @@ export async function startBattle() {
     impacts.update(3);
     round = age = invulnerable = clearTime = 0;
     life = LIFE;
+    temple.reset();
     blocked = -1;
     angle = .58;
     walk.reset(angle);
@@ -133,7 +155,12 @@ export async function startBattle() {
   }
 
   function aim() {
-    const pointer = input.pointer;
+    const drag = action === 'throw' ? touch.drags.first : action === 'slash' ? touch.drags.attack : undefined;
+    if (drag) {
+      const direction = alongGround(drag);
+      return Math.atan2(direction.x, direction.y);
+    }
+    const pointer = touch.on || !preferences.mouse ? null : input.pointer;
     let nearest = Infinity, direction = angle, best = Infinity, snapped: number | undefined;
     for (const {mind:m} of field.foes) {
       if (!m.alive) continue;
@@ -157,6 +184,7 @@ export async function startBattle() {
 
   function use(skill: Skill) {
     if (life <= 0 || input.paused || cooldown[skill] > .2) return;
+    if (skill === 'charge' && !temple.ready) return;
     // Retain the last press during recovery, including a quick tap of Q.
     if (action || cooldown[skill] > 0) {
       queued = { skill, remaining:.22, released:false };
@@ -177,7 +205,10 @@ export async function startBattle() {
     }
     if (skill === 'slash') motion.play('sablazo',{once:true,afresh:true,blend:.06});
     if (skill === 'throw') { bolas.press(angle); cooldown.throw = 0; }
-    if (skill === 'charge') charge.start(view);
+    if (skill === 'charge') {
+      temple.reset();
+      charge.start(view);
+    }
   }
 
   function hurt(damage: number, source?: Soldier) {
@@ -185,14 +216,17 @@ export async function startBattle() {
     if (action === 'dodge' && evading(age)) return;
     if (action === 'guard' && age < .95) {
       if (blocked < 0) {
+        const perfect = temple.block(age);
+        sparks.scale.setScalar(body.scale.x * (perfect ? 1.5 : 1));
         blocked = 0;
         if (source) angle = facing(player,source.mind);
-        view.impact(3.1);
+        view.impact(perfect ? 4.3 : 3.1);
       }
       return;
     }
     if (action === 'guard' && blocked >= 0) return;
     life = Math.max(0,life-damage);
+    temple.hit();
     invulnerable = .55;
     view.impact(2.6);
   }
@@ -243,7 +277,7 @@ export async function startBattle() {
     // Commit at the start of the visible sweep so mouse motion cannot
     // redirect damage away from the blade after contact.
     if (!action) {
-      if (input.pointer) angle = aim();
+      if (input.pointer && preferences.mouse && !touch.on) angle = aim();
       else if (moving) angle = travel;
     } else if (action === 'slash' && age < .26) angle = aim();
     const cutting = action === 'slash';
@@ -312,14 +346,14 @@ export async function startBattle() {
         const muzzle = troops.muzzle(who);
         if (muzzle) shots.fire(muzzle.tip, new THREE.Vector3(who.mind.dir.x,0,who.mind.dir.y));
       }
-    });
+    }, bolas.phase === 'spin');
     shots.update(dt);
     flash(Math.max(0,(invulnerable-.36)/.19));
     troops.update(dt,field.foes);
     impacts.update(dt);
     country.wind.step(dt,body.position);
     const left = field.foes.filter(f => f.mind.alive).length;
-    input.paint(life/LIFE, round+1, waves.length, left, cooldown);
+    input.paint(life, LIFE, temple.share, round+1, waves.length, left, cooldown, dt, view.look);
     if (!life) return input.finish(false);
     if (left) return;
     clearTime += dt;
@@ -330,19 +364,23 @@ export async function startBattle() {
   }
 
   progress(95, 'Preparando el campo');
+  await input.loaded;
   restart();
   step(0);
   view.draw();
   progress(100, 'Listo');
-  let last = performance.now();
+  let last = performance.now(), due = last;
   function frame(now: number) {
+    requestAnimationFrame(frame);
+    const fps = STEPS[quality].fps;
+    if (fps && now + .5 < due) return;
+    due = fps ? Math.max(due + 1000 / fps, now) : now;
     const dt = THREE.MathUtils.clamp((now-last)/1000, 0, .06);
     last = now;
     if (!input.paused) {
       step(dt);
       view.draw();
     }
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   document.getElementById('loading')!.hidden = true;

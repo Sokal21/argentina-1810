@@ -1,3 +1,4 @@
+import { ISO_Y } from './machi/data';
 import type Phaser from 'phaser';
 import type { Hero } from './machi/data';
 import type { GameScene } from './scenes/GameScene';
@@ -73,7 +74,7 @@ const STYLE = `
   }
   #pad > button.held, #pad > .run.on { box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px #422b18; }
   /* Clip only the square HUD art inside the 4px rim, leaving the flask count outside. */
-  #pad > button:not(.attack) img {
+  #pad > button:not(.attack) img, #pad > .attack img.skill {
     width: calc(100% - 8px); height: calc(100% - 8px); border-radius: 50%; object-fit: cover;
   }
   #pad > .flask b { right: 0; bottom: 0; background: #17100b; border-radius: 50%; min-width: 21px; text-align: center; }
@@ -135,8 +136,32 @@ const STYLE = `
   }
 `;
 
-interface Look { accent: string; attack: string; first: string; second: string; power: string; flask: string }
-const LOOKS: Record<Hero, Look> = {
+export interface TouchLook {
+  accent: string; attack: string; first: string; second: string; power: string;
+  flask?: string;
+  /** A square HUD picture instead of a cutout weapon. */
+  attackIcon?: boolean;
+  labels?: Record<'attack' | 'first' | 'second' | 'power', string>;
+}
+interface PadState {
+  look: TouchLook;
+  skills: { ready: boolean; cooldown: number }[];
+  ultimate: number;
+  dashCooldown?: number;
+  campaign?: { hero: Hero; draughts: number; offer?: string; seller: boolean; points?: number };
+}
+interface PadOptions {
+  powerKey: string;
+  act?: (action: string) => void;
+}
+
+/** A screen-space direction projected onto the ground. */
+export function alongGround(v: Vec): Vec {
+  const length = Math.hypot(v.x, v.y / ISO_Y) || 1;
+  return { x: v.x / length, y: v.y / ISO_Y / length };
+}
+
+const LOOKS: Record<Hero, TouchLook> = {
   inti: { accent: '#46e6fa', attack: '', first: 'hud/iconos/rayo.png', second: 'hud/iconos/lawen.png', power: 'hud/iconos/nahuel.png', flask: 'hud/iconos/calabaza.png' },
   cabral: { accent: '#ff7a00', attack: 'cosas/sable.png', first: 'hud/iconos/mosquete.png', second: 'hud/iconos/granada.png', power: 'hud/iconos/furia.png', flask: 'hud/iconos/chifle.png' },
 };
@@ -148,14 +173,39 @@ export function key(code: string, down = true): void {
   dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
 }
 
-/** Puts the stick and the buttons over a game, where it is played by touch. */
+/** Connect the campaign to the same pad used by standalone battles. */
 export function mountTouch(game: Phaser.Game): void {
-  // Whoever touches the screen is playing by touch, whatever the machine said of itself.
-  if (!touch.on && asked === null) {
-    addEventListener('touchstart', () => { if (!touch.on) { touch.on = true; mountTouch(game); } }, { once: true, passive: true });
-    return;
-  }
-  if (!touch.on || document.getElementById('pad')) return;
+  const pad = mountTouchPad({ powerKey: 'KeyR', act: action => game.events.emit('act', action) });
+  game.events.on('poststep', () => {
+    if (!touch.on) return;
+    if (!game.scene.isActive('game')) return pad.hide();
+    const scene = game.scene.getScene('game') as GameScene;
+    pad.read({
+      look: LOOKS[scene.playing], skills: scene.skills, ultimate: scene.ultimate,
+      campaign: { hero: scene.playing, draughts: scene.draughts.left, offer: scene.offer,
+        seller: !!scene.seller, points: scene.growth?.points },
+    });
+  });
+  game.events.on('pause', pad.hide);
+}
+
+/** Touch activation is independent of viewport size and the game's rendering engine. */
+export function mountTouchPad(options: PadOptions) {
+  let pad: ReturnType<typeof createPad> | undefined;
+  const mount = () => {
+    if (document.getElementById('pad')) return;
+    touch.on = true;
+    pad = createPad(options);
+  };
+  if (touch.on) mount();
+  else if (asked === null) addEventListener('touchstart', mount, { once: true, passive: true });
+  return {
+    read: (state: PadState) => pad?.read(state),
+    hide: () => pad?.hide(),
+  };
+}
+
+function createPad(options: PadOptions) {
   document.body.classList.add('touch');
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: STYLE }));
   const pad = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pad', hidden: true }));
@@ -219,11 +269,10 @@ export function mountTouch(game: Phaser.Game): void {
       held.delete(release);
       b.classList.remove('held');
       if (aims === 'attack') orb.style.transform = '';
+      // Synchronous key listeners need the final aim and the cancellation reason.
+      if (aims && cancelled) touch.cancelled.add(aims);
       up?.();
-      if (aims) {
-        delete touch.drags[aims];
-        if (cancelled) touch.cancelled.add(aims);
-      }
+      if (aims) delete touch.drags[aims];
     };
     b.addEventListener('pointerdown', e => {
       if (finger !== null) return;
@@ -241,7 +290,7 @@ export function mountTouch(game: Phaser.Game): void {
       let x = (e.clientX - from.x) / AIM, y = (e.clientY - from.y) / AIM;
       const far = Math.hypot(x, y);
       if (far > 1) { x /= far; y /= far; }
-      if (aims === 'attack' && hero === 'inti') {
+      if (aims === 'attack' && !orb.hidden) {
         orb.style.transform = `translate(${x * TRAVEL}px, ${y * TRAVEL}px)`;
         // Let a centred thumb return to auto-aim instead of firing a zero vector.
         if (far < SLACK) { delete touch.drags.attack; return; }
@@ -254,73 +303,80 @@ export function mountTouch(game: Phaser.Game): void {
   };
   const picture = () => document.createElement('img');
   const held2 = (code: string) => [() => key(code), () => key(code, false)] as const;
-  const act = (what: string) => () => game.events.emit('act', what);
+  const act = (what: string) => () => options.act?.(what);
 
   const icons = { attack: picture(), first: picture(), second: picture(), power: picture(), flask: picture() };
   const orb = el('div', 'orb');
-  const cool = { first: el('i', ''), second: el('i', '') };
+  const cool = { first: el('i', ''), second: el('i', ''), dash: el('i', '') };
   const left = el('b', ''), points = el('b', '');
   const buttons = {
     attack: button('attack', ...held2('Space'), 'attack', icons.attack, orb),
-    dash: button('dash', () => key('ShiftLeft'), undefined, undefined, Object.assign(el('span', 'glyph'), { textContent: '»' }), Object.assign(el('small', ''), { textContent: 'ESQUIVAR' })),
+    dash: button('dash', () => key('ShiftLeft'), undefined, undefined, Object.assign(el('span', 'glyph'), { textContent: '»' }), Object.assign(el('small', ''), { textContent: 'ESQUIVAR' }), cool.dash),
     first: button('first', ...held2('KeyQ'), 'first', icons.first, cool.first),
     second: button('second', ...held2('KeyE'), 'second', icons.second, cool.second),
     run: button('run', () => { touch.run = !touch.run; buttons.run.classList.toggle('on', touch.run); }, undefined, undefined,
       Object.assign(el('span', 'glyph'), { textContent: '»»' }), Object.assign(el('small', ''), { textContent: 'CORRER' })),
-    power: button('power', () => key('KeyR'), undefined, undefined, icons.power),
+    power: button('power', () => key(options.powerKey), undefined, undefined, icons.power),
     flask: button('flask', act('drink'), undefined, undefined, icons.flask, left),
   };
   const deed = button('', act('interact')), buy = button('', () => key('KeyT'));
   buy.textContent = 'Comprar';
   const page = button('page', () => key('KeyI'), undefined, undefined, points), stop = button('stop', () => key('Escape'));
-  pad.append(field, base, ...Object.values(buttons), el('div', 'deeds', buy, deed), el('div', 'top', page, stop));
+  const { attack, dash, first, second, power, run, flask } = buttons;
+  pad.append(field, base, attack, dash, first, second, power);
+  if (options.act) pad.append(run, flask, el('div', 'deeds', buy, deed), el('div', 'top', page, stop));
 
-  // Each frame: whether there is a game to play just now, and how each button stands.
-  let hero: Hero | undefined, shown = false;
+  let look: TouchLook | undefined;
   const letGo = () => { rest(); for (const release of [...held]) release(); };
-  game.events.on('poststep', () => {
-    const playing = game.scene.isActive('game');
-    if (playing !== shown) {
-      shown = playing;
-      pad.hidden = !playing;
-      // Whatever was held when the game stopped is no longer held.
-      if (!playing) letGo();
-    }
-    if (!playing) return;
-    const scene = game.scene.getScene('game') as GameScene;
-    if (scene.playing !== hero) {
-      hero = scene.playing;
-      const look = LOOKS[hero];
+  addEventListener('blur', letGo);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
+  function hide() {
+    if (pad.hidden) return;
+    pad.hidden = true;
+    letGo();
+  }
+  function read(state: PadState) {
+    if (pad.hidden) pad.hidden = false;
+    const { campaign, skills, ultimate } = state;
+    if (look !== state.look) {
+      look = state.look;
       pad.style.setProperty('--accent', look.accent);
-      pad.style.setProperty('--square', `url(hud/cuadro_${hero}.png)`);
-      pad.style.setProperty('--page', `url(hud/hoja_${hero}.png)`);
-      for (const name of ['attack', 'first', 'second', 'power', 'flask'] as const) {
-        if (look[name]) icons[name].src = look[name];
-        else icons[name].removeAttribute('src');
-        icons[name].hidden = !look[name];
+      if (campaign) {
+        pad.style.setProperty('--square', `url(hud/cuadro_${campaign.hero}.png)`);
+        pad.style.setProperty('--page', `url(hud/hoja_${campaign.hero}.png)`);
       }
+      for (const name of ['attack', 'first', 'second', 'power', 'flask'] as const) {
+        const src = look[name];
+        if (src) icons[name].src = src;
+        else icons[name].removeAttribute('src');
+        icons[name].hidden = !src;
+      }
+      if (look.labels) {
+        for (const name of ['attack','first','second','power'] as const) {
+          buttons[name].setAttribute('aria-label', look.labels[name]);
+        }
+      }
+      icons.attack.classList.toggle('skill', !!look.attackIcon);
       orb.hidden = !!look.attack;
     }
-    const [first, second] = scene.skills;
-    for (const [name, skill] of [['first', first], ['second', second]] as const) {
+    for (const [name, skill] of [['first', skills[0]], ['second', skills[1]]] as const) {
       buttons[name].classList.toggle('off', !skill.ready && skill.cooldown <= 0);
       cool[name].style.setProperty('--cool', String(skill.cooldown));
     }
-    buttons.power.classList.toggle('off', scene.ultimate < 1);
-    buttons.power.classList.toggle('lit', scene.ultimate >= 1);
-    const draughts = scene.draughts.left;
-    buttons.flask.classList.toggle('off', !draughts);
+    if (state.dashCooldown !== undefined) cool.dash.style.setProperty('--cool', String(state.dashCooldown));
+    power.classList.toggle('off', ultimate < 1);
+    power.classList.toggle('lit', ultimate >= 1);
+    if (!campaign) return;
+    const { draughts, offer, seller } = campaign;
+    flask.classList.toggle('off', !draughts);
     if (left.textContent !== String(draughts)) left.textContent = String(draughts);
-    const offer = scene.offer ?? '';
     deed.hidden = !offer;
     if (offer && deed.textContent !== offer) deed.textContent = offer;
-    buy.hidden = !scene.seller;
-    const owed = scene.growth?.points ? `+${scene.growth.points}` : '';
+    buy.hidden = !seller;
+    const owed = campaign.points ? `+${campaign.points}` : '';
     if (points.textContent !== owed) points.textContent = owed;
-  });
-  addEventListener('blur', letGo);
-  game.events.on('pause', letGo);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
+  }
+  return { read, hide };
 }
 
 /** How tall the HUD stands at the foot of the screen, in the page's own pixels: the buttons sit over it. */

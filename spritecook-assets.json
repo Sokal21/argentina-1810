@@ -3080,6 +3080,59 @@
       "sha12": "83c95ae2848a",
       "label": "Güemes, giro 2",
       "file": "docs/historia/guemes/giro_2.jpg"
+    },
+    {
+      "asset_id": "708d72d6-a453-47b6-88d9-8e148f276000",
+      "sha12": "bf2ccb3b4ea6",
+      "label": "Güemes, ícono de sablazo A",
+      "file": "assets/hud/iconos/concept/sablazo_guemes_a.png"
+    },
+    {
+      "asset_id": "8cd2a9b8-2fb5-4325-ab85-63bdbf715a59",
+      "sha12": "7c898302857c",
+      "label": "Güemes, ícono de boleadoras A",
+      "file": "assets/hud/iconos/concept/boleadoras_guemes_a.png"
+    },
+    {
+      "asset_id": "6d8fd647-f34d-4016-bcd2-0530a627a42b",
+      "sha12": "e2a66cec8568",
+      "label": "Güemes, ícono de contraataque A",
+      "file": "assets/hud/iconos/concept/contraataque_guemes_a.png"
+    },
+    {
+      "asset_id": "3d7c8c88-bbbf-4893-9913-fac11f6d0dd8",
+      "sha12": "01a8d3440b9a",
+      "label": "Güemes, ícono de quite con poncho A",
+      "file": "assets/hud/iconos/concept/quite_guemes_a.png"
+    },
+    {
+      "asset_id": "eae913eb-286e-4962-8338-e56adf4c7edd",
+      "sha12": "26befda079f0",
+      "label": "Casa de Güemes en Salta, referencia de la fachada para el HUD"
+    },
+    {
+      "asset_id": "9160c06c-f7e1-4716-91fa-c6a67a890451",
+      "sha12": "cd10024a112a",
+      "label": "Güemes, concepto A del marco de HUD 3D",
+      "file": "assets/hud/3d/concepto/hud3d_guemes_a.jpg"
+    },
+    {
+      "asset_id": "c4e02429-b554-4324-8ef3-22bd48238ff7",
+      "sha12": "97bdf205beae",
+      "label": "Güemes, HUD 3D sin poncho para Tripo",
+      "file": "assets/hud/3d/concepto/hud3d_guemes_b.jpg"
+    },
+    {
+      "asset_id": "c1235045-3039-4128-84b3-3a99cda9b93b",
+      "sha12": "34bff0b683cd",
+      "label": "Güemes, carta de selección con pantalón blanco",
+      "file": "assets/seleccion/concept/carta_guemes_blanco.png"
+    },
+    {
+      "asset_id": "fad1c32d-79de-4f6a-941b-77e2327751db",
+      "sha12": "4c1e5a92b287",
+      "label": "Güemes, animación de selección (12 cuadros, base con márgenes bebc054e-573c-4ee8-9d5b-1a806c110e8d)",
+      "file": "assets/seleccion/concept/carta_guemes_animacion.png"
     }
   ]
 }

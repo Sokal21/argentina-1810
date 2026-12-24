@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centre, distance, Field, inArc, waves } from '../src/guemes/battle';
+import { centre, distance, Field, inArc, Soldier, waves } from '../src/guemes/battle';
 import { evading, LEFT, QUITE_TIME, quite, RIGHT, travelAt } from '../src/guemes/quite';
 import { chargeHits, ORDER, PASS, PACE } from '../src/guemes/charge';
 import { vadoDeLasVizcachas } from '../src/world/maps/vado';
@@ -10,7 +10,7 @@ describe('Güemes · El vado de las Vizcachas', () => {
     const field = new Field([]);
     for (const [round,ranks] of waves.entries()) {
       field.deploy(round,centre);
-      expect(field.foes.map(f => f.look3d)).toEqual(ranks);
+      expect(field.foes.map(f => f.rank)).toEqual(ranks);
       for (const {mind,look3d} of field.foes) {
         expect(['sableador','fusilero','sargento']).toContain(look3d);
         expect(zoneAt(vadoDeLasVizcachas,mind.x,mind.y)).toBe(zoneAt(vadoDeLasVizcachas,centre.x,centre.y));
@@ -22,6 +22,50 @@ describe('Güemes · El vado de las Vizcachas', () => {
       for (let i=0; i<600; i++) field.step(.05,centre,()=>{});
       expect(first.alive).toBe(false);
       expect(field.foes.some(f => f.mind.alive && distance(f.mind,centre) < 100)).toBe(true);
+    }
+  });
+
+  it('introduces one skirmisher in wave two and two in wave three', () => {
+    const field = new Field([]);
+    expect(waves.map((_,i) => {
+      field.deploy(i,centre);
+      return field.foes.filter(f => f.rank === 'escaramuzador' && f.look3d === 'sableador').length;
+    })).toEqual([0,1,2]);
+  });
+
+  it('reacts to visible winding after a delay and commits to the same sidestep on early release', () => {
+    function approach(hold: number) {
+      const field = new Field([]);
+      const foe = new Soldier('escaramuzador',centre.x+235,centre.y,0);
+      field.foes = [foe];
+      const path = [];
+      for (let i=0;i<40;i++) {
+        field.step(.02,centre,()=>{},i*.02<hold);
+        path.push({ x:foe.mind.x, y:foe.mind.y });
+      }
+      return path;
+    }
+    const normal = approach(0), held = approach(1);
+    expect(held.slice(0,7)).toEqual(normal.slice(0,7));
+    expect(distance(held[32],normal[32])).toBeGreaterThan(30);
+    expect(approach(.5)).toEqual(held);
+  });
+
+  it('lunges, leaves an opening after the first cut and can be sidestepped', () => {
+    for (const dt of [.016,.05]) {
+      for (const evade of [false,true]) {
+        const field = new Field([]);
+        const foe = new Soldier('escaramuzador',centre.x+100,centre.y,0);
+        field.foes = [foe];
+        const player = { ...centre };
+        let cuts = 0;
+        for (let t=0;t<1.42;t+=dt) {
+          if (evade && t>=.26) player.y = centre.y+60;
+          field.step(dt,player,()=>cuts++);
+        }
+        expect(cuts).toBe(evade ? 0 : 1);
+        expect(foe.mind.x).toBeLessThan(centre.x+60);
+      }
     }
   });
 

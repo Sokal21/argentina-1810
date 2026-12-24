@@ -31,6 +31,8 @@ export class Boleo {
   stopped = false;
   private released = false;
 
+  constructor(private readonly onLanding?: (hit: boolean) => void) {}
+
   press(angle: number) {
     if (this.phase !== 'ready') return;
     this.phase = 'spin';
@@ -67,6 +69,7 @@ export class Boleo {
       const hit = intercept(targets, x, z, this.angle, this.distance, end);
       this.distance = hit?.distance ?? end;
       this.stopped = !!hit || end >= BOLEO.range;
+      if (this.stopped) this.onLanding?.(!!hit);
       if (hit) return hit.target;
     }
     if (this.throwing >= BOLEO.recovery && this.stopped) this.phase = 'ready';

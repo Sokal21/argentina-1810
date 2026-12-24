@@ -26,8 +26,10 @@ export interface HudShape {
   wide: number;
   glasses: { x: number; y: number; z: number }[];
   radius: number;
+  /** A non-spherical glass, as [radius, height] from its visible base to its neck. */
+  profile?: [number, number][];
   slots: { xs: number[]; y: number; z: number; size: number };
-  level: { from: number; to: number; y: number; h: number; z: number; number: { x: number; y: number; w: number; h: number } };
+  level?: { from: number; to: number; y: number; h: number; z: number; number: { x: number; y: number; w: number; h: number } };
   stamina: { from: number; to: number; y: number; h: number; z: number };
   /**
    * For one that does not stand out from the map on its own: a dark edge and shadow round its
@@ -61,8 +63,8 @@ export const HUD_SHAPES: Record<'inti' | 'cabral', HudShape> = {
 /**
  * How wide every hero's HUD is: this share of the screen's width, but no wider than a HUD shaped as
  * Inti's (`shaped`, its width over its height) standing this share of the screen's height; and its gap
- * above the bottom, in screen pixels. The same width for both: held to the height instead, Cabral's,
- * the longer, stood a seventh wider than hers.
+ * above the bottom, in screen pixels. Compensate for the camera's side margins so the visible
+ * models have the same width even when their proportions differ.
  */
 const FIT = { wide: 0.42, tall: 0.3, shaped: 2.15 / 1.06, margin: 8 };
 /** What the camera takes in round it, in its own units: a little past its sides, and from just under its foot to just over its top. */
@@ -88,7 +90,7 @@ export interface HudLook {
   /** The level bar's body and top line; the stamina bar's, and its own when spent. */
   level: [number, number];
   breath: { fill: [number, number]; spent: [number, number] };
-  /** The four slots' pictures: the two skills, the greatest power, the flask. */
+  /** Skill pictures, optionally followed by the ultimate and flask. */
   icons: string[];
   /** How fast a glass's level slides to its new value, per second. */
   settle: number;
@@ -112,10 +114,12 @@ export interface HudReading {
 }
 
 const ORB_VERTEX = /* glsl */ `
+  uniform vec2 glassY;
   varying vec3 vPos;
   varying vec3 vNormal;
   void main() {
     vPos = position;
+    vPos.y = position.y * glassY.x + glassY.y;
     vNormal = normalize(normalMatrix * normal);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }`;
@@ -182,6 +186,7 @@ const ORB_FRAGMENT = unlitShader(/* glsl */ `
 
 export class Hud3D {
   readonly group = new THREE.Group();
+  readonly loaded: Promise<void>;
   private readonly renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.OrthographicCamera;
@@ -191,12 +196,12 @@ export class Hud3D {
   private shownAt = 0;
   private size = '';
   private readonly orbs: { material: THREE.ShaderMaterial; light: THREE.PointLight; shown: number }[] = [];
-  private readonly levelBar: THREE.Group;
+  private readonly levelBar?: THREE.Group;
   private readonly breathBar: THREE.Group;
   private readonly breathBody: THREE.MeshBasicMaterial;
   private readonly breathTop: THREE.MeshBasicMaterial;
   private readonly slots: { icon: THREE.MeshBasicMaterial; shade: THREE.Mesh }[] = [];
-  private readonly number: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; shown: number };
+  private readonly number?: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; shown: number };
   private readonly boss = document.createElement('div');
   private readonly bossName = document.createElement('strong');
   private readonly lost = document.createElement('i');
@@ -205,9 +210,9 @@ export class Hud3D {
   private breathShown = 1;
   private time = 0;
 
-  constructor(private readonly look: HudLook, beside: HTMLElement) {
+  constructor(private readonly look: HudLook, anchor: HTMLElement, private readonly inline = false) {
     const canvas = this.renderer.domElement;
-    canvas.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;display:none';
+    if (!inline) canvas.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;display:none';
     if (look.shape.contrast) canvas.style.filter = look.shape.contrast.edge;
     this.boss.className = 'inti-boss';
     this.boss.hidden = true;
@@ -215,7 +220,8 @@ export class Hud3D {
     track.className = 'inti-boss-track';
     track.append(this.lost, this.remaining);
     this.boss.append(this.bossName, track);
-    beside.after(canvas, this.boss);
+    if (inline) anchor.prepend(canvas);
+    else anchor.after(canvas, this.boss);
     this.renderer.setPixelRatio(devicePixelRatio);
     const shape = this.shape = look.shape, half = shape.wide / 2 + FRAME.past;
     this.camera = new THREE.OrthographicCamera(-half, half, FRAME.high, FRAME.low, 0.1, 10);
@@ -230,8 +236,8 @@ export class Hud3D {
       }
       requestAnimationFrame(watch);
     };
-    requestAnimationFrame(watch);
-    void model(shape.url, 1, 'smooth').then(body => {
+    if (!inline) requestAnimationFrame(watch);
+    const frame = model(shape.url, 1, 'smooth').then(body => {
       // Drawn at its own size here: the whole is scaled to the screen.
       body.scale.setScalar(1);
       body.traverse(node => {
@@ -240,18 +246,23 @@ export class Hud3D {
       });
       this.group.add(body);
     });
-    const sphere = new THREE.SphereGeometry(shape.radius, 32, 16);
+    const { profile, radius } = shape;
+    const glassGeometry = profile
+      ? new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 32, -Math.PI / 2, Math.PI)
+      : new THREE.SphereGeometry(radius, 32, 16);
+    // Map only the exposed part of a jug to the shader's full [-radius, radius] range.
+    const glassY = profile ? new THREE.Vector2(2 * radius / profile.at(-1)![1], -radius) : new THREE.Vector2(1, 0);
     look.vessels.forEach((colours, i) => {
       const [deep, body, lit, surface] = colours.map(c => new THREE.Color(c));
       const material = new THREE.ShaderMaterial({
-        uniforms: { time: { value: 0 }, level: { value: 1 }, radius: { value: shape.radius }, deep: { value: deep }, body: { value: body }, lit: { value: lit }, surface: { value: surface } },
+        uniforms: { glassY: { value: glassY }, time: { value: 0 }, level: { value: 1 }, radius: { value: shape.radius }, deep: { value: deep }, body: { value: body }, lit: { value: lit }, surface: { value: surface } },
         vertexShader: ORB_VERTEX, fragmentShader: ORB_FRAGMENT,
       });
-      const glass = new THREE.Mesh(sphere, material);
+      const glass = new THREE.Mesh(glassGeometry, material);
       const at = shape.glasses[i];
       glass.position.set(at.x, at.y, at.z);
       const light = new THREE.PointLight(lit, 0, GLOW.reach, 1);
-      light.position.set(at.x, at.y, at.z + shape.radius * 0.8);
+      light.position.set(at.x, at.y + (profile?.at(-1)?.[1] ?? 0) / 2, at.z + shape.radius * 0.8);
       this.add(glass, light);
       this.orbs.push({ material, light, shown: NaN });
     });
@@ -269,7 +280,6 @@ export class Hud3D {
       this.add(filled);
       return filled;
     };
-    this.levelBar = bar(shape.level, new THREE.MeshBasicMaterial({ color: look.level[0] }), new THREE.MeshBasicMaterial({ color: look.level[1] }));
     this.breathBody = new THREE.MeshBasicMaterial({ color: look.breath.fill[0] });
     this.breathTop = new THREE.MeshBasicMaterial({ color: look.breath.fill[1] });
     this.breathBar = bar(shape.stamina, this.breathBody, this.breathTop);
@@ -278,9 +288,10 @@ export class Hud3D {
     const slots = shape.slots;
     const square = new THREE.PlaneGeometry(slots.size, slots.size);
     const hanging = new THREE.PlaneGeometry(slots.size, 1).translate(0, -0.5, 0);
-    look.icons.forEach((src, i) => {
+    const pictures = look.icons.map((src, i) => new Promise<void>(resolve => {
       const finish = loadingJob();
-      const map = loader.load(src, () => finish(), undefined, () => finish(true));
+      const done = (failed = false) => { finish(failed); resolve(); };
+      const map = loader.load(src, () => done(), undefined, () => done(true));
       map.minFilter = map.magFilter = THREE.NearestFilter;
       map.colorSpace = THREE.SRGBColorSpace;
       const icon = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.5 });
@@ -291,7 +302,10 @@ export class Hud3D {
       shade.scale.y = 0;
       this.add(picture, shade);
       this.slots.push({ icon, shade });
-    });
+    }));
+    this.loaded = Promise.all([frame, ...pictures]).then(() => {});
+    if (!shape.level || shape !== HUD_SHAPES.cabral) return;
+    this.levelBar = bar(shape.level, new THREE.MeshBasicMaterial({ color: look.level[0] }), new THREE.MeshBasicMaterial({ color: look.level[1] }));
     // The level, written in the hollow at the level bar's left end.
     const board = Object.assign(document.createElement('canvas'), { width: 32, height: 16 });
     const texture = new THREE.CanvasTexture(board);
@@ -300,8 +314,7 @@ export class Hud3D {
     const { number } = shape.level;
     const written = new THREE.Mesh(new THREE.PlaneGeometry(number.w, number.h), new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.5 }));
     written.position.set(number.x, number.y, shape.level.z + 0.01);
-    this.levelBar.visible = shape === HUD_SHAPES.cabral;
-    if (this.levelBar.visible) this.add(written);
+    this.add(written);
     this.number = { canvas: board, texture, shown: NaN };
   }
 
@@ -346,14 +359,14 @@ export class Hud3D {
       orb.light.intensity = GLOW.strength * orb.shown * (GLOW.low + (1 - GLOW.low) * breath);
     });
     const { level, stamina, slots } = this.shape;
-    this.levelBar.scale.x = Math.max(1e-4, (level.to - level.from) * Math.min(1, r.growth));
+    if (this.levelBar && level) this.levelBar.scale.x = Math.max(1e-4, (level.to - level.from) * Math.min(1, r.growth));
     // The breath slides to where it is, quickly, and turns red when it is spent.
     this.breathShown += (r.breath - this.breathShown) * Math.min(1, dt * 14);
     this.breathBar.scale.x = Math.max(1e-4, (stamina.to - stamina.from) * Math.max(0, Math.min(1, this.breathShown)));
     const [body, line] = r.winded ? this.look.breath.spent : this.look.breath.fill;
     this.breathBody.color.setHex(body);
     this.breathTop.color.setHex(line);
-    // The two skills: shaded while they cool down; there but dull when unpaid for or busy.
+    // The skills: shaded while they cool down; there but dull when unpaid for or busy.
     r.skills.forEach((skill, i) => {
       const slot = this.slots[i];
       if (!slot) return;
@@ -361,15 +374,15 @@ export class Hud3D {
       slot.icon.color.setScalar(skill.ready || skill.cooldown > 0 ? 1 : 0.35);
     });
     // The greatest power: shaded over what is not yet charged, and pulsing once it is.
-    const power = this.slots[2], charged = Math.max(0, Math.min(1, r.ultimate)), pulse = 0.5 + 0.5 * Math.sin(this.time * 6);
+    const power = this.slots[r.skills.length], charged = Math.max(0, Math.min(1, r.ultimate)), pulse = 0.5 + 0.5 * Math.sin(this.time * 6);
     if (power) {
       power.shade.scale.y = slots.size * (1 - charged);
       if (charged >= 1) power.icon.color.setRGB(1, 0.84 + 0.16 * pulse, 0.67 + 0.33 * pulse);
       else power.icon.color.setScalar(0.7);
     }
     // The flask, dull when nothing is left in it.
-    this.slots[3]?.icon.color.setScalar(r.draughts > 0 ? 1 : 0.3);
-    if (this.levelBar.visible && r.level !== this.number.shown) {
+    this.slots[r.skills.length + 1]?.icon.color.setScalar(r.draughts > 0 ? 1 : 0.3);
+    if (this.number && r.level !== this.number.shown) {
       this.number.shown = r.level;
       const c = this.number.canvas.getContext('2d')!;
       c.clearRect(0, 0, 32, 16);
@@ -392,12 +405,15 @@ export class Hud3D {
     const wide = Math.min(innerWidth * FIT.wide, innerHeight * FIT.tall * FIT.shaped);
     const w = Math.round(wide * across / own), h = Math.round(w * tall / across);
     const canvas = this.renderer.domElement;
-    canvas.style.display = '';
+    if (!this.inline) canvas.style.display = '';
     if (`${w}x${h}` === this.size) return;
     this.size = `${w}x${h}`;
     this.renderer.setSize(w, h, false);
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
+    // The demo's buttons share the canvas's coordinate system.
+    const frame = this.inline ? canvas.parentElement! : canvas;
+    frame.style.width = `${w}px`;
+    frame.style.height = `${h}px`;
+    if (this.inline) return;
     this.boss.style.bottom = `${FIT.margin + h + 4}px`;
     canvas.style.bottom = `${FIT.margin}px`;
   }
