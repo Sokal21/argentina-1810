@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { flat } from './paint';
 import { UPRIGHT } from './space';
 import type { Wind } from './wind';
@@ -31,6 +32,10 @@ class Growth {
   private readonly facing: number[] = [];
   private readonly paint: number[] = [];
   private readonly rough: number[] = [];
+  /** Whether each triangle casts a shadow. */
+  private readonly casts: boolean[] = [];
+  /** What is added next is too small to be missed from the shadow. */
+  fine = false;
   /** How broken up into leaves or threads the light on what is added next is (0: smooth). */
   tufted = 0;
   readonly random: () => number;
@@ -43,6 +48,7 @@ class Growth {
     this.facing.push(n.x, n.y, n.z);
     this.paint.push(c.r, c.g, c.b);
     this.rough.push(this.tufted);
+    if (this.rough.length % 3 === 0) this.casts.push(!this.fine);
   }
 
   /**
@@ -119,7 +125,9 @@ class Growth {
       const k = THREE.MathUtils.clamp(0.42 + p.y * 0.5 + swell * 0.24, 0, 1);
       this.corner(p.multiply(whole).multiplyScalar(1 + swell * 0.13).add(new THREE.Vector3(...middle)), n, under.clone().lerp(top, k * k * (3 - 2 * k)));
     }
+    // One in three of them casts: enough to fray the shadow's edge.
     for (let i = 0; i < many; i++) {
+      this.fine = i % 3 !== 0;
       // Evenly over it, a turn of the golden angle apart.
       const y = 0.95 - 1.75 * (i + 0.5) / many, round = i * 2.39996 + this.between(-0.4, 0.4), level = Math.sqrt(1 - y * y);
       const way = new THREE.Vector3(Math.cos(round) * level, y, Math.sin(round) * level), n = way.clone().divide(whole).normalize();
@@ -131,6 +139,7 @@ class Growth {
       this.corner(p.clone().addScaledVector(n, s * 1.25).addScaledVector(a, s * this.between(-0.9, 0.9)), n, c);
     }
     this.tufted = 0;
+    this.fine = false;
   }
 
   done(): THREE.BufferGeometry {
@@ -139,7 +148,15 @@ class Growth {
     shape.setAttribute('normal', new THREE.Float32BufferAttribute(this.facing, 3));
     shape.setAttribute('color', new THREE.Float32BufferAttribute(this.paint, 3));
     shape.setAttribute('tufted', new THREE.Float32BufferAttribute(this.rough, 1));
-    return shape;
+    // Corners that are alike are reckoned once for all the faces that share them; and what casts the
+    // shadow comes first, so that the shadow is drawn of that part alone (grove.ts).
+    const whole = mergeVertices(shape), index = Array.from(whole.index!.array), order: number[] = [];
+    for (const casting of [true, false]) {
+      this.casts.forEach((casts, i) => { if (casts === casting) order.push(...index.slice(i * 3, i * 3 + 3)); });
+      if (casting) whole.userData.shade = order.length;
+    }
+    whole.setIndex(order);
+    return whole;
   }
 }
 
@@ -162,7 +179,9 @@ function cortadera(): THREE.BufferGeometry {
     g.tufted = 0.8;
     g.ball(tip(long * 0.95), [5.2, long * 1.05, 5.2], '#cfbd90', '#fbf2d6', 0, [along.x, along.y, along.z], 0.72);
     g.tufted = 0.3;
+    g.fine = true;
     for (let j = 0; j < 8; j++) g.blade(tip(2 + j * long * 0.2), j * 2.4 + round, 1.25, 1.05, 9, 2.4, '#d8c799', '#fdf5dd', 1);
+    g.fine = false;
   }
   return g.done();
 }
@@ -176,7 +195,9 @@ function cardo(): THREE.BufferGeometry {
     // The brush opens upward from the head, and frays.
     g.ball([x, y + size * 1.25, z], [size * 0.62, size * 0.8, size * 0.62], '#6f3f8c', '#c98add', 0, [0, 1, 0], -0.75);
     g.tufted = 0;
+    g.fine = true;
     for (let i = 0; i < 11; i++) g.blade([x, y + size * 0.9, z], i * 2.4, 0.9, 0.9, size * 1.7, size * 0.55, '#8a4fa6', '#e0aaf0', 1);
+    g.fine = false;
   };
   g.stem([0, 0, 0], [1, tall * 0.5, 0], 2.6, 2, '#5b6b3e', '#7f8e56');
   g.stem([1, tall * 0.5, 0], [0, tall * 0.8, 1], 2, 1.4, '#7f8e56', '#92a066');
@@ -192,10 +213,12 @@ function cardo(): THREE.BufferGeometry {
   for (let i = 0; i < 17; i++) {
     const low = i < 9, round = i * 2.39996, up = low ? 3 + i * 0.8 : 15 + (i - 9) * 7, long = low ? g.between(28, 36) : lerp(26, 15, (i - 9) / 8);
     g.blade([0, up, 0], round, low ? 0.85 : 1, -0.4, long, 9, '#5c6f3e', '#a6b678', 3);
+    g.fine = true;
     for (const [k, off] of [[0.3, 0.8], [0.3, -0.8], [0.6, 0.7], [0.6, -0.7]]) {
       const d = long * k;
       g.blade([Math.cos(round) * d * 0.85, up + d * 0.5, Math.sin(round) * d * 0.85], round + off, 0.4, 0, long * 0.32, 5, '#71844c', '#bccb8c', 1);
     }
+    g.fine = false;
   }
   return g.done();
 }
@@ -210,10 +233,12 @@ function tuna(): THREE.BufferGeometry {
     g.shaped(smooth, new THREE.Vector3(wide, size, size * 0.26), turn, at(0, 0), '#4a6a3c', left ? '#84a55c' : '#9dbd6c');
     g.tufted = 0;
     if (!left) {
+      g.fine = true;
       if (g.random() < 0.55) for (const a of [-0.3, 0.35]) {
         const p = at(a, 1.07);
         g.shaped(bead, new THREE.Vector3(1.8, 2.7, 1.8), turn, p, '#6e2532', '#b04a48');
       }
+      g.fine = false;
       return;
     }
     const many = left > 1 ? 3 : 2;

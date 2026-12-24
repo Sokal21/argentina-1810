@@ -16,7 +16,12 @@ it('has a shape with body for every plant of the vado but the ombú, which has a
     expect(min.y, kind).toBeGreaterThan(-15);
     expect(max.y, kind).toBeGreaterThan(45);
     expect((max.z - min.z) / (max.x - min.x), kind).toBeGreaterThan(0.55);
-    expect(shape!.getAttribute('position').count / 3, kind).toBeLessThan(MOST[kind] ?? 700);
+    const corners = shape!.index!.count;
+    expect(corners / 3, kind).toBeLessThan(MOST[kind] ?? 700);
+    // Shared between faces, and the shadow made of fewer.
+    expect(shape!.getAttribute('position').count, kind).toBeLessThan(corners * 0.7);
+    expect(shape!.userData.shade, kind).toBeGreaterThan(corners * 0.4);
+    expect(shape!.userData.shade, kind).toBeLessThanOrEqual(corners);
     for (const name of ['position', 'normal', 'color', 'tufted']) {
       expect(Array.from(shape!.getAttribute(name).array).every(Number.isFinite), kind + ' ' + name).toBe(true);
     }

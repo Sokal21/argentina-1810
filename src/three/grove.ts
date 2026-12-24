@@ -25,8 +25,15 @@ export class Grove {
 
   /** Takes in every plant of a kind, as one mesh already filled with them. Until the first sorting all are drawn. */
   add(mesh: THREE.InstancedMesh): void {
-    mesh.geometry.computeBoundingBox();
-    const { min, max } = mesh.geometry.boundingBox!;
+    // The nearest the camera first: what they hide of those behind is never painted. (It never turns.)
+    const from = mesh.instanceMatrix.array.slice(), dyes = mesh.instanceColor!.array.slice();
+    Array.from({ length: mesh.count }, (_, i) => i).sort((a, b) => from[b * 16 + 14] - from[a * 16 + 14]).forEach((was, i) => {
+      mesh.instanceMatrix.array.set(from.subarray(was * 16, was * 16 + 16), i * 16);
+      mesh.instanceColor!.array.set(dyes.subarray(was * 3, was * 3 + 3), i * 3);
+    });
+    const { geometry } = mesh, whole = geometry.index?.count ?? Infinity, shade: number = geometry.userData.shade ?? whole;
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox!;
     const stand: Stand = {
       mesh, places: mesh.instanceMatrix.array.slice() as Float32Array, tints: mesh.instanceColor!.array.slice() as Float32Array,
       wide: Math.hypot(Math.max(-min.x, max.x), Math.max(-min.z, max.z)), tall: max.y, all: mesh.count, seen: mesh.count,
@@ -36,8 +43,8 @@ export class Grove {
     mesh.matrixAutoUpdate = false;
     mesh.intersectsFrustum = () => stand.all > 0;
     mesh.onBeforeRender = () => { mesh.count = stand.seen; };
-    mesh.onBeforeShadow = () => { mesh.count = stand.all; };
-    mesh.onAfterRender = mesh.onAfterShadow = () => { mesh.count = stand.all; };
+    mesh.onBeforeShadow = () => { mesh.count = stand.all; geometry.setDrawRange(0, shade); };
+    mesh.onAfterRender = mesh.onAfterShadow = () => { mesh.count = stand.all; geometry.setDrawRange(0, whole); };
     this.stands.push(stand);
   }
 
