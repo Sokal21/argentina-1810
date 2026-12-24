@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { flat } from './paint';
 import { UPRIGHT } from './space';
 import type { Wind } from './wind';
@@ -32,23 +32,33 @@ class Growth {
   private readonly facing: number[] = [];
   private readonly paint: number[] = [];
   private readonly rough: number[] = [];
-  /** Whether each triangle casts a shadow. */
-  private readonly casts: boolean[] = [];
-  /** What is added next is too small to be missed from the shadow. */
+  /** What is added next is too small to be missed: left out of the light shape. */
   fine = false;
   /** How broken up into leaves or threads the light on what is added next is (0: smooth). */
   tufted = 0;
   readonly random: () => number;
-  constructor(seed: number) { this.random = run(seed); }
+  /** `light`: the same plant of about a third of the triangles, for its shadow and for slow phones. */
+  constructor(seed: number, private readonly light: boolean) { this.random = run(seed); }
+
+  /** The round thing others are made from: as many faces as asked, or few but with a round outline. */
+  private round(detail: number): THREE.BufferAttribute | THREE.InterleavedBufferAttribute {
+    const shape = this.light && detail ? new THREE.SphereGeometry(1.05, 7, 3).toNonIndexed() : new THREE.IcosahedronGeometry(1, detail);
+    return shape.getAttribute('position');
+  }
 
   between(low: number, high: number): number { return lerp(low, high, this.random()); }
+
+  /** A face of a leaf, seen from either side; what is closed (a ball, a stem) is painted from outside alone. */
+  private face(p: THREE.Vector3, q: THREE.Vector3, s: THREE.Vector3, n: THREE.Vector3, a: THREE.Color, b: THREE.Color, c: THREE.Color): void {
+    this.corner(p, n, a); this.corner(q, n, b); this.corner(s, n, c);
+    this.corner(p, n, a); this.corner(s, n, c); this.corner(q, n, b);
+  }
 
   private corner(p: THREE.Vector3, n: THREE.Vector3, c: THREE.Color): void {
     this.at.push(p.x, p.y, p.z);
     this.facing.push(n.x, n.y, n.z);
     this.paint.push(c.r, c.g, c.b);
     this.rough.push(this.tufted);
-    if (this.rough.length % 3 === 0) this.casts.push(!this.fine);
   }
 
   /**
@@ -61,6 +71,10 @@ class Growth {
     side.applyAxisAngle(out, this.between(-0.5, 0.5));
     const n = out.clone().multiplyScalar(0.62).addScaledVector(UP, 0.7).addScaledVector(side, this.between(-0.3, 0.3)).normalize();
     const foot = new THREE.Color(low), tip = new THREE.Color(high), shade = this.between(0.86, 1.14);
+    if (this.light) {
+      if (this.fine) return;
+      rows = Math.min(rows, 2);
+    }
     const p = new THREE.Vector3(...from);
     let left = p.clone().addScaledVector(side, -wide * 0.3), right = p.clone().addScaledVector(side, wide * 0.3), was = foot.clone().multiplyScalar(shade);
     for (let i = 1; i <= rows; i++) {
@@ -68,19 +82,20 @@ class Growth {
       p.addScaledVector(out, Math.cos(up) * long / rows).addScaledVector(UP, Math.sin(up) * long / rows);
       const now = foot.clone().lerp(tip, t).multiplyScalar(shade);
       if (i === rows) {
-        this.corner(left, n, was); this.corner(right, n, was); this.corner(p, n, now);
+        this.face(left, right, p, n, was, was, now);
         break;
       }
       const half = wide * 0.5 * Math.sin(Math.PI * (0.25 + 0.75 * t));
       const l = p.clone().addScaledVector(side, -half), r = p.clone().addScaledVector(side, half);
-      this.corner(left, n, was); this.corner(right, n, was); this.corner(r, n, now);
-      this.corner(left, n, was); this.corner(r, n, now); this.corner(l, n, now);
+      this.face(left, right, r, n, was, was, now);
+      this.face(left, r, l, n, was, now, now);
       left = l; right = r; was = now;
     }
   }
 
   /** A stem or a branch from one spot to another, as thick as said at each end. */
   stem(a: Spot, b: Spot, thick: number, thin: number, low: string, high = low, sides = 5): void {
+    if (this.light) sides = 3;
     const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), way = to.clone().sub(from).normalize();
     const u = new THREE.Vector3(1, 0, 0).cross(way).normalize(), v = way.clone().cross(u);
     const foot = new THREE.Color(low), top = new THREE.Color(high);
@@ -96,7 +111,7 @@ class Growth {
 
   /** Something round, stretched, its top toward `along` and drawn out there to a point by `taper` (0: not at all); coloured from its foot to its top. */
   ball(middle: Spot, size: Spot, low: string, high: string, detail = 1, along: Spot = [0, 1, 0], taper = 0): void {
-    const shape = new THREE.IcosahedronGeometry(1, detail), at = shape.getAttribute('position');
+    const at = this.round(detail);
     const turned = new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(...along).normalize());
     this.shaped(at, new THREE.Vector3(...size), turned, new THREE.Vector3(...middle), low, high, taper);
   }
@@ -118,28 +133,26 @@ class Growth {
     this.tufted = 1.7;
     const under = new THREE.Color(low), top = new THREE.Color(high), whole = new THREE.Vector3(...size);
     // Lumpy: hollows, which are darker, and bosses, each corner moved alike in every face it is part of.
-    const lump = new THREE.IcosahedronGeometry(1, 1).getAttribute('position'), off = this.random() * 9;
+    const lump = this.round(1), off = this.random() * 9;
     for (let i = 0; i < lump.count; i++) {
       const p = new THREE.Vector3().fromBufferAttribute(lump, i), n = p.clone().divide(whole).normalize();
       const swell = Math.sin(p.x * 4.1 + off) * Math.sin(p.y * 4.7 + off * 2) + Math.sin(p.z * 4.4 - off) * 0.6;
       const k = THREE.MathUtils.clamp(0.42 + p.y * 0.5 + swell * 0.24, 0, 1);
       this.corner(p.multiply(whole).multiplyScalar(1 + swell * 0.13).add(new THREE.Vector3(...middle)), n, under.clone().lerp(top, k * k * (3 - 2 * k)));
     }
-    // One in three of them casts: enough to fray the shadow's edge.
     for (let i = 0; i < many; i++) {
-      this.fine = i % 3 !== 0;
       // Evenly over it, a turn of the golden angle apart.
       const y = 0.95 - 1.75 * (i + 0.5) / many, round = i * 2.39996 + this.between(-0.4, 0.4), level = Math.sqrt(1 - y * y);
       const way = new THREE.Vector3(Math.cos(round) * level, y, Math.sin(round) * level), n = way.clone().divide(whole).normalize();
       const p = way.multiply(whole).add(new THREE.Vector3(...middle));
       const a = new THREE.Vector3(this.between(-1, 1), this.between(-1, 1), this.between(-1, 1)).cross(n).normalize();
-      const s = leaf * this.between(0.8, 1.4), c = under.clone().lerp(top, THREE.MathUtils.clamp(y * 0.5 + 0.5 + this.between(-0.1, 0.25), 0, 1));
-      this.corner(p.clone().addScaledVector(a, -s * 0.7), n, c);
-      this.corner(p.clone().addScaledVector(a, s * 0.7), n, c);
-      this.corner(p.clone().addScaledVector(n, s * 1.25).addScaledVector(a, s * this.between(-0.9, 0.9)), n, c);
+      const s = leaf * this.between(0.8, 1.4) * (this.light ? 1.35 : 1), c = under.clone().lerp(top, THREE.MathUtils.clamp(y * 0.5 + 0.5 + this.between(-0.1, 0.25), 0, 1));
+      const lean = this.between(-0.9, 0.9);
+      // Of the light one, a leaf in three, larger: enough to fray its edge.
+      if (this.light && i % 3) continue;
+      this.face(p.clone().addScaledVector(a, -s * 0.7), p.clone().addScaledVector(a, s * 0.7), p.clone().addScaledVector(n, s * 1.25).addScaledVector(a, s * lean), n, c, c, c);
     }
     this.tufted = 0;
-    this.fine = false;
   }
 
   done(): THREE.BufferGeometry {
@@ -148,21 +161,15 @@ class Growth {
     shape.setAttribute('normal', new THREE.Float32BufferAttribute(this.facing, 3));
     shape.setAttribute('color', new THREE.Float32BufferAttribute(this.paint, 3));
     shape.setAttribute('tufted', new THREE.Float32BufferAttribute(this.rough, 1));
-    // Corners that are alike are reckoned once for all the faces that share them; and what casts the
-    // shadow comes first, so that the shadow is drawn of that part alone (grove.ts).
-    const whole = mergeVertices(shape), index = Array.from(whole.index!.array), order: number[] = [];
-    for (const casting of [true, false]) {
-      this.casts.forEach((casts, i) => { if (casts === casting) order.push(...index.slice(i * 3, i * 3 + 3)); });
-      if (casting) whole.userData.shade = order.length;
-    }
-    whole.setIndex(order);
-    return whole;
+    return shape;
   }
 }
 
+const TURN = Math.PI * 2;
+
 /** Pampas grass: a fountain of long blades and its feathery plumes standing out of it. */
-function cortadera(): THREE.BufferGeometry {
-  const g = new Growth(11);
+function cortadera(light: boolean): THREE.BufferGeometry {
+  const g = new Growth(11, light);
   g.tufted = 0.9;
   g.ball([0, 13, 0], [21, 21, 21], '#4a4a26', '#a3985a', 1);
   g.tufted = 0.35;
@@ -187,8 +194,8 @@ function cortadera(): THREE.BufferGeometry {
 }
 
 /** Thistle: a stem that forks, jagged leaves up it, a purple brush out of each head. */
-function cardo(): THREE.BufferGeometry {
-  const g = new Growth(23), tall = 108 * UPRIGHT;
+function cardo(light: boolean): THREE.BufferGeometry {
+  const g = new Growth(23, light), tall = 108 * UPRIGHT;
   const head = (x: number, y: number, z: number, size: number) => {
     g.tufted = 0.8;
     g.ball([x, y, z], [size, size, size], '#566238', '#a0aa72', 1);
@@ -223,9 +230,16 @@ function cardo(): THREE.BufferGeometry {
   return g.done();
 }
 
+/** A pad of few faces, round seen from the front: ten to a side, from its rim to its middle. */
+function lens(): THREE.BufferAttribute {
+  const at: number[] = [], rim = (i: number) => [Math.sin(i / 10 * TURN) * 1.03, Math.cos(i / 10 * TURN) * 1.03, 0];
+  for (const face of [1, -1]) for (let i = 0; i < 10; i++) at.push(0, 0, face, ...rim(face > 0 ? i + 1 : i), ...rim(face > 0 ? i : i + 1));
+  return new THREE.Float32BufferAttribute(at, 3);
+}
+
 /** Prickly pear: pads growing out of the edges of pads, a few fruit along the topmost. */
-function tuna(): THREE.BufferGeometry {
-  const g = new Growth(37), smooth = new THREE.IcosahedronGeometry(1, 1).getAttribute('position'), bead = new THREE.OctahedronGeometry(1).getAttribute('position');
+function tuna(light: boolean): THREE.BufferGeometry {
+  const g = new Growth(37, light), smooth = light ? lens() : new THREE.IcosahedronGeometry(1, 1).getAttribute('position'), bead = new THREE.OctahedronGeometry(1).getAttribute('position');
   const pad = (x: number, y: number, z: number, size: number, lean: number, round: number, left: number) => {
     const wide = size * 0.72, turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, round, lean, 'YXZ'));
     const at = (a: number, d: number) => new THREE.Vector3(Math.sin(a) * wide * d, size + Math.cos(a) * size * d, 0).applyQuaternion(turn).add(new THREE.Vector3(x, y, z));
@@ -233,12 +247,10 @@ function tuna(): THREE.BufferGeometry {
     g.shaped(smooth, new THREE.Vector3(wide, size, size * 0.26), turn, at(0, 0), '#4a6a3c', left ? '#84a55c' : '#9dbd6c');
     g.tufted = 0;
     if (!left) {
-      g.fine = true;
-      if (g.random() < 0.55) for (const a of [-0.3, 0.35]) {
+      if (g.random() < 0.55 && !light) for (const a of [-0.3, 0.35]) {
         const p = at(a, 1.07);
         g.shaped(bead, new THREE.Vector3(1.8, 2.7, 1.8), turn, p, '#6e2532', '#b04a48');
       }
-      g.fine = false;
       return;
     }
     const many = left > 1 ? 3 : 2;
@@ -256,8 +268,8 @@ function tuna(): THREE.BufferGeometry {
 }
 
 /** Maize: a stand of stalks, their long leaves arching over, a cob or two and the tassel. */
-function maiz(): THREE.BufferGeometry {
-  const g = new Growth(41);
+function maiz(light: boolean): THREE.BufferGeometry {
+  const g = new Growth(41, light);
   for (let i = 0; i < 5; i++) {
     const round = i * 2.5, out = i ? g.between(17, 28) : 0, x = Math.cos(round) * out, z = Math.sin(round) * out;
     const tall = 104 * UPRIGHT * g.between(0.8, 1), lx = x + g.between(-4, 4), lz = z + g.between(-4, 4);
@@ -275,8 +287,8 @@ function maiz(): THREE.BufferGeometry {
 }
 
 /** Tala: a crooked trunk that forks, and a wide low crown of clumps of small leaves. */
-function tala(): THREE.BufferGeometry {
-  const g = new Growth(53), tall = 112 * UPRIGHT, dark = '#3a3028', bark = '#7a6752';
+function tala(light: boolean): THREE.BufferGeometry {
+  const g = new Growth(53, light), tall = 112 * UPRIGHT, dark = '#3a3028', bark = '#7a6752';
   const bend: Spot = [7, tall * 0.2, -2], fork: Spot = [-2, tall * 0.4, 2];
   g.tufted = 0.45;
   g.stem([0, -2, 0], bend, 7, 5.2, dark, bark, 8);
@@ -303,8 +315,8 @@ function tala(): THREE.BufferGeometry {
 }
 
 /** Cattail: stiff reeds in a tuft and the brown heads among them. */
-function junco(): THREE.BufferGeometry {
-  const g = new Growth(67), tall = 80 * UPRIGHT;
+function junco(light: boolean): THREE.BufferGeometry {
+  const g = new Growth(67, light), tall = 80 * UPRIGHT;
   for (let i = 0; i < 30; i++) {
     const round = i * 2.39996, out = 1.5 + Math.sqrt(i) * 2, k = i / 30;
     g.blade([Math.cos(round) * out, -1, Math.sin(round) * out], round, 1.5, lerp(1.3, 0.2, k * g.between(0.5, 1)), tall * g.between(0.6, 0.92), 3.8, '#4d6034', i % 4 ? '#9db062' : '#c0b46c', 3);
@@ -318,11 +330,21 @@ function junco(): THREE.BufferGeometry {
   return g.done();
 }
 
-const SHAPES: Record<string, () => THREE.BufferGeometry> = { cortadera, cardo, tuna, maiz, tala, junco };
+const SHAPES: Record<string, (light: boolean) => THREE.BufferGeometry> = { cortadera, cardo, tuna, maiz, tala, junco };
 
-/** A plant of this kind at size 1, standing on its foot; none if the kind has no shape here. */
+/**
+ * A plant of this kind at size 1, standing on its foot; none if the kind has no shape here. It holds
+ * two of it, one after the other: the whole one, its first `userData.whole` corners, and the light one,
+ * the rest; one of them is drawn at a time (grove.ts).
+ */
 export function plantShape(kind: string): THREE.BufferGeometry | undefined {
-  return SHAPES[kind]?.();
+  const grow = SHAPES[kind];
+  if (!grow) return undefined;
+  const whole = grow(false), light = grow(true);
+  // Corners that are alike are reckoned once for all the faces that share them.
+  const both = mergeVertices(mergeGeometries([whole, light])!);
+  both.userData.whole = whole.getAttribute('position').count;
+  return both;
 }
 
 /** How far toward the sun a leaf looks for shadows, in world units: past the leaves next to it. */
@@ -333,7 +355,8 @@ const TUFT = { turn: 1.15, tone: 0.3, size: 2.1 };
 /** What plants are painted with: every leaf lit from either side as the clump it is part of, and moved by the wind. */
 export function plantMaterial(wind: Wind): THREE.MeshToonMaterial {
   const material = flat();
-  material.side = THREE.DoubleSide;
+  // Leaves have a face to either side (Growth.face); what is closed is not painted within.
+  material.shadowSide = THREE.FrontSide;
   material.customProgramCacheKey = () => 'plant';
   material.onBeforeCompile = shader => {
     shader.vertexShader = 'uniform vec2 sunFlat;\nuniform float sunRise;\nattribute float tufted;\nvarying float vTufted;\nvarying vec3 vGrown;\n' + shader.vertexShader
@@ -341,7 +364,14 @@ export function plantMaterial(wind: Wind): THREE.MeshToonMaterial {
       .replace('#include <shadowmap_vertex>', `worldPosition.xyz += vec3(sunFlat.x, sunRise, sunFlat.y) * ${CLEAR.toFixed(1)};\n#include <shadowmap_vertex>`);
     shader.fragmentShader = `varying float vTufted;
 varying vec3 vGrown;
-vec3 leafAt(vec3 p) { return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5453); }
+// One turn of whole numbers for all three: every pixel of every plant asks for it.
+vec3 leafAt(vec3 p) {
+  uvec3 c = uvec3(ivec3(p) + 512);
+  uint h = c.x * 73856093u ^ c.y * 19349663u ^ c.z * 83492791u;
+  h = (h ^ (h >> 13u)) * 1274126177u;
+  h ^= h >> 16u;
+  return vec3(h & 1023u, (h >> 10u) & 1023u, (h >> 20u) & 1023u) / 1023.0;
+}
 ` + shader.fragmentShader
       // Leaves too small to model, told apart by where on the plant they are, so they go with it.
       .replace('#include <color_fragment>', `#include <color_fragment>

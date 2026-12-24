@@ -47,7 +47,10 @@ Keep these values unless the user asks otherwise. Code: `src/three/view.ts`, `pa
   each vertex lit as the round thing it is part of, and leaves too small to model told apart in the
   shader. Never flat-shaded cones and balls ("muy poligonales") nor drawings on cards ("tremendamente
   planas": the user wants them 3D, 24/12/2026). One mesh a kind, its copies sorted by what is seen
-  and what casts a shadow into view (`grove.ts`). The ombú is a model.
+  and what casts a shadow into view (`grove.ts`), and holding a light shape too, which makes every
+  shadow and, from the first step of `ECONOMIES` down, the picture. On a slow GPU they cost by the
+  pixels painted, not the triangles: closed shapes are one-sided, only leaves have two faces. The ombú
+  is a model.
 - **Fences**: `palisade` and `walls` posts, instanced.
 - **Buildings**: a box `wide × tall·UPRIGHT × deep` back from the front foot on its plot, a
   gabled roof, a door; footprint as `raiseBuildings`.

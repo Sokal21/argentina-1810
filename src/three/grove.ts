@@ -21,6 +21,9 @@ export class Grove {
   private readonly sun = new THREE.Vector3();
   private readonly lit = new THREE.Vector3();
 
+  /** Whether the light shapes are drawn instead of the whole ones. */
+  light = false;
+
   constructor(private readonly wind: Wind) {}
 
   /** Takes in every plant of a kind, as one mesh already filled with them. Until the first sorting all are drawn. */
@@ -31,7 +34,9 @@ export class Grove {
       mesh.instanceMatrix.array.set(from.subarray(was * 16, was * 16 + 16), i * 16);
       mesh.instanceColor!.array.set(dyes.subarray(was * 3, was * 3 + 3), i * 3);
     });
-    const { geometry } = mesh, whole = geometry.index?.count ?? Infinity, shade: number = geometry.userData.shade ?? whole;
+    // Its two shapes (plantShapes.ts): the light one makes every shadow, and on a slow phone the picture too.
+    const { geometry } = mesh, corners = geometry.index?.count ?? Infinity, whole: number = geometry.userData.whole ?? corners;
+    const light = () => { if (whole < corners) geometry.setDrawRange(whole, corners - whole); };
     geometry.computeBoundingBox();
     const { min, max } = geometry.boundingBox!;
     const stand: Stand = {
@@ -42,9 +47,13 @@ export class Grove {
     mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
     mesh.matrixAutoUpdate = false;
     mesh.intersectsFrustum = () => stand.all > 0;
-    mesh.onBeforeRender = () => { mesh.count = stand.seen; };
-    mesh.onBeforeShadow = () => { mesh.count = stand.all; geometry.setDrawRange(0, shade); };
+    mesh.onBeforeRender = () => {
+      mesh.count = stand.seen;
+      if (this.light) light();
+    };
+    mesh.onBeforeShadow = () => { mesh.count = stand.all; light(); };
     mesh.onAfterRender = mesh.onAfterShadow = () => { mesh.count = stand.all; geometry.setDrawRange(0, whole); };
+    geometry.setDrawRange(0, whole);
     this.stands.push(stand);
   }
 

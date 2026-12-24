@@ -26,15 +26,15 @@ const SHADOW_MAP = 2048;
 /**
  * What a phone that cannot keep up is asked less of, a step at a time (main.ts steps up when the
  * game runs under 45 frames a second for a while): first the sun's shadow map at a quarter of its
- * texels, then no glow, then no shadows at all. Of the picture's costs these are the ones that
+ * texels and the open country's plants of a third of their triangles (grove.ts), then no glow, then no shadows at all. Of the picture's costs these are the ones that
  * can be given up without changing how it is drawn: the shadow pass is near half the triangles
  * of a frame, and its map 4 million texels; the glow a dozen small passes.
  */
-export const ECONOMIES: { shadowMap: number; bloom: boolean; shadows: boolean }[] = [
-  { shadowMap: SHADOW_MAP, bloom: true, shadows: true },
-  { shadowMap: SHADOW_MAP / 2, bloom: true, shadows: true },
-  { shadowMap: SHADOW_MAP / 2, bloom: false, shadows: true },
-  { shadowMap: SHADOW_MAP / 2, bloom: false, shadows: false },
+export const ECONOMIES: { shadowMap: number; bloom: boolean; shadows: boolean; lightPlants: boolean }[] = [
+  { shadowMap: SHADOW_MAP, bloom: true, shadows: true, lightPlants: false },
+  { shadowMap: SHADOW_MAP / 2, bloom: true, shadows: true, lightPlants: true },
+  { shadowMap: SHADOW_MAP / 2, bloom: false, shadows: true, lightPlants: true },
+  { shadowMap: SHADOW_MAP / 2, bloom: false, shadows: false, lightPlants: true },
 ];
 /**
  * The sun's shadows are worked out only where they can be seen: over the ground in view and whatever
@@ -399,7 +399,10 @@ export class View {
     const unit = this.look.far, at = new THREE.Vector2(this.camera.position.dot(this.right) / unit, this.camera.position.dot(this.up) / unit);
     finish(this.finisher, this.look, this.cols, this.rows, performance.now() / 1000, at, 1, this.fury);
     this.wind?.apply(this.look, performance.now() / 1000);
-    this.wind?.grove.sort(this.camera);
+    if (this.wind) {
+      this.wind.grove.light = ECONOMIES[View.economy].lightPlants;
+      this.wind.grove.sort(this.camera);
+    }
     this.soil?.apply(this.look);
     if (this.lamps) {
       this.camera.updateMatrixWorld();
