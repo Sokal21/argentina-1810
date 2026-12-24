@@ -10,7 +10,8 @@ import { chance } from '../world/chance';
 import { FEET, FOOT, GROWN } from '../world/country';
 import { palisade, walls } from '../world/fences';
 import type { Footprint } from '../world/footprint';
-import { plantCountry } from '../world/plants';
+import { plantCountry, type Plant } from '../world/plants';
+import { drawnTall, PlantCards } from './plantCards';
 import { SHALLOW, WET, waterLevels } from '../world/water';
 import { extent, letterAt, middle, PLOT_H, PLOT_W, type WorldMap } from '../world/zones';
 import { flat, joined, part, placed } from './paint';
@@ -24,7 +25,7 @@ import { waterSurface, CELL, clouds, heightPicture, shapeTerrain, swell, WATER_L
 
 // A map of open country stood up in 3D from the same code that lays out the 2D one: the
 // ground patched in its colours and shaped into its relief (terrain.ts), the water standing in
-// its hollows, the plants where plantCountry puts them, the fences and the buildings. For now each
+// its hollows, the plants where plantCountry puts them (plantCards.ts), the fences and the buildings. For now each
 // thing is a few flat-coloured shapes, in place of its model.
 
 /**
@@ -298,64 +299,6 @@ float noise2(vec2 p) {
   return mesh;
 }
 
-/** Each plant as a few shapes, standing on its foot, as tall and wide as its drawing at size 1. */
-function plantShape(kind: string): THREE.BufferGeometry | undefined {
-  // What the drawings measure, in their own pixels.
-  const tall = (h: number) => h * UPRIGHT;
-  switch (kind) {
-    case 'cortadera': {
-      const h = tall(88), pieces = [part(placed(new THREE.ConeGeometry(30, h * 0.6, 6), [0, h * 0.3, 0]), '#8b8448')];
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2;
-        pieces.push(part(placed(new THREE.ConeGeometry(4, h * 0.5, 4), [Math.cos(a) * 10, h * 0.72, Math.sin(a) * 10], [Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35]), '#e3d8ad'));
-      }
-      return joined(pieces);
-    }
-    case 'cardo': {
-      const h = tall(108);
-      return joined([
-        part(placed(new THREE.CylinderGeometry(2, 3, h * 0.8, 4), [0, h * 0.4, 0]), '#6f7a52'),
-        part(placed(new THREE.IcosahedronGeometry(20), [0, h * 0.3, 0], [0, 0, 0], [1, 0.7, 1]), '#7c8a5c'),
-        part(placed(new THREE.IcosahedronGeometry(9), [0, h * 0.85, 0]), '#8a5a92'),
-      ]);
-    }
-    case 'tuna': {
-      const pieces: THREE.BufferGeometry[] = [];
-      for (let i = 0; i < 5; i++) {
-        const a = i * 1.7;
-        pieces.push(part(placed(new THREE.SphereGeometry(16, 6, 4), [Math.cos(a) * 14 * (i ? 1 : 0), 16 + (i % 3) * 18, Math.sin(a) * 10 * (i ? 1 : 0)], [0, a, 0.3 * (i % 2 ? 1 : -1)], [1, 1.2, 0.35]), '#5d7b3b'));
-      }
-      return joined(pieces);
-    }
-    case 'maiz': {
-      const h = tall(104), pieces: THREE.BufferGeometry[] = [];
-      for (let i = 0; i < 4; i++) {
-        const x = (i % 2 ? 1 : -1) * 14, z = (i < 2 ? 1 : -1) * 10;
-        pieces.push(part(placed(new THREE.CylinderGeometry(2, 3, h, 4), [x, h / 2, z]), '#8a9a42'));
-        pieces.push(part(placed(new THREE.ConeGeometry(10, h * 0.5, 4), [x, h * 0.45, z]), '#7a8c38'));
-        pieces.push(part(placed(new THREE.ConeGeometry(3, 14, 4), [x, h + 6, z]), '#d8c06a'));
-      }
-      return joined(pieces);
-    }
-    case 'tala': {
-      const h = tall(112);
-      return joined([
-        part(placed(new THREE.CylinderGeometry(4, 6, h * 0.55, 5), [0, h * 0.27, 0]), '#5e4a38'),
-        part(placed(new THREE.IcosahedronGeometry(60), [0, h * 0.68, 0], [0, 0, 0], [1, 0.5, 0.8]), '#56633a'),
-      ]);
-    }
-    case 'junco': {
-      const h = tall(80), pieces: THREE.BufferGeometry[] = [];
-      for (let i = 0; i < 6; i++) {
-        const a = i * 2.1, r = 4 + (i % 3) * 5, k = 0.75 + (i % 3) * 0.12;
-        pieces.push(part(placed(new THREE.ConeGeometry(2.5, h * k, 4), [Math.cos(a) * r, h * k / 2, Math.sin(a) * r], [Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12]), i % 2 ? '#4f6a3a' : '#5d7842'));
-      }
-      return joined(pieces);
-    }
-  }
-  return undefined;
-}
-
 /**
  * Things of one kind sorted into patches of the map, each patch to be drawn as one: drawn as one
  * over the whole map, none was ever out of view, and all of them were drawn three times a frame.
@@ -388,8 +331,6 @@ const MODELLED: Record<string, { url: string; drawn: number; trunk: number }> = 
 
 /** The plants that hide whoever is behind them, so that they are shown in red through them. */
 const TREES = new Set(['tala', 'ombu', 'ombu_chico']);
-/** How tall each plant's shapes stand at size 1, in the drawings' pixels (plantShape); a modelled one is as tall as MODELLED says. */
-const SHAPE_TALL: Record<string, number> = { cortadera: 88, cardo: 108, tuna: 72, maiz: 110, tala: 112, junco: 80 };
 
 function plantPlants(map: WorldMap, soil: Soil, wind: Wind): { meshes: THREE.Object3D[]; taken: Footprint[]; tallest: number } {
   const byKind = new Map<string, ReturnType<typeof plantCountry>>();
@@ -405,7 +346,7 @@ function plantPlants(map: WorldMap, soil: Soil, wind: Wind): { meshes: THREE.Obj
     if (batch) batch.push({ ...plant, size });
     else byKind.set(plant.kind, [{ ...plant, size }]);
     const modelled = MODELLED[plant.kind];
-    tallest = Math.max(tallest, (modelled?.drawn ?? SHAPE_TALL[plant.kind] ?? 0) * UPRIGHT * size);
+    tallest = Math.max(tallest, (modelled?.drawn ?? drawnTall(plant.kind)) * UPRIGHT * size);
     if (plant.inTheWay && modelled) {
       // A model stands round its middle, which the 2D drawing's foot (behind it, and narrower) did
       // not: walked round its trunk.
@@ -417,35 +358,23 @@ function plantPlants(map: WorldMap, soil: Soil, wind: Wind): { meshes: THREE.Obj
       taken.push({ x: plant.x, y: plant.y - hh, hw: foot.hw * size, hh });
     }
   }
-  const material = flat();
-  wind.sway(material);
   const meshes: THREE.Object3D[] = [];
   const crowns = [...byKind].filter(([kind]) => TREES.has(kind)).flatMap(([, trees]) => trees);
   if (crowns.length) meshes.push(wind.leaves(crowns));
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tint = new THREE.Color();
+  const carded: Plant[] = [];
   for (const [kind, all] of byKind) {
     const modelled = MODELLED[kind];
-    if (modelled) {
-      meshes.push(...inPatches(all).map(plants => plantModels(kind, modelled, plants, wind)));
-      continue;
-    }
-    const shape = plantShape(kind);
-    if (!shape) continue;
-    for (const plants of inPatches(all)) {
-      const mesh = new THREE.InstancedMesh(shape, material, plants.length);
-      plants.forEach((plant, i) => {
-        q.setFromAxisAngle(new THREE.Object3D().up, plant.which * Math.PI * 2);
-        m.compose(ground(plant.x, plant.y), q, new THREE.Vector3(plant.size, plant.size, plant.size));
-        mesh.setMatrixAt(i, m);
-        // No two quite the same colour.
-        const k = 0.88 + chance(plant.x, plant.y, 3) * 0.24;
-        mesh.setColorAt(i, tint.setRGB(k, k, k));
-      });
+    if (modelled) meshes.push(...inPatches(all).map(plants => plantModels(kind, modelled, plants, wind)));
+    else if (PlantCards.has(kind)) carded.push(...all);
+  }
+  if (!carded.length) return { meshes, taken, tallest };
+  const cards = new PlantCards(wind);
+  // Only trees hide anyone (shown in red through them); grass and low plants do not.
+  for (const hides of [true, false]) {
+    for (const plants of inPatches(carded.filter(plant => TREES.has(plant.kind) === hides))) {
+      const mesh = cards.patch(plants);
       boundPatch(mesh, 42);
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.customDepthMaterial = wind.depth;
-      // Only trees hide anyone (shown in red through them); grass and low plants do not.
-      if (!TREES.has(kind)) mesh.renderOrder = UNHIDING;
+      if (!hides) mesh.renderOrder = UNHIDING;
       meshes.push(mesh);
     }
   }

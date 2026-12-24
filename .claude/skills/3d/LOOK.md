@@ -41,8 +41,11 @@ Keep these values unless the user asks otherwise. Code: `src/three/view.ts`, `pa
 ## Standing a map up (`src/three/world.ts`)
 - **Ground**: one plane, a canvas texture of 8×8 patches per plot in the map's own `ground`
   colours, nearest filtered. Ground nobody crosses is 0.72 darker; water from `waterLevels`.
-- **Plants**: exactly where `plantCountry` puts them, one `InstancedMesh` per kind, sized by
-  `GROWN`, each instance slightly lighter or darker. Footprints reckoned as `country.ts` does.
+- **Plants**: exactly where `plantCountry` puts them, sized by `GROWN`, each instance slightly
+  lighter or darker. Footprints reckoned as `country.ts` does. Each is its own drawing on a card
+  facing the camera, which never turns (`plantCards.ts`; made of cones and balls they looked cut
+  out of paper): one sheet, one draw a patch, lit as something round, its shadow cast by the same
+  card turned to the sun. The sheet and its dyes: `tools/build_plant_atlas.py`. The ombú is a model.
 - **Fences**: `palisade` and `walls` posts, instanced.
 - **Buildings**: a box `wide × tall·UPRIGHT × deep` back from the front foot on its plot, a
   gabled roof, a door; footprint as `raiseBuildings`.

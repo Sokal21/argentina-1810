@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Look } from './look';
+import { LOOK, sunWay, type Look } from './look';
 import { ISO_Y } from '../machi/data';
 import { ground } from './space';
 import { chance } from '../world/chance';
@@ -85,6 +85,8 @@ export class Wind {
     ...(contactBounds && { nearbyBounds: new THREE.Uniform(new THREE.Vector4()) }),
     nearbyXZ: new THREE.Uniform(Array.from({ length: NEARBY }, () => new THREE.Vector2())),
     walker: new THREE.Uniform(new THREE.Vector2(-10000, -10000)),
+    // The way to the sun over the ground, and how much it rises for each unit of it (plantCards.ts).
+    sunFlat: new THREE.Uniform(new THREE.Vector2(0, 1)), sunRise: new THREE.Uniform(0),
     brush: new THREE.Uniform(0), flatten: new THREE.Uniform(0), stepsXZ: new THREE.Uniform(this.trail),
   };
   private since = 0;
@@ -92,7 +94,16 @@ export class Wind {
   private readonly materials = new WeakSet<THREE.Material>();
   readonly depth = new THREE.MeshDepthMaterial();
 
-  constructor() { this.sway(this.depth); }
+  constructor() {
+    this.sway(this.depth);
+    this.face(LOOK);
+  }
+
+  private face(look: Look): void {
+    const sun = sunWay(look), over = Math.hypot(sun.x, sun.z) || 1;
+    this.uniforms.sunFlat.value.set(sun.x / over, sun.z / over);
+    this.uniforms.sunRise.value = sun.y / over;
+  }
 
   // Slot zero follows the boots. Older samples stay fixed as the grass springs back.
   step(dt: number, position: THREE.Vector3): void {
@@ -162,6 +173,7 @@ export class Wind {
     u.windPower.value = look.wind;
     u.brush.value = look.brush;
     u.flatten.value = look.flatten;
+    this.face(look);
   }
 
   sway(material: THREE.Material): void {
