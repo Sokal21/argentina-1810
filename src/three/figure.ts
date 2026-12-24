@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { corvo } from './corvo';
 import { loadModel } from './loadModel';
 import { flat, joined, part, placed } from './paint';
 import { UPRIGHT } from './space';
@@ -73,6 +74,8 @@ export async function model(url: string, drawn: number, sampling: 'pixel' | 'smo
   const { scene, animations } = await loadModel(url);
   // Its clips go with it, for whoever animates it.
   scene.animations = animations;
+  const sabre = url === 'cabral/3d/cabral_animado.glb' ? scene.getObjectByName('sable') : undefined;
+  const parts = sabre && corvo();
   const actor = !!scene.getObjectByProperty('isSkinnedMesh', true);
   if (actor) scene.userData.gait = (url.includes('nahuel/') || url.endsWith('/perro.glb')) ? 'paw'
     : url.includes('machi/') ? 'inti' : url.includes('wekufe/') ? 'giant' : 'boot';
@@ -80,6 +83,13 @@ export async function model(url: string, drawn: number, sampling: 'pixel' | 'smo
     if (!(node instanceof THREE.Mesh)) return;
     const was = node.material as THREE.MeshStandardMaterial;
     const material = flat('#ffffff');
+    // Keep the animated socket and the GLB's three material slots.
+    const replacement = node.parent === sabre && parts?.get(was.name);
+    if (replacement) {
+      node.geometry.dispose();
+      node.geometry = replacement;
+      material.vertexColors = true;
+    }
     if (actor) {
       const metal = /acero|hierro|bronce|metal|steel|brass|iron|plata|oro/i.test(was.name);
       const leather = /cuero|leather/i.test(was.name);
@@ -98,7 +108,7 @@ export async function model(url: string, drawn: number, sampling: 'pixel' | 'smo
         was.map.magFilter = THREE.LinearFilter;
       }
       material.map = was.map;
-    } else material.color.copy(was.color);
+    } else if (!replacement) material.color.copy(was.color);
     // What the model says shines (tools/blender/glow.py: the plague-dead soldier's sores) is lit by a
     // light of its own, whatever the sun does. Laid as a light map rather than as its glow, which
     // is the whole body's own: its red when struck, its fire in a rage.

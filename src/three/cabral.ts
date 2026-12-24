@@ -1,3 +1,4 @@
+import { CORVO_TIP } from './corvo';
 import { boundActor } from './skinBounds';
 import { Footprints } from './footprints';
 import type { Soil } from './soil';
@@ -192,7 +193,7 @@ export class CabralFigure {
       // The arc his sabre leaves as he cuts, from just past the guard to the point.
       const blade = loaded.getObjectByName('sable');
       if (blade) {
-        this.trail = new Trail(blade, 0.06, 0.34);
+        this.trail = new Trail(blade, 0.06, CORVO_TIP);
         this.group.add(this.trail.mesh);
       }
       // Measured in his own units, which are grown to his height.

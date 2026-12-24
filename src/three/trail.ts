@@ -19,8 +19,8 @@ export class Trail {
   private readonly points: { tip: THREE.Vector3; foot: THREE.Vector3 }[] = [];
   private readonly geometry = new THREE.BufferGeometry();
 
-  /** @param blade what the trail follows: its +X is the blade's length, from `from` to `to` along it */
-  constructor(private readonly blade: THREE.Object3D, private readonly from: number, private readonly to: number) {
+  /** @param blade what the trail follows: the point is in the blade's local frame */
+  constructor(private readonly blade: THREE.Object3D, private readonly from: number, private readonly to: THREE.Vector3) {
     this.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LENGTH * 2 * 3), 3));
     this.geometry.setAttribute('alpha', new THREE.BufferAttribute(new Float32Array(LENGTH * 2), 1));
     const index: number[] = [];
@@ -56,7 +56,7 @@ export class Trail {
     const world = this.blade.matrixWorld;
     if (cutting) {
       const point = this.free.pop() ?? this.points.pop()!;
-      point.tip.set(this.to, 0, 0).applyMatrix4(world);
+      point.tip.copy(this.to).applyMatrix4(world);
       point.foot.set(this.from, 0, 0).applyMatrix4(world);
       this.points.unshift(point);
     } else this.free.push(this.points.pop()!);
