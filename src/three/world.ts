@@ -10,8 +10,8 @@ import { chance } from '../world/chance';
 import { FEET, FOOT, GROWN } from '../world/country';
 import { palisade, walls } from '../world/fences';
 import type { Footprint } from '../world/footprint';
-import { plantCountry, type Plant } from '../world/plants';
-import { drawnTall, PlantCards } from './plantCards';
+import { plantCountry } from '../world/plants';
+import { plantMaterial, plantShape } from './plantShapes';
 import { SHALLOW, WET, waterLevels } from '../world/water';
 import { extent, letterAt, middle, PLOT_H, PLOT_W, type WorldMap } from '../world/zones';
 import { flat, joined, part, placed } from './paint';
@@ -25,7 +25,7 @@ import { waterSurface, CELL, clouds, heightPicture, shapeTerrain, swell, WATER_L
 
 // A map of open country stood up in 3D from the same code that lays out the 2D one: the
 // ground patched in its colours and shaped into its relief (terrain.ts), the water standing in
-// its hollows, the plants where plantCountry puts them (plantCards.ts), the fences and the buildings. For now each
+// its hollows, the plants where plantCountry puts them (plantShapes.ts), the fences and the buildings. For now each
 // thing is a few flat-coloured shapes, in place of its model.
 
 /**
@@ -334,7 +334,7 @@ const TREES = new Set(['tala', 'ombu', 'ombu_chico']);
 
 function plantPlants(map: WorldMap, soil: Soil, wind: Wind): { meshes: THREE.Object3D[]; taken: Footprint[]; tallest: number } {
   const byKind = new Map<string, ReturnType<typeof plantCountry>>();
-  const taken: Footprint[] = [];
+  const taken: Footprint[] = [], shapes = new Map<string, THREE.BufferGeometry | undefined>();
   let tallest = 0;
   for (const plant of plantCountry(map)) {
     const size = plant.size * (GROWN[plant.kind] ?? 1);
@@ -346,7 +346,12 @@ function plantPlants(map: WorldMap, soil: Soil, wind: Wind): { meshes: THREE.Obj
     if (batch) batch.push({ ...plant, size });
     else byKind.set(plant.kind, [{ ...plant, size }]);
     const modelled = MODELLED[plant.kind];
-    tallest = Math.max(tallest, (modelled?.drawn ?? drawnTall(plant.kind)) * UPRIGHT * size);
+    if (!modelled && !shapes.has(plant.kind)) {
+      const shape = plantShape(plant.kind);
+      shape?.computeBoundingBox();
+      shapes.set(plant.kind, shape);
+    }
+    tallest = Math.max(tallest, (modelled ? modelled.drawn * UPRIGHT : shapes.get(plant.kind)?.boundingBox?.max.y ?? 0) * size);
     if (plant.inTheWay && modelled) {
       // A model stands round its middle, which the 2D drawing's foot (behind it, and narrower) did
       // not: walked round its trunk.
@@ -361,22 +366,31 @@ function plantPlants(map: WorldMap, soil: Soil, wind: Wind): { meshes: THREE.Obj
   const meshes: THREE.Object3D[] = [];
   const crowns = [...byKind].filter(([kind]) => TREES.has(kind)).flatMap(([, trees]) => trees);
   if (crowns.length) meshes.push(wind.leaves(crowns));
-  const carded: Plant[] = [];
+  const material = plantMaterial(wind);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tint = new THREE.Color();
   for (const [kind, all] of byKind) {
     const modelled = MODELLED[kind];
-    if (modelled) meshes.push(...inPatches(all).map(plants => plantModels(kind, modelled, plants, wind)));
-    else if (PlantCards.has(kind)) carded.push(...all);
-  }
-  if (!carded.length) return { meshes, taken, tallest };
-  const cards = new PlantCards(wind);
-  // Only trees hide anyone (shown in red through them); grass and low plants do not.
-  for (const hides of [true, false]) {
-    for (const plants of inPatches(carded.filter(plant => TREES.has(plant.kind) === hides))) {
-      const mesh = cards.patch(plants);
-      boundPatch(mesh, 42);
-      if (!hides) mesh.renderOrder = UNHIDING;
-      meshes.push(mesh);
+    if (modelled) {
+      meshes.push(...inPatches(all).map(plants => plantModels(kind, modelled, plants, wind)));
+      continue;
     }
+    const shape = shapes.get(kind);
+    if (!shape) continue;
+    const mesh = new THREE.InstancedMesh(shape, material, all.length);
+    all.forEach((plant, i) => {
+      q.setFromAxisAngle(new THREE.Object3D().up, plant.which * Math.PI * 2);
+      m.compose(ground(plant.x, plant.y), q, new THREE.Vector3(plant.size, plant.size, plant.size));
+      mesh.setMatrixAt(i, m);
+      // No two quite the same colour.
+      const k = 0.88 + chance(plant.x, plant.y, 3) * 0.24;
+      mesh.setColorAt(i, tint.setRGB(k, k, k));
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.customDepthMaterial = wind.depth;
+    // Only trees hide anyone (shown in red through them); grass and low plants do not.
+    if (!TREES.has(kind)) mesh.renderOrder = UNHIDING;
+    wind.grove.add(mesh);
+    meshes.push(mesh);
   }
   return { meshes, taken, tallest };
 }

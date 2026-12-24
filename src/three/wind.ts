@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LOOK, sunWay, type Look } from './look';
 import { ISO_Y } from '../machi/data';
+import { Grove } from './grove';
 import { ground } from './space';
 import { chance } from '../world/chance';
 
@@ -93,6 +94,8 @@ export class Wind {
   private next = 1;
   private readonly materials = new WeakSet<THREE.Material>();
   readonly depth = new THREE.MeshDepthMaterial();
+  /** The plants it moves, sorted by what is seen. */
+  readonly grove = new Grove(this);
 
   constructor() {
     this.sway(this.depth);

@@ -42,10 +42,12 @@ Keep these values unless the user asks otherwise. Code: `src/three/view.ts`, `pa
 - **Ground**: one plane, a canvas texture of 8×8 patches per plot in the map's own `ground`
   colours, nearest filtered. Ground nobody crosses is 0.72 darker; water from `waterLevels`.
 - **Plants**: exactly where `plantCountry` puts them, sized by `GROWN`, each instance slightly
-  lighter or darker. Footprints reckoned as `country.ts` does. Each is its own drawing on a card
-  facing the camera, which never turns (`plantCards.ts`; made of cones and balls they looked cut
-  out of paper): one sheet, one draw a patch, lit as something round, its shadow cast by the same
-  card turned to the sun. The sheet and its dyes: `tools/build_plant_atlas.py`. The ombú is a model.
+  lighter or darker. Footprints reckoned as `country.ts` does. Each kind is modelled in code as it
+  grows (`plantShapes.ts`): curved blades, stems, pads, crowns of lumpy clumps edged with leaves,
+  each vertex lit as the round thing it is part of, and leaves too small to model told apart in the
+  shader. Never flat-shaded cones and balls ("muy poligonales") nor drawings on cards ("tremendamente
+  planas": the user wants them 3D, 24/12/2026). One mesh a kind, its copies sorted by what is seen
+  and what casts a shadow into view (`grove.ts`). The ombú is a model.
 - **Fences**: `palisade` and `walls` posts, instanced.
 - **Buildings**: a box `wide × tall·UPRIGHT × deep` back from the front foot on its plot, a
   gabled roof, a door; footprint as `raiseBuildings`.

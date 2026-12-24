@@ -399,6 +399,7 @@ export class View {
     const unit = this.look.far, at = new THREE.Vector2(this.camera.position.dot(this.right) / unit, this.camera.position.dot(this.up) / unit);
     finish(this.finisher, this.look, this.cols, this.rows, performance.now() / 1000, at, 1, this.fury);
     this.wind?.apply(this.look, performance.now() / 1000);
+    this.wind?.grove.sort(this.camera);
     this.soil?.apply(this.look);
     if (this.lamps) {
       this.camera.updateMatrixWorld();
