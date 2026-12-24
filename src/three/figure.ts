@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { musket } from './musket';
 import { corvo } from './corvo';
 import { loadModel } from './loadModel';
 import { flat, joined, part, placed } from './paint';
@@ -76,6 +77,9 @@ export async function model(url: string, drawn: number, sampling: 'pixel' | 'smo
   scene.animations = animations;
   const sabre = url === 'cabral/3d/cabral_animado.glb' ? scene.getObjectByName('sable') : undefined;
   const parts = sabre && corvo();
+  // The slung, aimed and thrust poses share one set of buffers per rig.
+  const fixed = scene.getObjectByName('fusil_bayoneta');
+  const gun = (fixed || scene.getObjectByName('mosquete_mano')) && musket(!!fixed);
   const actor = !!scene.getObjectByProperty('isSkinnedMesh', true);
   if (actor) scene.userData.gait = (url.includes('nahuel/') || url.endsWith('/perro.glb')) ? 'paw'
     : url.includes('machi/') ? 'inti' : url.includes('wekufe/') ? 'giant' : 'boot';
@@ -83,8 +87,10 @@ export async function model(url: string, drawn: number, sampling: 'pixel' | 'smo
     if (!(node instanceof THREE.Mesh)) return;
     const was = node.material as THREE.MeshStandardMaterial;
     const material = flat('#ffffff');
-    // Keep the animated socket and the GLB's three material slots.
-    const replacement = node.parent === sabre && parts?.get(was.name);
+    // Keep the animated sockets and the GLB's material slots.
+    const socket = node.parent?.name;
+    const isGun = socket === 'mosquete' || socket === 'mosquete_mano' || socket === 'fusil_bayoneta';
+    const replacement = isGun ? gun?.get(was.name) : node.parent === sabre && parts?.get(was.name);
     if (replacement) {
       node.geometry.dispose();
       node.geometry = replacement;
