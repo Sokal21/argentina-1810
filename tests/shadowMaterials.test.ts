@@ -30,6 +30,13 @@ it('keeps a material given to a mesh, as the wind gives the trees', () => {
   expect(tree.customDepthMaterial).not.toBe(own);
 });
 
+it('marks the shadows of figures, and only theirs, for the light shafts to pass by', () => {
+  const alive = toon(), skinned = new THREE.SkinnedMesh(box(), alive), sabre = new THREE.Mesh(box(), alive);
+  alive.defines = { ...alive.defines, FIGURE: 1 };
+  for (const mesh of [skinned, sabre]) expect((mesh.customDepthMaterial as THREE.MeshDepthMaterial).opacity).toBe(0);
+  expect((new THREE.Mesh(box(), toon()).customDepthMaterial as THREE.MeshDepthMaterial).opacity).toBe(1);
+});
+
 it('leaves to Three what needs a copy of its own', () => {
   const cut = toon();
   cut.clipShadows = true;

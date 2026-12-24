@@ -50,7 +50,7 @@ const cut = {
 
 /** What a tree's shadow is cast with: none of it from within the shaft of sun onto her. */
 function shaded(): THREE.Material {
-  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  const depth = new THREE.MeshDepthMaterial();
   depth.onBeforeCompile = shader => {
     shader.uniforms.cutSpot = cut.spot;
     shader.uniforms.cutSun = cut.sun;

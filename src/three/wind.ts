@@ -90,7 +90,7 @@ export class Wind {
   private since = 0;
   private next = 1;
   private readonly materials = new WeakSet<THREE.Material>();
-  readonly depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  readonly depth = new THREE.MeshDepthMaterial();
 
   constructor() { this.sway(this.depth); }
 

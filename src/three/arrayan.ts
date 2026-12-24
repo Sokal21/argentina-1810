@@ -54,7 +54,7 @@ export class Arrayan {
     }));
     lights.frustumCulled = false;
     void model('arrayan/3d/arrayan.glb', HEIGHT).then(tree => {
-      const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+      const depth = new THREE.MeshDepthMaterial();
       swayCrown(depth, wind);
       tree.traverse(node => {
         if (!(node instanceof THREE.Mesh)) return;

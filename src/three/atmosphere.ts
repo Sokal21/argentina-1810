@@ -6,7 +6,7 @@ import type { Look } from './look';
 export const airUniforms = {
   interior: { value: 0 }, regional: { value: 0 }, regionSpan: { value: new THREE.Vector2(1, 1) },
   regionPalette: { value: null }, regionDetail: { value: null },
-  surfaceDepth: { value: null }, sunDepth: { value: null },
+  surfaceDepth: { value: null }, sunDepth: { value: null }, sunCaster: { value: null },
   fromClip: { value: new THREE.Matrix4() }, toSun: { value: new THREE.Matrix4() },
   airTint: { value: new THREE.Color() }, rayTint: { value: new THREE.Color() },
   mist: { value: 0 }, drift: { value: 0 }, shafts: { value: 0 }, motes: { value: 0 },
@@ -19,6 +19,7 @@ export function updateAir(u: Record<string, THREE.IUniform>, camera: THREE.Ortho
   u.surfaceDepth.value = depth;
   u.fromClip.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
   u.sunDepth.value = sun.shadow.map?.depthTexture ?? null;
+  u.sunCaster.value = sun.shadow.map?.texture ?? null;
   u.hasSun.value = sun.castShadow && !!u.sunDepth.value;
   u.toSun.value = sun.shadow.matrix;
   u.airTint.value.setStyle(look.mistColour, THREE.LinearSRGBColorSpace);
@@ -37,7 +38,7 @@ export const airShader = /* glsl */ `
   uniform float regional, interior;
   uniform vec2 regionSpan;
   uniform sampler2D regionPalette, regionDetail;
-  uniform sampler2D surfaceDepth, sunDepth;
+  uniform sampler2D surfaceDepth, sunDepth, sunCaster;
   uniform mat4 fromClip, toSun;
   uniform vec3 airTint, rayTint;
   uniform float mist, drift, shafts, motes, ordered, dustWind;
@@ -46,6 +47,13 @@ export const airShader = /* glsl */ `
   float sunlight(vec3 p) {
     if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return 1.0;
     return step(p.z - 0.0008, texture2D(sunDepth, p.xy).r);
+  }
+
+  // As much, but a body in the way lets it by (shadowMaterials.ts marks them): the air beside a
+  // person's shadow is no shaft, and lit as one it glowed along the shadow's edge.
+  float beamlight(vec3 p) {
+    if (sunlight(p) > 0.0) return 1.0;
+    return 1.0 - step(0.5, texelFetch(sunCaster, ivec2(p.xy * vec2(textureSize(sunCaster, 0))), 0).a);
   }
 
   float bands(float value, float threshold, float levels) {
@@ -110,7 +118,7 @@ export const airShader = /* glsl */ `
         fog += (0.09 + smoothstep(0.28, 0.82, bank * 0.72 + curl * 0.28))
              * exp(-max(p.y, 0.0) * 0.036);
       }
-      if (hasSun && shafts > 0.0) lit += sunlight(origin + span * t);
+      if (hasSun && shafts > 0.0) lit += beamlight(origin + span * t);
     }
     float low = 1.0 - smoothstep(-3.0, 8.0, surface.y);
     float density = mist * fog * layer / 320.0 * (1.0 + 0.6 * low);
