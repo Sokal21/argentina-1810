@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { musket } from './musket';
 import { corvo } from './corvo';
 import { loadModel } from './loadModel';
+import { pieced } from './oneSkin';
 import { flat, joined, part, placed } from './paint';
 import { UPRIGHT } from './space';
 
@@ -158,6 +159,7 @@ export function flashes(body: THREE.Object3D): (amount: number, burn?: number, s
     material.lightMap = was.lightMap;
     material.lightMapIntensity = was.lightMapIntensity;
     material.side = was.side;
+    if (was.userData.pieced) pieced(material);
     node.material = material;
     own.push(material);
   });

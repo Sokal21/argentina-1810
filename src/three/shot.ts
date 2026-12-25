@@ -4,6 +4,7 @@ import { ISO_Y } from '../machi/data';
 import { MUSKET } from '../machi/musket';
 import { Billboards } from './billboards';
 import { retire } from './paint';
+import { Puffs, type Puff as Drawn } from './puffs';
 import { ground } from './space';
 
 // The musket going off, as the 2D game reckons it and with what 3D can add: a flash at the muzzle
@@ -48,7 +49,10 @@ function softGlow(): THREE.Texture {
 export type Strikes = (from: { x: number; y: number }, to: { x: number; y: number }) => { x: number; y: number } | null;
 
 interface Ball { at: THREE.Vector3; way: THREE.Vector3; flown: number; streak: THREE.Line; head: number; dropped: number }
-interface Puff { mesh: THREE.Mesh; t: number; life: number; v: THREE.Vector3; from: number; to: number; falls?: boolean }
+interface Puff extends Drawn { t: number; life: number; v: THREE.Vector3; from: number; to: number; falls?: boolean }
+
+const puff = (at: THREE.Vector3, colour: string, turn = new THREE.Quaternion()): Drawn =>
+  ({ at: at.clone(), turn, size: 1, colour: new THREE.Color(colour), clear: 1 });
 
 export class Shots {
   readonly group = new THREE.Group();
@@ -58,7 +62,9 @@ export class Shots {
   private balls: Ball[] = [];
   private puffs: Puff[] = [];
   private blasts: { ring: THREE.LineLoop; t: number }[] = [];
-  private readonly puffShape = new THREE.IcosahedronGeometry(1, 0);
+  /** All the smoke and dust in one mesh, all the specks of blood, unlit, in another. */
+  private readonly smoke: Puffs;
+  private readonly specks: Puffs;
   /** The tracers' glows, one mesh for all of them (only for one that fires tracers). */
   private readonly tracers: Billboards | null;
   /** The glows left along the tracers' ways: which copy, where, how long they have lasted. */
@@ -75,6 +81,9 @@ export class Shots {
   ) {
     this.tracers = tracers ? new Billboards(TRACER.kept, softGlow(), true) : null;
     if (this.tracers) this.group.add(this.tracers.mesh);
+    const shape = new THREE.IcosahedronGeometry(1, 0);
+    this.smoke = new Puffs(shape, true, this.group, 128);
+    this.specks = new Puffs(shape, false, this.group);
     this.light.castShadow = false;
     this.flash = new THREE.Mesh(new THREE.CircleGeometry(1, 6), new THREE.MeshBasicMaterial({
       color: FLASH.colour, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -92,11 +101,9 @@ export class Shots {
     for (let i = 0; i < SMOKE.puffs; i++) {
       const v = flat.clone().multiplyScalar(SMOKE.jet * (0.25 + Math.random() * 0.75))
         .add(new THREE.Vector3((Math.random() - 0.5) * SMOKE.spread, SMOKE.rise * Math.random(), (Math.random() - 0.5) * SMOKE.spread));
-      const mesh = new THREE.Mesh(this.puffShape, new THREE.MeshLambertMaterial({ color: SMOKE.colour, transparent: true, depthWrite: false }));
-      mesh.position.copy(muzzle).addScaledVector(flat, Math.random() * 2);
-      mesh.rotation.set(Math.random() * 3, Math.random() * 3, 0);
-      this.group.add(mesh);
-      this.puffs.push({ mesh, t: 0, life: SMOKE.life * (0.7 + Math.random() * 0.5), v, from: SMOKE.from, to: SMOKE.to * (0.7 + Math.random() * 0.6) });
+      const at = muzzle.clone().addScaledVector(flat, Math.random() * 2);
+      const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 3, Math.random() * 3, 0));
+      this.puffs.push({ ...puff(at, SMOKE.colour, turn), t: 0, life: SMOKE.life * (0.7 + Math.random() * 0.5), v, from: SMOKE.from, to: SMOKE.to * (0.7 + Math.random() * 0.6) });
     }
     const streak = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
       new THREE.LineBasicMaterial({ color: STREAK.colour, transparent: true }));
@@ -125,18 +132,12 @@ export class Shots {
     for (let i = 0; i < WOUND.specks; i++) {
       const v = way.clone().multiplyScalar(between(WOUND.speed))
         .add(new THREE.Vector3((Math.random() - 0.5) * 70, between(WOUND.up), (Math.random() - 0.5) * 70));
-      const mesh = new THREE.Mesh(this.puffShape, new THREE.MeshBasicMaterial({ color: WOUND.colours[i % WOUND.colours.length], transparent: true, depthWrite: false }));
-      mesh.position.copy(at);
-      this.group.add(mesh);
       const size = 0.9 + Math.random() * 0.9;
-      this.puffs.push({ mesh, t: 0, life: between(WOUND.life), v, from: size, to: size * 0.7, falls: true });
+      this.puffs.push({ ...puff(at, WOUND.colours[i % WOUND.colours.length]), t: 0, life: between(WOUND.life), v, from: size, to: size * 0.7, falls: true });
     }
     for (let i = 0; i < WOUND.dust; i++) {
       const v = way.clone().multiplyScalar(20 + Math.random() * 30).add(new THREE.Vector3((Math.random() - 0.5) * 20, 10 + Math.random() * 15, (Math.random() - 0.5) * 20));
-      const mesh = new THREE.Mesh(this.puffShape, new THREE.MeshLambertMaterial({ color: WOUND.dustColour, transparent: true, depthWrite: false }));
-      mesh.position.copy(at);
-      this.group.add(mesh);
-      this.puffs.push({ mesh, t: 0, life: 0.6 + Math.random() * 0.3, v, from: 1.5, to: 5 });
+      this.puffs.push({ ...puff(at, WOUND.dustColour), t: 0, life: 0.6 + Math.random() * 0.3, v, from: 1.5, to: 5 });
     }
   }
 
@@ -147,6 +148,7 @@ export class Shots {
     this.stop(spot);
     this.blast(at);
     this.flash.visible = true;
+    this.puff();
   }
 
   update(dt: number): void {
@@ -210,23 +212,21 @@ export class Shots {
     for (const puff of this.puffs) {
       puff.t += dt;
       const s = puff.t / puff.life;
-      puff.mesh.position.addScaledVector(puff.v, dt);
+      puff.at.addScaledVector(puff.v, dt);
       if (puff.falls) {
         // A speck flung off: it flies on and falls, and lies where it lands.
         puff.v.y -= WOUND.fall * dt;
-        if (puff.mesh.position.y < 0.5) { puff.mesh.position.y = 0.5; puff.v.set(0, 0, 0); }
+        if (puff.at.y < 0.5) { puff.at.y = 0.5; puff.v.set(0, 0, 0); }
       } else {
         // The jet dies quickly; then it drifts up.
         puff.v.multiplyScalar(Math.max(0, 1 - dt * 4));
         puff.v.y += 9 * dt;
       }
-      puff.mesh.scale.setScalar(puff.from + (puff.to - puff.from) * (1 - (1 - s) * (1 - s)));
-      (puff.mesh.material as THREE.MeshLambertMaterial).opacity = 0.85 * (1 - s);
-    }
-    for (const puff of this.puffs.filter(p => p.t >= p.life)) {
-      retire(this.group, [puff.mesh]);
+      puff.size = puff.from + (puff.to - puff.from) * (1 - (1 - s) * (1 - s));
+      puff.clear = 0.85 * (1 - s);
     }
     this.puffs = this.puffs.filter(p => p.t < p.life);
+    this.puff();
 
     for (const blast of this.blasts) {
       blast.t += dt;
@@ -238,6 +238,12 @@ export class Shots {
       retire(this.group, [blast.ring], true);
     }
     this.blasts = this.blasts.filter(b => b.t < BLAST.life);
+  }
+
+  /** Shows the puffs there are. */
+  private puff(): void {
+    this.smoke.show(this.puffs.filter(p => !p.falls), this.camera);
+    this.specks.show(this.puffs.filter(p => p.falls), this.camera);
   }
 
   /** The ball bursts at a spot of the 2D ground: the ring of its blast, dust, and whatever it hurts. */
@@ -256,10 +262,7 @@ export class Shots {
     for (let i = 0; i < BLAST.dust; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = new THREE.Vector3(Math.cos(a) * 60, 25 + Math.random() * 30, Math.sin(a) * 60);
-      const mesh = new THREE.Mesh(this.puffShape, new THREE.MeshLambertMaterial({ color: BLAST.dustColour, transparent: true, depthWrite: false }));
-      mesh.position.copy(spot);
-      this.group.add(mesh);
-      this.puffs.push({ mesh, t: 0, life: BLAST.dustLife * (0.6 + Math.random() * 0.6), v, from: 2, to: 8 + Math.random() * 5 });
+      this.puffs.push({ ...puff(spot, BLAST.dustColour), t: 0, life: BLAST.dustLife * (0.6 + Math.random() * 0.6), v, from: 2, to: 8 + Math.random() * 5 });
     }
     this.blasted(at);
   }

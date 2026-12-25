@@ -2,6 +2,8 @@
 
 **[Navegador de escritorio · mediciones y comparación visual](escritorio.md)**
 
+**[Cuarta ronda · soldados en una malla y humo agrupado](cuarta-ronda.md)**
+
 **[Tercera ronda · CPU del dibujo](tercera-ronda.md)**
 
 **[Segunda ronda y aplicaciones de prueba](segunda-ronda.md)**

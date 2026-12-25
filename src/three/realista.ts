@@ -16,6 +16,7 @@ import { flashes, model } from './figure';
 import { Fling } from './fling';
 import { seenThrough } from './xray';
 import { Motion } from './motion';
+import { oneSkin } from './oneSkin';
 import { ISO_Y } from '../machi/data';
 import { along, ground, heading, heightAt, UPRIGHT } from './space';
 
@@ -627,12 +628,12 @@ export class Royalists {
 
   constructor(kinds = Object.keys(LOOKS)) {
     this.group.add(this.blood.group, this.shouts.group, this.dust.group);
-    loading ??= model('realista/3d/realista_animado.glb', DRAWN);
+    loading ??= model('realista/3d/realista_animado.glb', DRAWN).then(oneSkin);
     this.loaded = Promise.all([
       loading.then(shape => { this.shape = shape; }),
       ...kinds.map(async kind => {
         const look = LOOKS[kind];
-        this.shapes.set(kind, await model(look.url, look.drawn));
+        this.shapes.set(kind, oneSkin(await model(look.url, look.drawn)));
       }),
     ]).then(() => {});
   }
