@@ -7,6 +7,8 @@ import type { Plugin } from 'vite';
 export function mobileFile(path: string): boolean {
   if (/(^|\/)\./.test(path)) return false;
   if (/(^|\/)(concept|concepto|tripo|referencia|impresion)(\/|$)/.test(path)) return false;
+  // The landing page's pictures. The game uses only the icons beside them.
+  if (path.startsWith('prensa/') && !path.endsWith('.svg')) return false;
   // Architecture PNGs are turnaround sheets. The building GLBs embed their materials.
   if (/^edificios\/3d\/[^/]+\.png$/.test(path)) return false;
   if (path.includes('3d/') && /\/(vista_|vistas_|giro_|comparacion)[^/]*\.png$/.test(path)) return false;

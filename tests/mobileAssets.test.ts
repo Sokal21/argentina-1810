@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { expect, it } from 'vitest';
 import { mobileFile } from '../tools/mobileAssets';
 
@@ -10,6 +11,8 @@ it('keeps game assets and the separate possessed enemy clips', () => {
     'apestado/3d/anims',
     'edificios/3d/cabildo.glb',
     'titulo/logo.png',
+    'prensa',
+    'prensa/instagram.svg',
   ])
     expect(mobileFile(file)).toBe(true);
 });
@@ -26,6 +29,16 @@ it('excludes authoring data and print assets from local installs', () => {
     'bosque/concept/pasto_b.png',
     'chonchon/3d/referencia/ref.glb',
     '.assetsignore',
+    'prensa/infernales.jpg',
   ])
     expect(mobileFile(file)).toBe(false);
+});
+
+it('ships only the kinds of file the installed apps accept', () => {
+  // As src/gameManifest.ts checks them. One .jpg of the landing page kept two releases from the phones.
+  const accepted = /^(?:[a-zA-Z0-9_-][a-zA-Z0-9._-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:html|js|css|png|webp|gif|svg|ttf|mp3|mp4|glb|txt|json)$/;
+  const assets = execFileSync('git', ['ls-files', '-z', 'assets'], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\0').filter(Boolean);
+  const shipped = assets.map(path => path.slice('assets/'.length)).filter(path => path !== '_headers' && mobileFile(path));
+  expect(shipped.length).toBeGreaterThan(100);
+  expect(shipped.filter(path => !accepted.test(path))).toEqual([]);
 });
