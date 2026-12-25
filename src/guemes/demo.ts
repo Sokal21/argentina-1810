@@ -29,7 +29,10 @@ import { Boleo } from './boleo';
 import { controls, type Skill } from './controls';
 import { alongGround, touch } from '../touch';
 import { Temple } from './temple';
-import { centre, distance, facing, Field, inArc, type Soldier, waves } from './battle';
+import { KINDS } from '../tropa/brain';
+import { Tutorial } from '../tutorial';
+import { practiceGains } from '../lessons';
+import { centre, distance, facing, Field, inArc, Soldier, waves } from './battle';
 
 const LIFE = 18;
 const BLOCK = 10/24, RIPOSTE = 19/24;
@@ -45,6 +48,8 @@ function progress(percent: number, label: string) {
 
 /** A standalone encounter. Never open a campaign save or write a victory into Cabral's story. */
 export async function startBattle() {
+  const training = new URLSearchParams(location.search).get('tutorial') === '1';
+  let guide: Tutorial | undefined;
   while (!innerWidth || !innerHeight) await new Promise(next => requestAnimationFrame(next));
   progress(10, map.name);
   const root = document.getElementById('world')!;
@@ -93,8 +98,12 @@ export async function startBattle() {
   const walk = new GuemesWalk(body,motion);
   const quiteDust = new GuemesQuite(body,view.scene);
   let dodge: ReturnType<typeof quite>;
-  const temple = new Temple();
-  const bolas = new Boleo(hit => temple.boleo(hit)), thrower = new BoleoFigure(body,motion,belt.group);
+  const temple = new Temple(training ? practiceGains.temple : 1);
+  const bolas = new Boleo(hit => {
+    temple.boleo(hit);
+    if (hit) guide?.record('first');
+  });
+  const thrower = new BoleoFigure(body,motion,belt.group);
   const impacts = new Impacts(view.camera, () => view.look);
   const sparks = clash();
   sparks.scale.setScalar(body.scale.x);
@@ -103,7 +112,7 @@ export async function startBattle() {
   const cooldown = { slash:0, guard:0, dodge:0, throw:0, charge:0 };
   let round = 0, life = LIFE, invulnerable = 0, clearTime = 0, started = false;
   let action: Skill | null = null, age = 0, blocked = -1, angle = 0;
-  let queued: { skill: Skill; remaining: number; released: boolean } | undefined;
+  let queued: { skill: Skill; remaining: number } | undefined;
   const shots = new Shots(view.camera, (from,to) => {
     const x = to.x-from.x, z = (to.y-from.y)/ISO_Y;
     const k = THREE.MathUtils.clamp(((player.x-from.x)*x+(player.y-from.y)*z/ISO_Y)/(x*x+z*z || 1),0,1);
@@ -114,15 +123,17 @@ export async function startBattle() {
   }, () => {}, false, SHOT);
   view.scene.add(body,thrower.scene,impacts.group,sparks,shots.group);
   const input = controls(use, cancelled => {
-    if (cancelled) {
-      if (queued?.skill === 'throw') queued = undefined;
-      bolas.cancel();
+    if (queued?.skill === 'throw') queued = undefined;
+    if (bolas.phase !== 'spin') return;
+    if (cancelled) bolas.cancel();
+    else if (touch.drags.first) bolas.aim(aim());
+    if (!cancelled && bolas.release()) {
+      cooldown.throw = cooldowns.throw;
       return;
     }
-    if (queued?.skill === 'throw') queued.released = true;
-    if (touch.drags.first) bolas.aim(aim());
-    bolas.release();
-  }, restart, cooldowns, effectsChanged);
+    thrower.reset();
+    action = null;
+  }, restart, cooldowns, effectsChanged, training);
 
   function finishCharge() {
     charge.stop(view);
@@ -150,7 +161,11 @@ export async function startBattle() {
     for (const foe of field.foes) troops.bury(foe);
     Object.assign(player, centre);
     player.x -= 65;
-    field.deploy(round,player);
+    if (training) {
+      guide?.dispose();
+      guide = new Tutorial('guemes');
+      field.foes = [];
+    } else field.deploy(round,player);
     motion.play('mando',{afresh:true,blend:0});
   }
 
@@ -184,10 +199,10 @@ export async function startBattle() {
 
   function use(skill: Skill) {
     if (life <= 0 || input.paused || cooldown[skill] > .2) return;
-    if (skill === 'charge' && !temple.ready) return;
-    // Retain the last press during recovery, including a quick tap of Q.
+    if (skill === 'charge' && (!temple.ready || (guide && guide.step !== 'ultimate'))) return;
+    // A queued wind-up only starts if the button is still held.
     if (action || cooldown[skill] > 0) {
-      queued = { skill, remaining:.22, released:false };
+      queued = { skill, remaining:.22 };
       return;
     }
     queued = undefined;
@@ -196,16 +211,18 @@ export async function startBattle() {
     action = skill;
     age = 0;
     blocked = -1;
-    cooldown[skill] = cooldowns[skill];
+    if (skill !== 'throw') cooldown[skill] = cooldowns[skill];
     walk.restore();
     if (skill !== 'slash') walk.reset(angle);
     if (skill === 'dodge') {
+      guide?.record('dash');
       dodge = quite(angle,input.movement());
       motion.play(dodge.clip,{once:true,afresh:true,blend:.055,lasts:QUITE_TIME});
     }
     if (skill === 'slash') motion.play('sablazo',{once:true,afresh:true,blend:.06});
-    if (skill === 'throw') { bolas.press(angle); cooldown.throw = 0; }
+    if (skill === 'throw') bolas.press(angle);
     if (skill === 'charge') {
+      guide?.record('ultimate');
       temple.reset();
       charge.start(view);
     }
@@ -217,6 +234,7 @@ export async function startBattle() {
     if (action === 'guard' && age < .95) {
       if (blocked < 0) {
         const perfect = temple.block(age);
+        guide?.block(perfect);
         sparks.scale.setScalar(body.scale.x * (perfect ? 1.5 : 1));
         blocked = 0;
         if (source) angle = facing(player,source.mind);
@@ -225,13 +243,14 @@ export async function startBattle() {
       return;
     }
     if (action === 'guard' && blocked >= 0) return;
-    life = Math.max(0,life-damage);
+    life = Math.max(guide ? 1 : 0,life-damage);
     temple.hit();
     invulnerable = .55;
     view.impact(2.6);
   }
 
   function strike(foe: Soldier, damage: number) {
+    if (action === 'slash') guide?.record('attack');
     const m = foe.mind;
     impacts.spawn(troops.chest(foe,player),ground(player.x,player.y,52));
     m.hit(m.x-player.x,m.y-player.y,damage);
@@ -252,9 +271,7 @@ export async function startBattle() {
       queued.remaining -= dt;
       if (queued.remaining < 0) queued = undefined;
       else if (!action && !cooldown[queued.skill]) {
-        const { skill, released } = queued;
-        use(skill);
-        if (released) bolas.release();
+        use(queued.skill);
       }
     }
     if (!action && input.slashing) use('slash');
@@ -274,6 +291,13 @@ export async function startBattle() {
       field.constrain(player,from);
     }
     const travel = facing(from,player);
+    if (guide) {
+      const opponent = field.foes[0]?.mind;
+      const untilHit = opponent?.mode === 'blow' ? KINDS.sableador.blow!.hit - opponent.t : Infinity;
+      const incoming = untilHit > 0 && untilHit <= .4;
+      guide.resources(temple.share);
+      guide.update(dt, moving ? distance(from,player) : 0, incoming && !action && !cooldown.guard);
+    }
     // Commit at the start of the visible sweep so mouse motion cannot
     // redirect damage away from the blade after contact.
     if (!action) {
@@ -305,9 +329,7 @@ export async function startBattle() {
       angle = bolas.angle;
       const targets = field.foes.filter(f => f.mind.alive).map(foe =>
         ({ foe, x:foe.mind.x, z:foe.mind.y/ISO_Y, radius:16 }));
-      const winding = bolas.phase === 'spin';
       const hit = bolas.update(dt,body.position.x,body.position.z,targets);
-      if (winding && bolas.phase === 'throw') cooldown.throw = cooldowns.throw;
       if (hit) strike(hit.foe,5);
       if (bolas.phase === 'ready') {
         thrower.reset();
@@ -339,6 +361,7 @@ export async function startBattle() {
   }
 
   function step(dt: number) {
+    if (guide && !guide.step) return;
     advance(dt);
     if (started) field.step(dt,player,(who,deed) => {
       if (deed.cut) hurt(who.look3d === 'sargento' ? 2 : 1, who);
@@ -354,6 +377,16 @@ export async function startBattle() {
     country.wind.step(dt,body.position);
     const left = field.foes.filter(f => f.mind.alive).length;
     input.paint(life, LIFE, temple.share, round+1, waves.length, left, cooldown, dt, view.look);
+    if (guide) {
+      if (guide.fighting && !left && !guide.passed && (!field.foes.length || (clearTime += dt) >= 1.6)) {
+        clearTime = 0;
+        const angle = distance(centre,player) < 120 ? Math.PI/2 : facing(player,centre);
+        const partner = new Soldier('sableador',player.x+145*Math.sin(angle),player.y+145*Math.cos(angle)*ISO_Y,angle);
+        field.constrain(partner.mind,player);
+        field.foes = [partner];
+      }
+      return;
+    }
     if (!life) return input.finish(false);
     if (left) return;
     clearTime += dt;
@@ -380,6 +413,7 @@ export async function startBattle() {
     if (!input.paused) {
       step(dt);
       view.draw();
+      guide?.follow(view,player);
     }
   }
   requestAnimationFrame(frame);

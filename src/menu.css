@@ -1,0 +1,14 @@
+#play-mode, #pause {
+  --silk: #ad3024;
+  --shade: #50101b;
+}
+:is(#play-mode, #pause)[data-hero=inti] { --silk: #147375; --shade: #083036; }
+:is(#play-mode, #pause)[data-hero=cabral] { --silk: #365d91; --shade: #131e43; }
+.mode-crest { display: flex; align-items: center; justify-content: center; margin: .32em 0 .1em; }
+.mode-crest i { background: var(--sun) center / contain no-repeat; width: 4.2em; height: 4.2em; }
+.mode-crest::before, .mode-crest::after {
+  content: ''; width: 13em; height: .85em;
+  background: linear-gradient(90deg, transparent, #cd8847 38%, #f1c46e);
+  clip-path: polygon(0 40%,84% 40%,88% 0,92% 40%,100% 40%,100% 60%,92% 60%,88% 100%,84% 60%,0 60%);
+}
+.mode-crest::after { transform: scaleX(-1); }

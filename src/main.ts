@@ -146,10 +146,14 @@ mountPause({
     const warning = () => saveWarning(scene.playing) ?? 'No se pudo guardar la partida.';
     const notice = campaign ? (scene.keep() ? 'Partida de Cabral guardada en este dispositivo.' : warning())
       : mode === 'versus' ? 'Al salir, termina el duelo.'
+      : mode === 'tutorial' ? 'Estás en el tutorial. Tu partida sigue intacta.'
       : mode === 'preview' ? 'Esta prueba no se guarda.'
       : 'Al volver con Inti, empezás un viaje nuevo desde el campamento.';
     return {
       hero: scene.playing, notice,
+      tip: scene.playing === 'inti' ? 'Recogé los orbes de los enemigos caídos para invocar al Nahuel.'
+        : mode === 'tutorial' ? 'En la práctica ganás el triple de furia. Con el frasco lleno, dos sablazos cargan la Ira.'
+        : 'Dar y recibir golpes suma furia. Con el frasco lleno, cada sablazo que aciertes carga la Ira.',
       leaveLabel: campaign ? 'Guardar y cambiar de personaje' : 'Cambiar de personaje',
       leave(confirmed) {
         const failed = campaign && !scene.keep();
@@ -163,8 +167,8 @@ mountPause({
         location.replace(location.pathname + '?jugar=seleccion');
       },
       restart: campaign || mode === 'run' ? {
-        label: campaign ? 'Reiniciar la campaña de Cabral' : 'Volver al campamento',
-        confirm: campaign ? '¿Borrar la partida de Cabral? Tocá de nuevo' : '¿Abandonar el viaje? Tocá de nuevo',
+        label: campaign ? 'Reiniciar campaña' : 'Volver al campamento',
+        confirm: campaign ? 'Confirmar borrado de partida' : 'Confirmar abandono del viaje',
         run() {
           if (campaign) forget(scene.playing);
           location.replace(location.pathname + '?jugar=' + scene.playing);

@@ -52,6 +52,8 @@ import { Water } from '../fx/water';
 import { Country, loadCountry, loadFences, raiseBuildings, raiseFences } from '../world/country';
 import { CHIEF, MOTHER, crossroads, destination, intiRun } from '../world/maps/intiRun';
 import { arenaDeRoca } from '../world/maps/arena';
+import { Tutorial } from '../tutorial';
+import { practiceGains } from '../lessons';
 import { WEKUFE, WekufeMind } from '../tropa/wekufe';
 import { WRAITH_REACH } from '../three/wekufe';
 import { DEATH, LEAP } from '../three/poseido';
@@ -316,7 +318,7 @@ const FOREST_OPENING = 2.8;
 const GREETING = 4.1;
 const RETURN_PAN = .7;
 const ORB = { height: 12, warning: 1.2 };
-interface Orb extends Vec { t: number; animation: number; glow: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse }
+interface Orb extends Vec { origin?: Vec; t: number; animation: number; glow: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse }
 
 // Those who can be talked to: how near one has to be, where the innkeeper stands from the
 // start on a map that names nobody, and the drawing that stands in for whoever has none
@@ -534,6 +536,8 @@ export class GameScene extends Phaser.Scene {
   private vs: { link: Link; puppet: Puppet; rival: Rival; sendIn: number; won: number; lost: number; score: HTMLElement } | null = null;
   /** Asked for by the lobby: this game is a versus. */
   private versusAsked = false;
+  private tutorial?: Tutorial;
+  private practiceRespawn = 0;
   /** The way Inti casts this step, in 3D, for the other player to see her turned to it. */
   private castWayNow: Vec | null = null;
 
@@ -542,9 +546,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Who is played is chosen before the game starts. */
-  init(data: { hero?: Hero; versus?: boolean }): void {
+  init(data: { hero?: Hero; versus?: boolean; tutorial?: boolean }): void {
     this.hero = data.hero ?? 'cabral';
     this.versusAsked = !!data.versus && !!versus.link;
+    this.tutorial = data.tutorial && !this.versusAsked ? new Tutorial(this.hero) : undefined;
+    this.practiceRespawn = 0;
+    if (this.tutorial) this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.tutorial?.dispose());
   }
 
   preload(): void {
@@ -561,7 +568,7 @@ export class GameScene extends Phaser.Scene {
     Trooper.preload(this);
     Nahuel.preload(this);
     loadScenery(this);
-    const map = this.versusAsked ? VERSUS_MAPS[this.hero] : MAPS[this.hero];
+    const map = this.versusAsked || this.tutorial ? VERSUS_MAPS[this.hero] : MAPS[this.hero];
     if (map?.bare) {
       loadCountry(this);
       loadFences(this);
@@ -607,8 +614,8 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     // Whoever has a tune of their own plays to it; anyone else, to silence.
     playMusic(this.hero === 'cabral' ? 'cabral' : null);
-    this.map = this.versusAsked ? VERSUS_MAPS[this.hero] : MAPS[this.hero];
-    const params = new URLSearchParams(location.search);
+    this.map = this.versusAsked || this.tutorial ? VERSUS_MAPS[this.hero] : MAPS[this.hero];
+    const params = new URLSearchParams(this.tutorial ? '' : location.search);
     this.nahuelDemo = import.meta.env.DEV && this.hero === 'inti' && !this.versusAsked && params.get('ir') === 'nahuel'
       ? { wait: 1.5 } : undefined;
     const direct = !!this.nahuelDemo || ['roca', 'wekufe'].includes(params.get('jefe') ?? '');
@@ -628,7 +635,7 @@ export class GameScene extends Phaser.Scene {
       this.victory = { path: params.get('camino') === 'wekufe' ? 'wekufe' : 'roca', remaining: .2 };
     }
     this.returnTime = 0;
-    this.paths = !this.versusAsked && this.hero === 'inti' && !direct ? crossroads(preview) : undefined;
+    this.paths = !this.tutorial && !this.versusAsked && this.hero === 'inti' && !direct ? crossroads(preview) : undefined;
     this.roomIndex = this.crossing = 0;
     if (this.paths) {
       this.map = this.paths.map;
@@ -648,6 +655,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.size = this.map ? extent(this.map) : FIELD;
     this.start = this.map ? middle(this.map.start) : { x: FIELD.width / 2, y: FIELD.height / 2 };
+    if (this.tutorial && this.map?.round) this.start = { x: this.map.round.x, y: this.map.round.y };
     if (this.nahuelDemo) this.start = { ...this.start, y: this.start.y - 160 };
     // Open country has no forest: what cannot be crossed is shaded, and what is built stands as blocks.
     this.sight = new Sight();
@@ -727,7 +735,7 @@ export class GameScene extends Phaser.Scene {
     this.shells = [];
     this.plague.cure();
     // Hers is laid about her once she is where the game begins (muster), wherever that is.
-    this.mustered = his || !map || this.versusAsked;
+    this.mustered = his || !map || this.versusAsked || !!this.tutorial;
     if (import.meta.env.DEV && this.paths && ['guardian','baqueano'].includes(params.get('ir') ?? '')) {
       const tree = params.get('ir') === 'guardian';
       this.previewHunt = true;
@@ -761,7 +769,7 @@ export class GameScene extends Phaser.Scene {
       start.onclick = release;
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, release);
     }
-    this.realistas = !his || this.versusAsked ? [] : held.length && map
+    this.realistas = !his || this.versusAsked || this.tutorial ? [] : held.length && map
       ? held.map(post => {
         const soldier = this.enlist(post.kind, post.x, post.y, bounds).hold(this.walkable);
         this.posts.set(soldier, post);
@@ -880,7 +888,7 @@ export class GameScene extends Phaser.Scene {
     // While developing, Tab swaps who is played, where they stand.
     if (import.meta.env.DEV) this.input.keyboard?.on('keydown-TAB', (event: KeyboardEvent) => {
       event.preventDefault();
-      if (!this.vitals.standing || this.machi.isDashing || this.vs) return;
+      if (!this.vitals.standing || this.machi.isDashing || this.vs || this.tutorial) return;
       this.hero = this.hero === 'inti' ? 'cabral' : 'inti';
       this.abilities.reset();
       this.machi = this.enter(this.hero, this.machi);
@@ -1335,6 +1343,7 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (loading() && (!this.scene.isActive('hud') || waitingForScene(this))) return;
+    if (this.tutorial && !this.tutorial.step) return;
     // A long frame (tab in the background) must not teleport her.
     const dt = Math.min(0.05, delta / 1000);
     if (this.vs) { this.vs.puppet.step(dt); this.vs.rival.follow(); }
@@ -1450,7 +1459,11 @@ export class GameScene extends Phaser.Scene {
       this.three!.castWay(this.castWayNow, !!this.locked);
     }
     if (in3d && this.hero === 'cabral' && this.machi.kit.dash) this.three!.cabral?.carry(this.machi, from, this.machi.kit.dash, dt);
-    if (this.machi.dashes !== dodges) this.stamina.dodge();
+    if (this.machi.dashes !== dodges) {
+      this.stamina.dodge();
+      this.tutorial?.record('dash');
+    }
+    if (this.tutorial) this.practice(dt, this.machi.isDashing ? 0 : ground(from, this.machi));
     // Enemies throw at her chest while she is up.
     // She cannot walk through an enemy: each one she stands in pushes her
     // back out the short way. Done here rather than by the physics engine
@@ -1832,7 +1845,13 @@ export class GameScene extends Phaser.Scene {
       if (this.overlaid) this.three.lights(dt, this.bolts.flying, this.orbs.map(o => {
         o.glow.setVisible(false);
         o.shadow.setVisible(false);
-        return { x: o.x, y: o.y, up: o.y - o.glow.y, alpha: o.glow.alpha, scale: o.glow.scaleX };
+        // Show where the guided drop came from, even if it lands beyond an adjacent soldier.
+        const t = o.origin ? Math.min(1, o.animation / .5) : 1;
+        return {
+          x: o.origin ? Phaser.Math.Linear(o.origin.x, o.x, t) : o.x,
+          y: o.origin ? Phaser.Math.Linear(o.origin.y, o.y, t) : o.y,
+          up: o.y - o.glow.y + 72 * t * (1 - t), alpha: o.glow.alpha, scale: o.glow.scaleX,
+        };
       }), this.abilities.pending.map(p => ({ x: p.x, y: p.y, share: Math.min(1, p.t / STRIKE.delay) })), this.abilities.healShare,
         this.machi.channelling === 'call' ? this.machi.channelShare : null);
       if (this.hero === 'inti') this.showEnemyLife();
@@ -1915,6 +1934,8 @@ export class GameScene extends Phaser.Scene {
         }
       }
       this.three.draw(this.study ?? centre, dt, rebirth);
+      this.tutorial?.follow(this.three.view, this.machi);
+      this.tutorial?.pointToOrb(this.three.view, this.orbs[0]);
       // What is still drawn in 2D, over it: on its pixels, about the same spot.
       if (this.overlaid) {
         // A ring of her light under whom she is locked onto.
@@ -2055,6 +2076,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.readying = want && this.machi.isShouldering ? want : null;
     if (!this.machi.takeShot()) return;
+    this.tutorial?.record(this.loosed === 'grenade' ? 'second' : 'first');
     this.loosing = null;
     const { x, y } = this.machi;
     if (this.loosed === 'grenade') {
@@ -2200,9 +2222,11 @@ export class GameScene extends Phaser.Scene {
         spark.velocityY += blow.dy * 45;
       }
       struck = true;
-      this.fury.gain(BLOW * this.bonus('flow'));
+      this.fury.gain(BLOW * this.bonus('flow') * (this.tutorial ? practiceGains.fury : 1));
     }
-    if (struck && brimming && !this.wrath.active) this.charge.add(ULTIMATE / tune.blows);
+    if (struck && brimming && !this.wrath.active) {
+      this.charge.add(ULTIMATE / (this.tutorial ? practiceGains.blowsForIra : tune.blows));
+    }
     // A blow that connects is felt.
     if (struck) this.shake(70, 0.003);
   }
@@ -2292,6 +2316,7 @@ export class GameScene extends Phaser.Scene {
       this.motes.emitParticleAt(at.x + Phaser.Math.Between(-10, 10), at.y - Phaser.Math.Between(10, 70), 1);
     }
     if (events.healed) {
+      this.tutorial?.record('second');
       this.vitals.heal(HEAL.amount * this.bonus('second'));
       // Her power rids her of the plague (the user, 27/10/2026).
       this.plague.cure();
@@ -2302,6 +2327,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    if (events.cast) this.tutorial?.record('first');
     if (events.cast && this.shownIn3d) this.three?.strike(this.machi, events.cast);
     if (events.cast) this.tell({ kind: 'strike', cx: this.machi.x, cy: this.machi.y, ax: events.cast.x, ay: events.cast.y });
     for (const patch of events.struck) {
@@ -2363,9 +2389,9 @@ export class GameScene extends Phaser.Scene {
   // does nothing; returns whether it counted.
   private hurt(amount = 1): boolean {
     // While she heals no blow nor ball hurts her (the user, 27/10/2026): she stands still a second for it.
-    if (this.nahuelDemo || this.victory || cheats.unhurt || this.machi.isDashing || this.abilities.isHealing || !this.vitals.hit(this.wrath.active, amount)) return false;
+    if (this.nahuelDemo || this.victory || cheats.unhurt || this.machi.isDashing || this.abilities.isHealing || !this.vitals.hit(this.wrath.active || !!this.tutorial, amount)) return false;
     // Being hurt angers him.
-    if (this.hero === 'cabral') this.fury.gain(WOUND * this.bonus('flow'));
+    if (this.hero === 'cabral') this.fury.gain(WOUND * this.bonus('flow') * (this.tutorial ? practiceGains.fury : 1));
     this.flash = 1;
     if (!this.vitals.standing) this.fall();
     return true;
@@ -3330,7 +3356,19 @@ export class GameScene extends Phaser.Scene {
     return { x: at.x + this.strikeAim.x, y: at.y + this.strikeAim.y * ISO_Y };
   }
 
-  /** How much of her life is left, from 0 to 1. */
+  // The first reward must land outside the pickup radius even after a point-blank kill.
+  private lessonDrop(at: Vec): Vec {
+    const distance = ground(at, this.machi);
+    if (distance >= 90 && distance <= 170) return at;
+    const angle = Math.atan2((at.y - this.machi.y) / ISO_Y, at.x - this.machi.x);
+    for (const turn of [0, .8, -.8, 1.6, -1.6, Math.PI]) {
+      const x = this.machi.x + 115 * Math.cos(angle + turn);
+      const y = this.machi.y + 115 * Math.sin(angle + turn) * ISO_Y;
+      if (this.walkable(x, y)) return { x, y };
+    }
+    return this.start;
+  }
+
   // Whatever Inti kills leaves an orb where it fell. It lies there a short
   // while, flickering before it goes out, and is hers if she reaches it.
   private updateOrbs(dt: number, pauseLifetime: boolean): void {
@@ -3339,23 +3377,29 @@ export class GameScene extends Phaser.Scene {
       if (foe.alive) this.standing.add(foe);
       else this.standing.delete(foe);
       if (!was || foe.alive || this.hero !== 'inti') continue;
+      const teaching = this.tutorial?.step === 'attack';
+      if (teaching) this.tutorial?.record('attack');
+      const drop = teaching ? this.lessonDrop(foe.ground) : foe.ground;
       const count = foe === this.hunt?.team[1] || foe === this.arrayan?.actor ? 4 : 1;
       for (let i = 0; i < count; i++) {
-        const x = foe.ground.x + (count > 1 ? 23*Math.cos(i*Math.PI/2) : 0);
-        const y = foe.ground.y + (count > 1 ? 12*Math.sin(i*Math.PI/2) : 0);
+        const x = drop.x + (count > 1 ? 23*Math.cos(i*Math.PI/2) : 0);
+        const y = drop.y + (count > 1 ? 12*Math.sin(i*Math.PI/2) : 0);
         this.orbs.push({
-          x, y, t: 0, animation: 0,
+          x, y, t: 0, animation: 0, origin: teaching ? foe.ground : undefined,
           glow: this.add.image(x, y, 'soul-orb').setBlendMode(Phaser.BlendModes.ADD),
           shadow: this.add.ellipse(x, y, 8, 3, 0x000000, 0.25),
         });
       }
     }
     const scale = this.runItems?.orbScale ?? 1;
+    // The lesson starts at the kill, including the brief transition before the prompt.
+    const step = this.tutorial?.step;
+    const guided = step === 'attack' || step === 'orb';
     const lifetime = tune.orbLife * scale;
     for (const orb of this.orbs) {
       // Keep the final drop visible while the camera takes control.
       orb.animation += dt;
-      if (!pauseLifetime) orb.t += dt;
+      if (!pauseLifetime && !guided) orb.t += dt;
       const left = lifetime - orb.t;
       // It hovers, bobbing, and blinks faster and faster at the end.
       const up = ORB.height + Math.sin(orb.animation * 4) * 2;
@@ -3364,7 +3408,8 @@ export class GameScene extends Phaser.Scene {
         .setAlpha(0.35 + 0.65 * blink).setScale(Math.min(1, orb.animation / 0.25));
       orb.shadow.setPosition(Math.round(orb.x), Math.round(orb.y)).setDepth(orb.y - 0.5);
       const near = reachesOrb(orb, this.machi, scale);
-      if (near && this.vitals.standing) {
+      if (near && this.vitals.standing && step !== 'attack') {
+        if (step === 'orb') this.tutorial?.record('orb');
         const mana = this.runItems?.manaPerOrb;
         if (mana) this.abilities.mana = Math.min(MANA, this.abilities.mana + mana);
         // While the nahuel is out she is not yet gathering for the next.
@@ -3396,7 +3441,7 @@ export class GameScene extends Phaser.Scene {
         called = true;
       }
     }
-    const free = called && standing && !this.machi.isDashing;
+    const free = called && standing && !this.machi.isDashing && (!this.tutorial || this.tutorial.step === 'ultimate');
     // Inti's is the nahuel: it comes out of the light at her side.
     // She calls it by beating her kultrún; it comes on the beat.
     if (free && this.hero === 'inti' && !this.nahuel.present && this.calling === null && this.charge.spend()) {
@@ -3407,6 +3452,7 @@ export class GameScene extends Phaser.Scene {
     if (this.calling !== null && (this.calling -= dt) <= 0) {
       this.calling = null;
       this.nahuel.summon({ x: this.machi.x + 34, y: this.machi.y + 6 }, tune.beast * this.bonus('ultimate'));
+      this.tutorial?.record('ultimate');
       // In 3D a shaft of her light runs to where it comes out, and flares there, and the world shakes
       // with it, hard and then dying away (the user wanted it felt as something great).
       if (this.overlaid) this.three?.summoned({ x: this.machi.x + 34, y: this.machi.y + 6 });
@@ -3430,6 +3476,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (free && this.hero === 'cabral' && !this.wrath.active && this.charge.spend()) {
       this.wrath.start(tune.rage * this.bonus('ultimate'));
+      this.tutorial?.record('ultimate');
       this.readying = null;
       this.machi.lower();
       this.machi.channel(RAGE.roar, 'roar');
@@ -3448,6 +3495,35 @@ export class GameScene extends Phaser.Scene {
       if (!foe.alive || ground({ x, y }, spot) > RAGE.aura + foe.girth) continue;
       this.wound(foe, spot.x - x || 1, spot.y - y, hurt);
       this.sparks.emitParticleAt(foe.body.x, foe.body.y, 5);
+    }
+  }
+
+  /** One sparring partner, reused even if the player needs several attempts. */
+  private practice(dt: number, moved: number) {
+    const guide = this.tutorial!;
+    const before = guide.step;
+    if (this.hero === 'cabral') guide.resources(this.charge.value / ULTIMATE, this.fury.value);
+    guide.update(dt, moved);
+    if (!guide.fighting || !guide.step || guide.step === 'orb') return;
+    if (this.hero === 'inti' && guide.step !== before) {
+      this.abilities.mana = MANA;
+      if (guide.step === 'ultimate') this.chargeUp();
+    }
+    // Lawen requires a wound even if the player dodged every attack.
+    if (this.hero === 'inti' && guide.step === 'second' && !guide.passed && this.vitals.life === this.vitals.max) {
+      this.vitals.life = Math.max(1, this.vitals.max - 2);
+    }
+    const partner = this.realistas[0];
+    if (!partner) {
+      const soldier = new Trooper(this, 'sableador', ...this.before(this.machi, this.start)).sent(this.walkable);
+      this.realistas.push(soldier);
+      this.physics.add.overlap(this.bolts.bodies, soldier.zone, this.struck);
+    } else if (!partner.alive && (before === 'orb' || (this.practiceRespawn += dt) >= 1.8)) {
+      this.practiceRespawn = 0;
+      partner.revive();
+      // Inti may be standing on his original post after collecting the orb.
+      const [x, y] = this.before(this.machi, this.start);
+      partner.shove(x - partner.ground.x, (y - partner.ground.y) / ISO_Y);
     }
   }
 
@@ -3755,6 +3831,10 @@ export class GameScene extends Phaser.Scene {
       for (const other of this.realistas) if (other === foe || ground(other.ground, foe.ground) <= ALARM) other.provoke(PROVOKED);
     }
     foe.hit(dx, dy, amount * (stat ? this.bonus(stat) * this.pack.gives(stat) : 1));
+    if (this.tutorial) {
+      if (this.hero === 'cabral' && stat === 'basic') this.tutorial.record('attack');
+      return;
+    }
     if (foe.alive || foe === this.arrayan?.actor || (foe instanceof Trooper && this.hunt?.team.includes(foe))) return;
     // Bringing it down is worth experience, and it leaves what it had on it.
     if (foe instanceof Trooper) {
@@ -3790,6 +3870,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   get session() {
+    if (this.tutorial) return 'tutorial';
     if (this.vs || this.versusAsked) return 'versus';
     if (this.paths) return this.journey ? 'run' : 'camp';
     if (this.hero === 'cabral' && this.map === MAPS.cabral) return 'campaign';

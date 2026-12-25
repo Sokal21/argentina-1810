@@ -25,4 +25,20 @@ describe('Güemes · apuntado independiente de la marcha', () => {
       }
     }
   });
+
+  it('keeps the stance when reversing sideways mid-swing, even across the angle seam', () => {
+    for (let i=0; i<360; i+=15) {
+      const aim = i*rad;
+      for (const side of [-1,1]) {
+        const travel = aim+side*Math.PI/2;
+        const first = steer(travel,aim,false);
+        const reverse = steer(travel+Math.PI,aim,false,first.feet);
+        expect(reverse.backwards).toBe(true);
+        expect(wrap(reverse.feet-first.feet)).toBeCloseTo(0);
+        const resume = steer(travel,aim,true,reverse.feet);
+        expect(resume.backwards).toBe(false);
+        expect(wrap(resume.feet-first.feet)).toBeCloseTo(0);
+      }
+    }
+  });
 });

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" shape-rendering="crispEdges">
+  <!-- A brass corner plate, with a recessed rivet and stepped filigree. -->
+  <path fill="#130e10" d="M0 0h20v2h5v3h3v3h-5v2h-8v3h-2v2h-3v8H8v5H5v-3H2v-5H0z"/>
+  <path fill="#734020" d="M1 1h18v2h5v2h2v2h-5v2h-7v3h-2v2H9v7H7v5H5v-2H3v-5H1z"/>
+  <path fill="#c28a40" d="M1 1h17v2h5v2h2v1h-5v2h-7v3h-2v2H8v7H6v5H5v-2H3v-5H1z"/>
+  <path fill="#ffe39a" d="M1 1h17v1H2v16H1zM3 18h1v5H3zM18 3h5v1h-5zM9 11h2v1H9zM11 9h1v2h-1z"/>
+  <path fill="#58321e" d="M3 3h12v1h4v1h-6v1h-2v2H8v3H6v2H5v6H4v-4H3z"/>
+  <path fill="#f3ba57" d="M5 4h2v1h1v2H7v1H5V7H4V5h1zM13 6h5v1h-5zM6 13h1v5H6z"/>
+  <path fill="#fff2b7" d="M5 4h2v1H5zM4 5h1v2H4zM10 10h1v1h-1z"/>
+  <path fill="#1e1212" d="M6 6h2v1H7v1H6z"/>
+</svg>

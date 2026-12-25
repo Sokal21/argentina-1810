@@ -242,7 +242,8 @@ export class TitleScene extends Phaser.Scene {
     }
     document.body.classList.add('playing');
     this.scene.launch('hud');
-    this.scene.start('game', { hero: straight === 'inti' ? 'inti' : 'cabral' });
+    this.scene.start('game', { hero: straight === 'inti' ? 'inti' : 'cabral',
+      tutorial: new URLSearchParams(location.search).get('tutorial') === '1' });
   }
 
   // A soft gold disc that fades out, for the glow behind the sun.

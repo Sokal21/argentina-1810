@@ -15,7 +15,7 @@ import { finish, finishing, LOOK, sunWay, type Look } from './look';
 import { PixelPass } from './pixels';
 import { Motion } from './motion';
 import { shadeIn } from './paint';
-import { PITCH } from './space';
+import { ground, PITCH } from './space';
 
 // The camera, the light and the pixels. The world is drawn at a few times fewer pixels than the
 // screen has, and each of them shown as a square block; one of those pixels is one unit of the
@@ -363,6 +363,22 @@ export class View {
     spot.addScaledVector(this.sunUp, Math.round(y / this.texel.y) * this.texel.y - y);
     this.sun.target.position.copy(spot);
     this.sun.position.copy(spot).addScaledVector(this.sunward, OFF);
+  }
+
+  /** Place a line of dialogue over a world position, optionally keeping it in the viewport. */
+  overhead(sign: HTMLElement, at: { x: number; y: number }, height: number, top?: number) {
+    this.camera.updateMatrixWorld();
+    const p = ground(at.x, at.y, height).project(this.camera);
+    const box = this.renderer.domElement.getBoundingClientRect();
+    let x = box.left + (p.x + 1) / 2 * box.width;
+    let y = box.top + (1 - p.y) / 2 * box.height;
+    if (top !== undefined) {
+      const inset = sign.offsetWidth / 2 + 8;
+      x = THREE.MathUtils.clamp(x, inset, window.innerWidth - inset);
+      y = THREE.MathUtils.clamp(y, sign.offsetHeight + top, window.innerHeight - 12);
+    }
+    sign.style.left = `${Math.round(x)}px`;
+    sign.style.top = `${Math.round(y)}px`;
   }
 
   /** A point of the page (as a pointer gives it), as a point of the picture from -1 to 1 each way. */

@@ -20,17 +20,43 @@ describe('Güemes · boleadoras', () => {
     expect(b.phase).toBe('ready');
   });
 
-  it('queues taps through the draw and allows interrupted holds to cancel', () => {
+  it('allows interrupted holds to cancel', () => {
     const b = new Boleo();
     b.press(0);
     b.cancel();
     expect(b.phase).toBe('ready');
+  });
+
+  it('cancels a tap or an incomplete turn without launching later', () => {
+    let landings = 0;
+    const b = new Boleo(() => landings++);
+    for (const time of [0, .2, BOLEO.draw, BOLEO.draw + BOLEO.period / 2 - .01]) {
+      b.press(0);
+      b.update(time, 0, 0, []);
+      expect(b.release()).toBe(false);
+      expect(b.phase).toBe('ready');
+      expect(b.winding).toBe(0);
+      b.update(2, 0, 0, []);
+      expect(b.distance).toBe(0);
+    }
+    expect(landings).toBe(0);
+  });
+
+  it('allows a throw after half a turn and only on release', () => {
+    const b = new Boleo();
     b.press(0);
-    b.release();
-    b.update(.2, 0, 0, []);
+    for (let i=0; i<45; i++) b.update(1/60, 0, 0, []);
+    expect(b.charged).toBe(true);
+    expect(b.phase).toBe('spin');
+    expect(b.release()).toBe(true);
+    b.aim(Math.PI);
+    b.update(.02, 0, 0, []);
+    expect(b.phase).toBe('throw');
+    expect(b.angle).toBe(0);
+    expect(b.throwing).toBeCloseTo(.02);
     expect(b.distance).toBe(0);
-    b.update(.6, 0, 0, []);
-    expect(b.distance).toBeGreaterThan(0);
+    b.update(BOLEO.release, 0, 0, []);
+    expect(b.distance).toBeCloseTo(.02 * BOLEO.speed);
   });
 
   it('misses targets outside the corridor, behind or beyond the swept segment', () => {

@@ -48,32 +48,6 @@
     position: fixed; left: 8px; bottom: 6px; color: #8f8168; font: 11px/1 ui-monospace, Menlo, Consolas, monospace;
     text-shadow: 0 1px 0 #000; user-select: none; pointer-events: none;
   }
-  /* Escape stops the game and opens this: the effects to turn on and off, and the keys. Nothing
-     of it is on screen while playing. */
-  #pause {
-    position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center;
-    background: rgba(12, 10, 8, .72); color: #f0e3c4; user-select: none;
-    font: 21px/1.2 'Jacquard 12', Georgia, serif; letter-spacing: .02em;
-  }
-  #pause[hidden] { display: none; }
-  #pause .panel {
-    box-sizing: border-box; width: min(720px, 94vw); max-height: 94vh; overflow-y: auto; padding: 22px 30px 18px;
-    background: #16120f; box-shadow: 0 0 0 3px #e2c478, 0 0 0 6px #0a0807;
-  }
-  #pause h1 { margin: 0 0 6px; font: 63px/1 'Jacquard 12', Georgia, serif; font-weight: normal; letter-spacing: .04em; text-align: center; text-shadow: 0 3px 0 #0a0807; }
-  #pause h2 { margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #3a3027; font: inherit; font-weight: normal; color: #e2c478; }
-  #fx { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 26px; }
-  #fx button { all: unset; cursor: pointer; display: flex; gap: 10px; padding: 1px 6px; color: #8f8168; }
-  #fx button:hover, #fx button:focus-visible { background: #2a2018; }
-  #fx button b { font-weight: normal; color: #6b5c44; min-width: 1em; }
-  #fx button::after { content: 'no'; margin-left: auto; color: #6b5c44; }
-  #fx button.on { color: #f0e3c4; }
-  #fx button.on b { color: #ff7a00; }
-  #fx button.on::after { content: 'sí'; color: #8fd18a; }
-  #keys, #taps { display: grid; grid-template-columns: auto 1fr; gap: 2px 22px; margin: 0; }
-  #keys dt, #taps dt { color: #ff7a00; white-space: nowrap; }
-  #keys dd, #taps dd { margin: 0; color: #cdbf9d; }
-  #keys[hidden], #taps[hidden] { display: none; }
   /* The gamepad: drawn, each button pointed to with what it does. */
   #padmap[hidden] { display: none; }
   #padmap svg { display: block; width: 100%; height: auto; }
@@ -102,33 +76,10 @@
   #update-note { color: #e2c478; text-align: center; overflow-wrap: anywhere; }
   #update-note:empty { display: none; }
   #release { color: #cdbf9d; font: 11px/1.4 Silkscreen, monospace; text-align: center; margin: 18px 0 4px; overflow-wrap: anywhere; }
-  #pause .saved { margin: 12px 0 0; color: #cdbf9d; text-align: center; }
-  #pause .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin: 12px 0; }
-  #pause .actions .leave { display: block; box-sizing: border-box; max-width: 100%; margin: 0; padding: 11px 18px 12px; text-align: center; }
-  #pause .actions .leave:is(:hover, :focus-visible) { background: #493620; color: #ffefb8; }
-  #pause .actions .sure { background: #7a2416; }
-  #pause #restart[hidden], #pause .actions [hidden], #pause small[hidden] { display: none; }
-  #pause .music { display: flex; align-items: center; gap: 14px; }
-  #pause .music input { flex: 1; accent-color: #e2c478; height: 28px; }
-  #pause .music span { min-width: 3em; text-align: right; color: #cdbf9d; }
-  #pause .music .again { margin: 0; }
-  #pause .again { all: unset; cursor: pointer; display: block; width: max-content; padding: 8px 18px 9px; color: #e0604a; box-shadow: 0 0 0 2px #7a2416, 0 0 0 4px #0a0807; }
-  #pause .again:hover, #pause .again:focus-visible { background: #2a1610; }
-  #pause .again.sure { background: #7a2416; color: #f0e3c4; }
-  #pause .quality { margin-top: 10px; color: #cdbf9d; box-shadow: 0 0 0 2px #6b5c44, 0 0 0 4px #0a0807; }
-  #pause small { display: block; margin-top: 16px; text-align: center; font-size: 21px; color: #6b5c44; }
   /* A way out of anything that a key closes, for whoever has no keys. */
   .leave { all: unset; cursor: pointer; display: none; margin: 14px auto 0; padding: 8px 26px 9px; background: #2a2018; color: #f0e3c4; box-shadow: 0 0 0 2px #e2c478, 0 0 0 4px #0a0807; font: 21px/1 'Jacquard 12', Georgia, serif; letter-spacing: .04em; }
   .leave:active { background: #3a2c20; }
   body.touch .leave { display: block; width: max-content; }
-  body.touch #pause small, body.touch #fx button b, body.touch #fx .mouse { display: none; }
-  body.touch #fx button { padding: 7px 6px; }
-  body.touch #pause .panel { padding: 16px 18px 0; }
-  body.touch #pause .panel { padding-bottom: 16px; }
-  body.touch #pause .again { box-sizing: border-box; max-width: 100%; }
-  body.touch #pause .music input { min-width: 0; }
-  body.touch #pause .music { gap: 8px; }
-  @media (max-width: 560px) { #fx { grid-template-columns: 1fr; } #pause h1 { font-size: 42px; } }
   #start {
     position: fixed; left: 0; right: 0; bottom: 7vh; text-align: center; display: none;
     font: 21px/1 'Jacquard 12', Georgia, serif; letter-spacing: .06em;
@@ -307,116 +258,127 @@
     <button id="dialog-leave" class="leave">Irse</button>
   </div>
 </div>
-<div id="pause" hidden>
+<div id="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
   <div class="panel">
-    <h1>Pausa</h1>
-    <div class="actions">
-      <button id="resume" class="leave">Seguir</button>
-      <button id="switch-hero" class="leave">Cambiar de personaje</button>
+    <div class="pause-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <header>
+      <div class="mode-crest" aria-hidden="true"><i></i></div>
+      <h1 id="pause-title">Pausa</h1>
+    </header>
+    <div id="pause-actions">
+      <button id="resume">Continuar</button>
+      <button id="show-controls" aria-controls="pause-controls">Controles</button>
+      <button id="show-settings" aria-controls="pause-settings">Ajustes</button>
+      <button id="again">Reiniciar</button>
+      <button id="switch-hero">Cambiar de personaje</button>
+      <p class="saved" role="status"></p>
     </div>
-    <p class="saved" role="status"></p>
-    <h2>Efectos</h2>
-    <div id="fx"></div>
-    <h2>Música</h2>
-    <div class="music"><button id="mute" class="again">Silenciar</button><input id="volume" type="range" min="0" max="100" step="5" aria-label="Volumen de la música"><span id="volume-shown"></span></div>
-    <h2>Brillo</h2>
-    <div class="music"><input id="brightness" type="range" min="100" max="200" step="10" aria-label="Brillo de la imagen"><span id="brightness-shown"></span></div>
-    <h2>Controles</h2>
-    <dl id="keys">
-      <dt>W A S D · clic derecho</dt><dd>Moverse</dd>
-      <dt>Clic · Espacio</dt><dd>Atacar</dd>
-      <dt>Flechas</dt><dd>Atacar hacia ese lado; dos juntas, en diagonal</dd>
-      <dt>Shift</dt><dd>Esquivar</dd>
-      <dt>X, mantener · doble toque</dt><dd>Correr, mientras dure el aliento: manteniendo X, o tocando dos veces rápido una dirección</dd>
-      <dt>Q · E</dt><dd>Habilidades</dd>
-      <dt>R</dt><dd>Definitiva, cuando está cargada</dd>
-      <dt>C</dt><dd>Tomar un trago del frasco</dd>
-      <dt>T</dt><dd>Comprar, junto a quien vende</dd>
-      <dt>I</dt><dd>Personaje: nivel, puntos, lo que lleva y lo que sabe</dd>
-      <dt>F</dt><dd>Hablar, levantar; junto a lo que escoltás, que espere o que te siga</dd>
-      <dt>1 a 5</dt><dd>Prender y apagar un efecto</dd>
-      <dt>0</dt><dd>Apagar todos los efectos</dd>
-      <dt>M</dt><dd>Apuntar con el mouse</dd>
-      <dt>Esc</dt><dd>Pausa</dd>
-    </dl>
-    <dl id="taps" hidden>
-      <dt>Palanca</dt><dd>Moverse: aparece donde apoyes el pulgar izquierdo</dd>
-      <dt>Botón grande</dt><dd>Atacar. Va solo al enemigo más cercano; arrastralo para apuntar</dd>
-      <dt>»</dt><dd>Esquivar</dd>
-      <dt>»» Correr</dt><dd>Tocalo para correr y de nuevo para caminar. Gasta aliento</dd>
-      <dt>Habilidades</dt><dd>Mantené y arrastrá para apuntar, soltá para usarla. Un toque va al más cercano</dd>
-      <dt>Frasco</dt><dd>Tomar un trago</dd>
-      <dt>Cartel</dt><dd>Hablar, levantar y comprar aparecen cuando hay con qué</dd>
-      <dt>Libro</dt><dd>Personaje: nivel, puntos, lo que lleva y lo que sabe</dd>
-    </dl>
-    <div id="padmap" hidden>
-      <svg viewBox="0 0 760 360" role="img" aria-label="Los botones del joystick y lo que hace cada uno">
-        <g class="lines">
-          <path d="M172 52 H232 L268 74" />
-          <path d="M564 52 H528 L492 74" /><path d="M564 98 H530 L498 100" />
-          <path d="M352 168 V318" /><path d="M408 168 V318" />
-        </g>
-        <g class="body">
-          <rect x="243" y="62" width="52" height="22" rx="9" /><rect x="465" y="62" width="52" height="22" rx="9" />
-          <rect x="236" y="92" width="72" height="14" rx="7" /><rect x="452" y="92" width="72" height="14" rx="7" />
-          <path d="M270 110 Q380 96 490 110 Q545 118 560 170 Q586 268 560 304 Q540 330 505 300 Q470 262 440 258 L320 258 Q290 262 255 300 Q220 330 200 304 Q174 268 200 170 Q215 118 270 110 Z" />
-        </g>
-        <g class="parts">
-          <circle cx="285" cy="160" r="22" /><circle cx="285" cy="160" r="13" class="cap" />
-          <circle cx="430" cy="215" r="20" /><circle cx="430" cy="215" r="12" class="cap" />
-          <path d="M322 196 h16 v12 h12 v16 h-12 v12 h-16 v-12 h-12 v-16 h12 Z" class="cap" />
-          <circle cx="352" cy="160" r="7" /><circle cx="408" cy="160" r="7" /><circle cx="380" cy="134" r="11" class="cap" />
-          <circle cx="475" cy="137" r="11" class="y" /><circle cx="452" cy="160" r="11" class="x" />
-          <circle cx="498" cy="160" r="11" class="b" /><circle cx="475" cy="183" r="11" class="a" />
-          <text x="475" y="142" class="letter">Y</text><text x="452" y="165" class="letter">X</text>
-          <text x="498" y="165" class="letter">B</text><text x="475" y="188" class="letter">A</text>
-          <text x="269" y="78" class="letter small">LT</text>
-          <path d="M172 150 H240 L263 160" class="over" /><path d="M172 230 H296 L312 218" class="over" /><text x="491" y="78" class="letter small">RT</text>
-          <text x="272" y="103" class="letter small">LB</text><text x="488" y="103" class="letter small">RB</text>
-        </g>
-        <g class="labels">
-          <text x="166" y="146" text-anchor="end"><tspan class="k">Stick</tspan> moverse</text>
-          <text x="166" y="170" text-anchor="end"><tspan class="k">L3</tspan> correr</text>
-          <text x="166" y="250" text-anchor="end"><tspan class="k">←</tspan> tienda <tspan class="k">↑↓</tspan> elegir</text>
-          <text x="570" y="168"><tspan class="a">A</tspan> hablar · elegir</text>
-          <g class="for-cabral">
-            <text x="166" y="57" text-anchor="end"><tspan class="k">LT</tspan> el mosquete</text>
-            <text x="166" y="78" text-anchor="end" class="soft">mantené para apuntar</text>
-            <text x="166" y="226" text-anchor="end"><tspan class="k">↑</tspan> furia</text>
-            <text x="570" y="57"><tspan class="k">RT</tspan> sablazo</text>
-            <text x="570" y="78" class="soft">con <tspan class="k">LT</tspan>, disparar</text>
-            <text x="570" y="103"><tspan class="k">RB</tspan> granada: mantené</text>
-            <text x="570" y="124" class="soft">apuntá con el stick, <tspan class="k">RT</tspan> la tira</text>
-            <text x="570" y="194"><tspan class="b">B</tspan> rodar · volver</text>
-            <text x="570" y="220"><tspan class="x">X</tspan> tomar del chifle</text>
+    <div id="pause-settings" class="pause-page" hidden>
+      <div class="setting">
+        <button id="mute">Silenciar música</button>
+        <input id="volume" type="range" min="0" max="100" step="5" aria-label="Volumen de la música"><span id="volume-shown"></span>
+      </div>
+      <div class="setting">
+        <label for="brightness">Brillo</label>
+        <input id="brightness" type="range" min="100" max="200" step="10"><span id="brightness-shown"></span>
+      </div>
+      <button id="quality">Calidad</button>
+      <h2>Efectos y apuntado</h2>
+      <div id="fx"></div>
+      <p id="update-note"></p>
+      <p id="release"></p>
+      <a href="https://1810.turbiocity.com/privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad</a>
+    </div>
+    <div id="pause-controls" class="pause-page" hidden>
+      <p id="pause-tip"></p>
+      <dl id="keys">
+        <dt>W A S D · clic derecho</dt><dd>Moverse</dd>
+        <dt>Clic · Espacio</dt><dd>Atacar</dd>
+        <dt>Flechas</dt><dd>Atacar en una dirección o en diagonal</dd>
+        <dt>Shift</dt><dd>Esquivar</dd>
+        <dt>X · doble toque</dt><dd>Mantené X o pulsá una dirección dos veces para correr</dd>
+        <dt>Q · E</dt><dd>Habilidades</dd>
+        <dt>R</dt><dd>Definitiva, cuando está cargada</dd>
+        <dt>C</dt><dd>Tomar un trago del frasco</dd>
+        <dt>T</dt><dd>Comprar, junto a quien vende</dd>
+        <dt>I</dt><dd>Ver nivel, equipo y habilidades</dd>
+        <dt>F</dt><dd>Hablar, recoger o dar órdenes de escolta</dd>
+        <dt>1 a 5</dt><dd>Prender y apagar un efecto</dd>
+        <dt>0</dt><dd>Apagar todos los efectos</dd>
+        <dt>M</dt><dd>Apuntar con el mouse</dd>
+        <dt>Esc</dt><dd>Pausa</dd>
+      </dl>
+      <dl id="taps" hidden>
+        <dt>Palanca</dt><dd>Movete con el pulgar izquierdo</dd>
+        <dt>Botón grande</dt><dd>Atacá al más cercano o arrastrá para apuntar</dd>
+        <dt>»</dt><dd>Esquivar</dd>
+        <dt>»» Correr</dt><dd>Tocalo para correr y de nuevo para caminar. Gasta aliento</dd>
+        <dt>Habilidades</dt><dd>Mantené y arrastrá para apuntar, soltá para usarla. Un toque va al más cercano</dd>
+        <dt>Frasco</dt><dd>Tomar un trago</dd>
+        <dt>Cartel</dt><dd>Hablar, levantar y comprar aparecen cuando hay con qué</dd>
+        <dt>Libro</dt><dd>Ver nivel, equipo y habilidades</dd>
+      </dl>
+      <div id="padmap" hidden>
+        <svg viewBox="0 0 760 360" role="img" aria-label="Los botones del joystick y lo que hace cada uno">
+          <g class="lines">
+            <path d="M172 52 H232 L268 74" />
+            <path d="M564 52 H528 L492 74" /><path d="M564 98 H530 L498 100" />
+            <path d="M352 168 V318" /><path d="M408 168 V318" />
           </g>
-          <g class="for-inti">
-            <text x="166" y="57" text-anchor="end"><tspan class="k">LT</tspan> el rayo: mantené</text>
-            <text x="166" y="78" text-anchor="end" class="soft">apuntá con el stick derecho</text>
-            <text x="166" y="226" text-anchor="end"><tspan class="k">↑</tspan> llamar al nahuel</text>
-            <text x="570" y="57"><tspan class="k">RT</tspan> orbe</text>
-            <text x="570" y="78" class="soft">con <tspan class="k">LT</tspan>, lanzar el rayo</text>
-            <text x="570" y="103"><tspan class="k">RB</tspan> curarse</text>
-            <text x="570" y="124" class="soft">si te falta vida</text>
-            <text x="570" y="194"><tspan class="b">B</tspan> esquivar · volver</text>
-            <text x="570" y="220"><tspan class="x">X</tspan> tomar del frasco</text>
-            <text x="596" y="250"><tspan class="k">R3</tspan> fijar enemigo</text>
-            <text x="596" y="271" class="soft">stick der.: cambiar</text>
+          <g class="body">
+            <rect x="243" y="62" width="52" height="22" rx="9" /><rect x="465" y="62" width="52" height="22" rx="9" />
+            <rect x="236" y="92" width="72" height="14" rx="7" /><rect x="452" y="92" width="72" height="14" rx="7" />
+            <path d="M270 110 Q380 96 490 110 Q545 118 560 170 Q586 268 560 304 Q540 330 505 300 Q470 262 440 258 L320 258 Q290 262 255 300 Q220 330 200 304 Q174 268 200 170 Q215 118 270 110 Z" />
           </g>
-          <text x="352" y="340" text-anchor="end"><tspan class="k">⧉</tspan> tu hoja</text>
-          <text x="408" y="340"><tspan class="k">≡</tspan> pausa</text>
-        </g>
-      </svg>
+          <g class="parts">
+            <circle cx="285" cy="160" r="22" /><circle cx="285" cy="160" r="13" class="cap" />
+            <circle cx="430" cy="215" r="20" /><circle cx="430" cy="215" r="12" class="cap" />
+            <path d="M322 196 h16 v12 h12 v16 h-12 v12 h-16 v-12 h-12 v-16 h12 Z" class="cap" />
+            <circle cx="352" cy="160" r="7" /><circle cx="408" cy="160" r="7" /><circle cx="380" cy="134" r="11" class="cap" />
+            <circle cx="475" cy="137" r="11" class="y" /><circle cx="452" cy="160" r="11" class="x" />
+            <circle cx="498" cy="160" r="11" class="b" /><circle cx="475" cy="183" r="11" class="a" />
+            <text x="475" y="142" class="letter">Y</text><text x="452" y="165" class="letter">X</text>
+            <text x="498" y="165" class="letter">B</text><text x="475" y="188" class="letter">A</text>
+            <text x="269" y="78" class="letter small">LT</text>
+            <path d="M172 150 H240 L263 160" class="over" /><path d="M172 230 H296 L312 218" class="over" /><text x="491" y="78" class="letter small">RT</text>
+            <text x="272" y="103" class="letter small">LB</text><text x="488" y="103" class="letter small">RB</text>
+          </g>
+          <g class="labels">
+            <text x="166" y="146" text-anchor="end"><tspan class="k">Stick</tspan> moverse</text>
+            <text x="166" y="170" text-anchor="end"><tspan class="k">L3</tspan> correr</text>
+            <text x="166" y="250" text-anchor="end"><tspan class="k">←</tspan> tienda <tspan class="k">↑↓</tspan> elegir</text>
+            <text x="570" y="168"><tspan class="a">A</tspan> hablar · elegir</text>
+            <g class="for-cabral">
+              <text x="166" y="57" text-anchor="end"><tspan class="k">LT</tspan> el mosquete</text>
+              <text x="166" y="78" text-anchor="end" class="soft">mantené para apuntar</text>
+              <text x="166" y="226" text-anchor="end"><tspan class="k">↑</tspan> furia</text>
+              <text x="570" y="57"><tspan class="k">RT</tspan> sablazo</text>
+              <text x="570" y="78" class="soft">con <tspan class="k">LT</tspan>, disparar</text>
+              <text x="570" y="103"><tspan class="k">RB</tspan> granada: mantené</text>
+              <text x="570" y="124" class="soft">apuntá con el stick, <tspan class="k">RT</tspan> la tira</text>
+              <text x="570" y="194"><tspan class="b">B</tspan> rodar · volver</text>
+              <text x="570" y="220"><tspan class="x">X</tspan> tomar del chifle</text>
+            </g>
+            <g class="for-inti">
+              <text x="166" y="57" text-anchor="end"><tspan class="k">LT</tspan> el rayo: mantené</text>
+              <text x="166" y="78" text-anchor="end" class="soft">apuntá con el stick derecho</text>
+              <text x="166" y="226" text-anchor="end"><tspan class="k">↑</tspan> llamar al nahuel</text>
+              <text x="570" y="57"><tspan class="k">RT</tspan> orbe</text>
+              <text x="570" y="78" class="soft">con <tspan class="k">LT</tspan>, lanzar el rayo</text>
+              <text x="570" y="103"><tspan class="k">RB</tspan> curarse</text>
+              <text x="570" y="124" class="soft">si te falta vida</text>
+              <text x="570" y="194"><tspan class="b">B</tspan> esquivar · volver</text>
+              <text x="570" y="220"><tspan class="x">X</tspan> tomar del frasco</text>
+              <text x="596" y="250"><tspan class="k">R3</tspan> fijar enemigo</text>
+              <text x="596" y="271" class="soft">stick der.: cambiar</text>
+            </g>
+            <text x="352" y="340" text-anchor="end"><tspan class="k">⧉</tspan> tu hoja</text>
+            <text x="408" y="340"><tspan class="k">≡</tspan> pausa</text>
+          </g>
+        </svg>
+      </div>
     </div>
-    <button id="quality" class="again quality">Calidad: alta</button>
-    <div id="restart">
-      <h2>Partida</h2>
-      <button id="again" class="again">Empezar de nuevo</button>
-    </div>
-    <p id="update-note"></p>
-    <p id="release"></p>
-    <p style="text-align:center"><a style="color:#e2c478" href="https://1810.turbiocity.com/privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad</a></p>
-    <small>Esc para seguir</small>
+    <button id="pause-back" hidden>Volver</button>
   </div>
 </div>
 <div id="state"></div>

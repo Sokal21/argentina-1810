@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { Boleo } from '../src/guemes/boleo';
+import { practiceGains } from '../src/lessons';
 import { Temple } from '../src/guemes/temple';
 
 it('only a last-moment block earns Temple, and a wound can cost a ready charge', () => {
@@ -28,8 +29,14 @@ it('scores only once on impact or reaching max range, never during wind-up or re
     for (let i=0; i<100; ++i) b.update(.02,0,0,targets);
   };
   b.press(0);
+  b.update(.8,0,0,[]);
   b.release();
   step(true);
+  expect(temple.share).toBe(.15);
+  b.press(0);
+  b.update(.4,0,0,[]);
+  b.release();
+  step(false);
   expect(temple.share).toBe(.15);
   b.press(0);
   step(false);
@@ -37,7 +44,23 @@ it('scores only once on impact or reaching max range, never during wind-up or re
   step(false);
   expect(temple.share).toBe(.15);
   b.press(0);
+  b.update(.8,0,0,[]);
   b.release();
   step(false);
   expect(temple.share).toBe(.05);
+});
+
+it('practice speeds up only earned Temple without changing the parry window or losses', () => {
+  const practice = new Temple(practiceGains.temple);
+  expect(practice.share).toBe(0);
+  expect(practice.block(.25)).toBe(false);
+  practice.boleo(true);
+  expect(practice.share).toBe(.3);
+  expect(practice.block(.24)).toBe(true);
+  expect(practice.share).toBe(.8);
+  practice.hit();
+  practice.boleo(false);
+  expect(practice.share).toBe(.55);
+  practice.block(.1);
+  expect(practice.ready).toBe(true);
 });

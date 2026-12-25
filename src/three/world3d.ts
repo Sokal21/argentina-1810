@@ -795,19 +795,8 @@ export class World3D {
     Forest3D.seeThrough(this.hero.position.clone().setY(this.hero.position.y + 40), this.view.camera, this.view.sunward);
     // The sign over whoever it is for, above their head.
     if (this.signAt) {
-      this.view.camera.updateMatrixWorld();
-      const p = ground(this.signAt.at.x, this.signAt.at.y, this.signAt.over).project(this.view.camera);
-      const box = this.view.renderer.domElement.getBoundingClientRect();
-      let x = box.left + (p.x + 1) / 2 * box.width;
-      let y = box.top + (1 - p.y) / 2 * box.height;
-      if (this.signAt.traveler) {
-        // Keep the farewell readable as the camera pulls back to Inti.
-        const inset = this.sign.offsetWidth / 2 + 8;
-        x = THREE.MathUtils.clamp(x, inset, window.innerWidth - inset);
-        y = THREE.MathUtils.clamp(y, this.sign.offsetHeight + 50, window.innerHeight - 12);
-      }
-      this.sign.style.left = `${Math.round(x)}px`;
-      this.sign.style.top = `${Math.round(y)}px`;
+      const { at, over, traveler } = this.signAt;
+      this.view.overhead(this.sign, at, over, traveler ? 50 : undefined);
     }
     const tracks = this.tracks;
     tracks.begin(dt, centre, this.view.camera, this.view.look.bootShade);

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 192 42" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <!-- Taller, two-line version of the pause ribbon. -->
+  <defs>
+    <pattern id="cloth" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path fill="#fff0b5" opacity=".085" d="M0 0h1v1H0zM2 2h1v1H2z"/>
+    </pattern>
+    <g id="edge">
+      <path fill="#100c18" d="M0 4h12v38H4v-2H0v-4h2v-5h2v-5h2v-7H4v-5H2V9H0z"/>
+      <path fill="#77332a" d="M1 5h10v34H1v-3h2v-5h2v-5h2v-7H5v-5H3V9H1z"/>
+      <path fill="#381828" d="M6 7h5v31H2v-2h2v-5h2v-5h2v-7H6v-5H4v-4h2z"/>
+      <path fill="#d98c44" d="M1 5h9v1H1zM2 38h8v1H2z"/>
+      <path fill="#8e4b29" d="M9 2h3v37H9zM12 0h5v2h-5zM12 38h4v2h-4z"/>
+      <path fill="#f6bd68" d="M10 2h2v35h-2zM12 1h15v1H12zM12 37h14v1H12zM15 14h2v1h2v2h2v2h2v2h-2v2h-2v2h-2v1h-2v-3h2v-2h2v-2h-2v-2h-2z"/>
+      <path fill="#fff2b0" d="M12 1h14v1H12zM10 3h1v9h-1zM15 14h2v1h-2zM17 15h2v2h-2zM19 17h2v2h-2zM21 19h2v2h-2z"/>
+      <path fill="#d69247" d="M14 4h3v2h2v1h-3V6h-2zM14 35v-2h2v-1h3v1h-2v2z"/>
+    </g>
+  </defs>
+  <path fill="url(#cloth)" d="M11 2h170v35H11z"/>
+  <path fill="#100b14" d="M12 0h168v1H12zM12 38h168v2H12z"/>
+  <path fill="#c38142" d="M12 1h168v2H12zM12 36h168v2H12z"/>
+  <path fill="#ffda88" d="M12 1h168v1H12zM12 36h168v1H12z"/>
+  <use xlink:href="#edge"/><use xlink:href="#edge" transform="translate(192 0) scale(-1 1)"/>
+</svg>

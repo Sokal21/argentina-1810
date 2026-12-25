@@ -2,7 +2,7 @@ import { media } from '../media';
 import Phaser from 'phaser';
 import { touch } from '../touch';
 import { playMusic } from '../music';
-import type { Hero } from '../machi/data';
+import { launch, playMode, type Playable } from '../playMode';
 import { openLobby } from '../vs/lobby';
 import { beginLoading, loading, waitingForScene } from '../loading';
 import { load, saveWarning } from '../save';
@@ -19,7 +19,7 @@ const FPS = 8;            // of a card's animation, which only the chosen one pl
 const ICON = 18;        // display size, independent of the HUD image resolution
 
 interface Card {
-  hero: Hero | 'guemes';
+  hero: Playable;
   name: string;
   calling: string;
   accent: number;
@@ -108,7 +108,7 @@ export class SelectScene extends Phaser.Scene {
     this.texts.push(this.add.text(W / 2, 15, 'Elegí tu destino', {
       fontFamily: GOTHIC, fontSize: BIG, color: '#e2c478', stroke: '#0d0b12', strokeThickness: 4,
     }).setOrigin(0.5).setLetterSpacing(1));
-    this.texts.push(this.add.text(W / 2, H - 10, touch.on ? 'Tocá a quien quieras jugar' : 'Flechas para elegir   ·   Enter o clic para jugar', {
+    this.texts.push(this.add.text(W / 2, H - 10, touch.on ? 'Tocá un personaje para elegir el modo' : 'Flechas para elegir   ·   Enter o clic para continuar', {
       fontFamily: GOTHIC, fontSize: BIG, color: '#b8ad98', stroke: '#0d0b12', strokeThickness: 4,
     }).setOrigin(0.5).setScale(HALF));
 
@@ -148,7 +148,7 @@ export class SelectScene extends Phaser.Scene {
           fontFamily: GOTHIC, fontSize: BIG, color: '#f0e3c4', stroke: '#0d0b12', strokeThickness: 4,
         }).setOrigin(0.5).setLetterSpacing(1));
       }
-      // Pointing at a card chooses it; clicking it plays it.
+      // Let the chosen card keep moving behind the mode picker.
       picture.on('pointerover', () => this.choose(i));
       picture.on('pointerdown', () => { if (card.soon) return; this.choose(i); this.leave(); });
     });
@@ -162,12 +162,23 @@ export class SelectScene extends Phaser.Scene {
 
     const keys = this.input.keyboard;
     keys?.on('keydown-V', () => this.versus());
-    keys?.on('keydown-LEFT', () => this.choose(Math.max(0, this.chosen - 1)));
-    keys?.on('keydown-A', () => this.choose(Math.max(0, this.chosen - 1)));
-    keys?.on('keydown-RIGHT', () => this.choose(Math.min(CARDS.length - 1, this.chosen + 1)));
-    keys?.on('keydown-D', () => this.choose(Math.min(CARDS.length - 1, this.chosen + 1)));
-    keys?.on('keydown-ENTER', () => this.leave());
-    keys?.on('keydown-SPACE', () => this.leave());
+    const move = (direction: number) => (event: KeyboardEvent) => {
+      // Phaser can process the same queued key twice before the next frame.
+      event.stopPropagation();
+      this.choose(Phaser.Math.Clamp(this.chosen + direction, 0, CARDS.length - 1));
+    };
+    keys?.on('keydown-LEFT', move(-1));
+    keys?.on('keydown-A', move(-1));
+    keys?.on('keydown-RIGHT', move(1));
+    keys?.on('keydown-D', move(1));
+    const openModes = (event: KeyboardEvent) => {
+      // Don't activate the dialog's first button with the same key that opened it.
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) this.leave();
+    };
+    keys?.on('keydown-ENTER', openModes);
+    keys?.on('keydown-SPACE', openModes);
 
     for (const shown of this.shown) this.show(shown);
     this.choose(this.chosen);
@@ -258,16 +269,27 @@ export class SelectScene extends Phaser.Scene {
   private leave(): void {
     if (this.leaving || loading()) return;
     this.leaving = true;
+    const hero = CARDS[this.chosen].hero;
+    this.input.enabled = false;
+    const keys = this.input.keyboard;
+    if (keys) keys.enabled = false;
+    playMode(hero, tutorial => this.startMode(hero, tutorial), () => {
+      this.leaving = false;
+      this.input.enabled = true;
+      if (keys) keys.enabled = true;
+    }, { resume: hero === 'cabral' && !!load('cabral') });
+  }
+
+  private startMode(hero: Playable, tutorial: boolean): void {
     this.cameras.main.fadeOut(FADE, 6, 10, 20);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      const hero = CARDS[this.chosen].hero;
       if (hero === 'guemes') {
-        location.replace(location.pathname + '?jugar=guemes');
+        launch(hero, tutorial);
         return;
       }
       document.body.classList.add('playing');
       this.scene.launch('hud');
-      this.scene.start('game', { hero });
+      this.scene.start('game', { hero, tutorial });
     });
   }
 }

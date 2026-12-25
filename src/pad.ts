@@ -89,7 +89,7 @@ function first(): Gamepad | null {
 
 /** Where something can be chosen over the game, if anywhere is: a talk, the shop, the hero's page, the pause. */
 function chooser(): HTMLElement | null {
-  for (const id of ['inti-ending', 'blessings', 'dialog', 'shop', 'sheet', 'pause']) {
+  for (const id of ['play-mode', 'inti-ending', 'blessings', 'dialog', 'shop', 'sheet', 'pause']) {
     const el = document.getElementById(id);
     if (el && !el.hidden) return el;
   }
@@ -183,7 +183,9 @@ export function mountPad(game: Phaser.Game): void {
       const can = [...over.querySelectorAll<HTMLElement>('button, input[type=range]')].filter(b => b.offsetParent && !(b as HTMLButtonElement).disabled);
       const before = chosen;
       // Drawn again (something bought, a point given), it is chosen where it was.
-      if (!chosen || !can.includes(chosen)) chosen = can[Math.min(chosenAt, can.length - 1)] ?? null;
+      if (over.id === 'pause' && document.activeElement instanceof HTMLElement && can.includes(document.activeElement)) {
+        chosen = document.activeElement;
+      } else if (!chosen || !can.includes(chosen)) chosen = can[Math.min(chosenAt, can.length - 1)] ?? null;
       const along = stepping(UP, DOWN, y), across = stepping(LEFT, RIGHT, x);
       if (chosen instanceof HTMLInputElement && across) {
         if (across > 0) chosen.stepUp(5); else chosen.stepDown(5);
@@ -192,7 +194,9 @@ export function mountPad(game: Phaser.Game): void {
       if (chosen !== before) {
         // As the mouse would: off what was chosen, onto what is.
         if (before?.isConnected) before.dispatchEvent(new MouseEvent('mouseleave'));
-        chosen?.dispatchEvent(new MouseEvent('mouseenter'));
+        if (over.id === 'play-mode') chosen?.focus({ preventScroll: true });
+        else if (over.id === 'pause') chosen?.focus();
+        else chosen?.dispatchEvent(new MouseEvent('mouseenter'));
       }
       chosenAt = chosen ? can.indexOf(chosen) : 0;
       for (const b of can) b.classList.toggle('pad-chosen', b === chosen);

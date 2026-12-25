@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 208 64" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <!-- Last light over the pass. The sun and the title sit in the central clearing. -->
+  <defs>
+    <pattern id="dots" patternUnits="userSpaceOnUse" width="2" height="2">
+      <path fill="#120e22" opacity=".2" d="M0 0h1v1H0zM1 1h1v1H1z"/>
+    </pattern>
+    <path id="star" d="M0 0h1v1h1v1H1v1H0V2h-1V1h1z"/>
+    <path id="tree" d="M0 0h1v3h1v2h1v1H2v1h1v1h1v1H2v1h1v1h1v1h1v1H2v1h1v1h2v1h1v1H1v3H0v-3h-5v-1h1v-1h2v-1h1v-1h-3v-1h1v-1h1v-1h1V9h-2V8h1V7h1V6h-1V5h1V3h1z"/>
+  </defs>
+  <path fill="#24213d" d="M0 0h208v64H0z"/>
+  <path fill="#393252" d="M0 8h46V6h30V5h42v2h43v1h47v50H0z"/>
+  <path fill="#62405b" d="M0 14h50v-2h33v-1h41v1h36v2h48v35H0z"/>
+  <path fill="#9e535d" d="M0 22h51v-3h17v-1h26v-1h26v1h21v2h22v1h45v28H0z"/>
+  <path fill="#d97452" d="M0 27h33v-1h31v-3h20v-1h38v1h30v2h56v23H0z"/>
+  <path fill="#f7aa5b" d="M26 29h52v-2h49v1h13v2h32v12H26z"/>
+  <path fill="url(#dots)" d="M0 8h208v2H0zM0 14h208v2H0zM0 21h208v2H0zM0 26h208v1H0z"/>
+  <g fill="#ffd989">
+    <use xlink:href="#star" x="38" y="7"/><use xlink:href="#star" x="134" y="4"/><use xlink:href="#star" x="179" y="10"/>
+    <path d="M18 10h1v1h-1zM53 4h1v1h-1zM61 12h1v1h-1zM78 5h1v1h-1zM85 9h1v1h-1zM116 4h1v1h-1zM151 10h1v1h-1zM164 6h1v1h-1zM193 7h1v1h-1z"/>
+  </g>
+  <path fill="#3e304e" d="M0 11h13v2h8v2h9v-1h9v2h8v2h9v1H0zM149 16h10v-2h8v-1h7v2h11v-3h9v-2h14v8h-59zM63 15h6v-1h10v2H63z"/>
+  <path fill="#ed915f" d="M18 19h28v1H18zM41 21h14v1H41zM74 21h16v1H74zM118 24h20v1h-20zM145 18h39v1h-39zM132 20h10v1h-10zM156 21h15v1h-15z"/>
+  <path fill="#ffc06a" d="M54 25h16v1H54zM83 24h9v1h-9zM138 27h17v1h-17z"/>
+  <!-- Three stepped mountain silhouettes, with light falling on the inner faces. -->
+  <path fill="#764358" d="M0 24h25v2h12v-2h6v-2h3v1h3v2h5v2h4v2h9v-1h3v-2h5v2h3v2h5v2h11v2h17v-1h5v-2h7v-2h5v-2h4v-2h5v2h4v2h6v-2h5v-2h4v-2h6v2h10v-3h36v31H0z"/>
+  <path fill="#482f48" d="M0 12h11v3h5v2h4v2h6v2h2v2h3v3h5v2h4v-2h4v2h5v2h4v2h4v2h7v2h8v2h11v2h19v1h10v-2h10v-2h6v-2h8v-2h4v-2h5v-2h4v-2h6v2h8v-2h4v-3h4v-2h4v-2h3v-2h3v-2h6v2h6v-3h4v-3h11v45H0z"/>
+  <path fill="#a65755" d="M16 17h5v2h5v2h2v2h3v3h5v2h-7v-2h-4v-2h-2v-4h-4v-2h-3zM44 28h5v2h4v2h4v2h-6v-2h-4v-2h-3zM181 16h4v2h-2v2h-3v4h-4v1h-3v2h-6v-3h4v-2h4v-2h3v-2h3zM145 29h4v-2h5v2h-3v2h-4v1h-7v-1h5z"/>
+  <path fill="#282039" d="M0 21h7v2h6v3h5v2h4v-1h5v3h4v2h4v2h7v2h7v1h9v2h8v2h6v1h10v2h19v1h20v-2h8v-2h9v-2h7v-2h7v-2h10v-2h8v-1h5v-2h6v-2h4v-2h5v-3h5v-2h13v40H0z"/>
+  <g fill="#161423">
+    <use xlink:href="#tree" x="4" y="20"/><use xlink:href="#tree" x="13" y="26"/><use xlink:href="#tree" x="20" y="31"/>
+    <use xlink:href="#tree" x="30" y="36"/><use xlink:href="#tree" x="174" y="37"/><use xlink:href="#tree" x="184" y="32"/>
+    <use xlink:href="#tree" x="193" y="26"/><use xlink:href="#tree" x="200" y="21"/><use xlink:href="#tree" x="206" y="24"/>
+    <path d="M0 36h11v3h8v2h6v2h7v2h11v1h9v2h11v1h10v2h17v1h26v-1h9v-2h19v-1h11v-2h8v-2h11v-2h5v-2h8v-2h10v-3h11v29H0z"/>
+  </g>
+</svg>

@@ -1,0 +1,137 @@
+@import './menu.css';
+
+#play-mode {
+  --brass: #edbd67;
+  position: fixed; inset: 0; margin: 0; padding: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  overflow: hidden; border: none; background: #100f1b; color: #ffedc8;
+  font: min(1.16vw, 2.03dvh, 18px)/1 'Jacquard 12', Georgia, serif;
+  user-select: none; isolation: isolate; image-rendering: pixelated;
+}
+#play-mode[open] { display: grid; place-items: center; }
+#play-mode::backdrop { background: #0d0b12; }
+
+/* The selector's animated stretch of river, registered to the 480 × 270 painting. */
+.mode-river {
+  position: absolute; inset: 0; z-index: -2;
+  background: var(--river) center / 100% 100% no-repeat;
+}
+.mode-river div {
+  position: absolute; left: 36.6667%; top: 21.4815%; width: 62.5%; height: 55.5556%;
+  background: var(--camp) 0 0 / 1200% 100% no-repeat;
+  animation: mode-idle 1.5s steps(12, end) infinite;
+}
+#play-mode::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(ellipse 37% 65% at 66% 53%, #0c0913dc 5%, #100d1980 60%, transparent 100%),
+    linear-gradient(#0b0a1136, #0b0a1238 40%, #09070f9c);
+}
+.mode-stage {
+  display: grid; grid-template-columns: 22.5em 42em; align-items: center; gap: 5.4em;
+  animation: mode-enter .28s ease-out;
+}
+.mode-art {
+  position: relative; width: 100%; aspect-ratio: 9 / 16;
+  background: #1d1414;
+  box-shadow: 0 0 0 .16em #301b17, 0 0 0 .32em #facb73, 0 0 0 .49em #a06a33,
+    0 0 0 .74em #1b1114, 0 0 0 .84em #a57942, 0 0 0 1em #140e12, 0 .9em 2em 1em #05040bcc;
+}
+.mode-portrait {
+  position: absolute; inset: 0;
+  background: var(--portrait) 0 0 / 1200% 100% no-repeat;
+  animation: mode-idle 1.5s steps(12, end) infinite;
+  box-shadow: inset 0 0 1.5em #211119a8;
+}
+.mode-art i {
+  position: absolute; width: 4.6em; height: 4.6em; top: -1.25em; left: -1.25em;
+  background: url('./playModeCorner.svg') center / contain no-repeat;
+}
+.mode-art i:nth-of-type(even) { left: auto; right: -1.25em; transform: scaleX(-1); }
+.mode-art i:nth-of-type(n+3) { top: auto; bottom: -1.25em; transform: scaleY(-1); }
+.mode-art i:last-child { transform: rotate(180deg); }
+
+.mode-options {
+  text-align: center; display: grid; justify-items: center; align-content: center;
+  color: #ffedc8; text-shadow: 0 .24em #130c11, 0 0 .6em #060401;
+}
+.mode-options header { width: 100%; margin-bottom: 1.6em; }
+.mode-options h1 {
+  margin: 0; font: inherit; font-size: 7.6em; line-height: .96;
+  color: #ffe1a0; letter-spacing: .015em;
+  text-shadow: 0 .04em #a96632, 0 .075em #260e12, 0 .1em .1em #09080e;
+}
+.mode-options p { margin: 0; font: inherit; font-size: 2.55em; color: #f6cf8a; }
+.mode-complete header p { display: flex; justify-content: center; gap: .4em; align-items: center; }
+.mode-complete header p::before, .mode-complete header p::after {
+  content: ''; width: 1.18em; height: .85em;
+  background: url('./playModeLaurel.svg') center / contain no-repeat;
+}
+.mode-complete header p::after { transform: scaleX(-1); }
+#play-mode button {
+  font: inherit; color: inherit; text-shadow: inherit; cursor: pointer; appearance: none;
+  background: none; border: 0; padding: 0; margin: 0; outline: none !important;
+}
+#play-mode .mode-option {
+  display: grid; align-content: center; justify-items: center; gap: .18em;
+  box-sizing: border-box; width: 100%; height: 9.5em; padding: 0 13% .65em; position: relative; isolation: isolate;
+  color: #f4d89e;
+}
+.mode-option strong { font: inherit; font-size: 4.1em; line-height: .85; }
+.mode-option span { font-size: 2.05em; color: #deceb4; }
+.mode-option::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: url('./playModeSash.svg') center / 100% 100% no-repeat,
+    linear-gradient(var(--shade) 9%, var(--silk) 9% 48%, #160e2030 48% 92%, var(--shade) 92%) center 34% / 89% 84% no-repeat,
+    linear-gradient(var(--silk), var(--silk)) center 34% / 89% 84% no-repeat;
+  opacity: 0; transform: scaleX(.94); transition: transform .1s steps(3), opacity .1s steps(3);
+}
+#play-mode .mode-option:focus { color: #fff1bd; text-shadow: 0 .24em .1em #180910, 0 0 .6em #351207; }
+.mode-option:focus::before { opacity: 1; transform: scaleX(1); }
+.mode-option:focus span { color: #fff0d3; }
+.mode-option:active { transform: translateY(.16em); }
+#play-mode .mode-back {
+  display: flex; align-items: center; gap: .45em; margin-top: 1em;
+  padding: .35em .65em; font-size: 2.05em; color: #c8b398;
+}
+.mode-back::before {
+  content: ''; width: .85em; height: .67em; background: currentColor;
+  clip-path: polygon(0 50%,38% 0,38% 35%,100% 35%,100% 65%,38% 65%,38% 100%);
+}
+#play-mode .mode-back:focus { color: #ffe29a; text-decoration: underline; text-underline-offset: .18em; }
+@keyframes mode-idle { to { background-position: 109.09091% 0; } }
+@keyframes mode-enter { from { opacity: 0; transform: translateY(.7em); } }
+@media (max-aspect-ratio: 6/5) {
+  #play-mode { font-size: 1.25vw; }
+  .mode-river { width: 145%; left: -22.5%; }
+}
+@media (max-aspect-ratio: 4/5) {
+  #play-mode { font-size: min(2.21vw, 1.27dvh); }
+  #play-mode::before { background: linear-gradient(#0c091334, #090717b8 47%, #0d0a13d9 80%); }
+  .mode-river { width: 220%; left: -60%; }
+  .mode-stage { grid-template-columns: 42em; gap: 2.4em; justify-items: center; }
+  .mode-art { width: 16em; }
+  .mode-art i { width: 3.5em; height: 3.5em; }
+  .mode-options { width: 100%; }
+  .mode-options h1 { font-size: 6em; }
+  .mode-crest i { width: 3.5em; height: 3.5em; }
+}
+@media (max-height: 460px), (max-width: 680px) {
+  .mode-option span { font-size: 2.28em; }
+  #play-mode .mode-back { font-size: 2.35em; margin-top: .58em; min-height: 44px; }
+}
+@media (max-width: 540px) and (max-aspect-ratio: 6/5) and (min-aspect-ratio: 4/5) {
+  #play-mode { font-size: min(1.84vw, 2.16dvh); }
+  .mode-stage { grid-template-columns: 14em 32em; gap: 0 2.75em; }
+  .mode-options { display: contents; }
+  .mode-options header { grid-column: 1 / -1; grid-row: 1; margin-bottom: 1em; }
+  .mode-art { grid-row: 2 / 4; }
+  .mode-art i { width: 3.5em; height: 3.5em; }
+  .mode-options h1 { font-size: 5.5em; }
+  .mode-crest i { width: 3em; height: 3em; }
+  .mode-option strong { font-size: 3.1em; }
+  .mode-option span { font-size: 1.88em; max-width: 12em; }
+  #play-mode .mode-back { grid-column: 1 / -1; margin-top: .4em; justify-self: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #play-mode *, #play-mode *::before { animation: none; transition: none; }
+}

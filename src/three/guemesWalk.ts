@@ -28,7 +28,6 @@ export class GuemesWalk {
   private modified = false;
   private phase = 0;
   private feet = 0;
-  private backing = false;
   private weight = 0;
   private guard = 0;
   private gait = forward;
@@ -74,17 +73,26 @@ export class GuemesWalk {
     this.previous = undefined;
     this.feet = angle;
     this.phase = this.weight = this.guard = 0;
-    this.backing = false;
+    this.gait = forward;
   }
 
   update(dt: number, travel: number, distance: number, aim: number, cutting: boolean) {
     const moving = distance > .001;
-    const step = moving ? steer(travel,aim,this.backing) : { feet:aim, backwards:false };
-    this.backing = step.backwards;
-    if (moving) this.gait = step.backwards ? backward : forward;
+    const step = moving ? steer(travel,aim,this.gait === backward,this.feet) : { feet:aim, backwards:false };
+    const pivot = wrap(step.feet-this.feet);
+    if (moving) {
+      const next = step.backwards ? backward : forward;
+      // The two captures pass through neutral at the same point but put
+      // opposite boots forward. Match the planted foot when reversing.
+      if (this.weight > 0 && next !== this.gait && Math.abs(pivot) < Math.PI/2) {
+        this.phase = 1 - this.phase;
+      }
+      this.gait = next;
+    }
     const {action,length} = this.cycles.get(this.gait)!;
     this.phase = (this.phase + distance/length) % 1;
-    this.feet += wrap(step.feet-this.feet)*(1-Math.exp(-16*dt));
+    const maxTurn = degToRad(640)*dt;
+    this.feet += clamp(pivot*(1-Math.exp(-16*dt)),-maxTurn,maxTurn);
     const twist = clamp(wrap(aim-this.feet),-degToRad(100),degToRad(100));
     this.body.rotation.y = this.feet;
     if (!cutting) {

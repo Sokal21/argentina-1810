@@ -1,0 +1,33 @@
+body:has(#tutorial) #support-title { display: none; }
+#tutorial {
+  position: fixed; left: 50%; top: 35%; z-index: 12;
+  transform: translate(-50%, -100%);
+  pointer-events: none; user-select: none;
+  width: max-content; max-width: min(400px, 86vw);
+  text-align: center; text-wrap: balance;
+  font: 16px/1.25 'Silkscreen', ui-monospace, monospace;
+  color: #f0e3c4;
+  text-shadow: 0 2px 0 #14110f, 0 0 4px #14110f, 0 0 8px #14110f;
+}
+#tutorial small { display: block; color: #ffce7b; font-size: 13px; }
+#tutorial p { margin: 3px 0 0; animation: tutorial-in .2s ease-out; }
+#tutorial.passed p { color: #ffdf91; }
+#tutorial.finale { transition: opacity .3s .65s; opacity: 0; }
+#tutorial.cue p { color: #fff5ce; text-shadow: 0 2px 0 #3c110c, 0 0 5px #fc572d; animation: none; }
+@keyframes tutorial-in { from { opacity: 0; transform: translateY(4px); } }
+@media (max-height: 530px), (max-width: 660px) {
+  #tutorial { font-size: 14px; max-width: min(350px, 80vw); }
+  #tutorial small { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { #tutorial p { animation: none; } }
+#tutorial-orb {
+  position: fixed; z-index: 11; pointer-events: none; transform: translate(-50%, -100%);
+  filter: drop-shadow(0 2px 2px #0b1018);
+}
+#tutorial-orb::before {
+  content: ''; display: block; background: #ffe099; width: 18px; height: 11px;
+  clip-path: polygon(0 0, 50% 40%, 100% 0, 50% 100%);
+  animation: orb-pointer .8s ease-in-out infinite alternate;
+}
+@keyframes orb-pointer { to { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { #tutorial-orb::before { animation: none; } }

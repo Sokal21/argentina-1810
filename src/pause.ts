@@ -2,10 +2,13 @@ import { controls, EFFECTS, fx, setEffect, setMouseControl, type Effect } from '
 import { music, setMusic, suspendMusic } from './music';
 import { nextQuality, qualityName, setQuality } from './quality';
 import { key, touch } from './touch';
+import { media } from './media';
+import './pause.css';
 
 interface Session {
   hero: string;
   notice: string;
+  tip?: string;
   leaveLabel: string;
   leave: (confirmed: boolean) => { confirm: string; notice?: string } | void;
   restart?: { label: string; confirm?: string; inPlace?: boolean; run: () => void };
@@ -33,7 +36,14 @@ export function mountPause(options: PauseOptions) {
   const resume = document.getElementById('resume')!;
   const change = document.getElementById('switch-hero')!;
   const again = document.getElementById('again')!;
-  const restart = document.getElementById('restart')!;
+  const actions = document.getElementById('pause-actions')!;
+  const guide = document.getElementById('pause-controls')!;
+  const settings = document.getElementById('pause-settings')!;
+  const showGuide = document.getElementById('show-controls')!;
+  const showSettings = document.getElementById('show-settings')!;
+  const back = document.getElementById('pause-back')!;
+  const tip = document.getElementById('pause-tip')!;
+  let heading = 'Pausa';
   const qualityButton = document.getElementById('quality')!;
   const keys = document.getElementById('keys')!, taps = document.getElementById('taps')!;
   const map = document.getElementById('padmap')!;
@@ -67,23 +77,20 @@ export function mountPause(options: PauseOptions) {
   const mouseButton = document.createElement('button');
   const refresh = () => {
     options.effectsChanged?.();
-    buttons.forEach((b, name) => b.classList.toggle('on', fx[name]));
-    mouseButton.classList.toggle('on', controls.mouse);
+    buttons.forEach((b, name) => b.setAttribute('aria-pressed', String(fx[name])));
+    mouseButton.setAttribute('aria-pressed', String(controls.mouse));
   };
 
   EFFECTS.forEach(([name, label], i) => {
     if (options.effects && !options.effects.includes(name)) return;
     const b = document.createElement('button');
     b.innerHTML = `<b>${i + 1}</b>${label}`;
-    // Keep keyboard focus on the page so WASD and the number keys keep working.
-    b.addEventListener('mousedown', e => e.preventDefault());
     b.addEventListener('click', () => { setEffect(name, !fx[name]); refresh(); });
     bar.appendChild(b);
     buttons.set(name, b);
   });
   mouseButton.className = 'mouse';
   mouseButton.innerHTML = '<b>M</b>Apuntar con el mouse';
-  mouseButton.addEventListener('mousedown', e => e.preventDefault());
   mouseButton.addEventListener('click', () => { setMouseControl(!controls.mouse); refresh(); });
   bar.appendChild(mouseButton);
   refresh();
@@ -94,10 +101,11 @@ export function mountPause(options: PauseOptions) {
   const showMusic = () => {
     titleMute.setAttribute('aria-pressed', String(music.muted));
     titleMute.title = music.muted ? 'Activar música' : 'Silenciar música';
-    mute.textContent = music.muted ? 'Activar' : 'Silenciar';
+    mute.textContent = music.muted ? 'Activar música' : 'Silenciar música';
     volume.value = String(Math.round(music.volume * 100));
+    volume.style.setProperty('--level', volume.value + '%');
     volume.disabled = music.muted;
-    volumeShown.textContent = music.muted ? 'sin' : `${volume.value}%`;
+    volumeShown.textContent = music.muted ? '—' : `${volume.value}%`;
   };
   const toggleMusic = () => { setMusic({ muted: !music.muted }); showMusic(); };
   mute.addEventListener('click', toggleMusic);
@@ -106,8 +114,6 @@ export function mountPause(options: PauseOptions) {
     if (event.detail) titleMute.blur();
   });
   volume.addEventListener('input', () => { setMusic({ volume: Number(volume.value) / 100 }); showMusic(); });
-  // Once let go it gives the keyboard back to the game.
-  volume.addEventListener('change', () => volume.blur());
   showMusic();
 
   // How bright the picture is, the 3D world and what the 2D game draws over it (not the menus), kept for next time.
@@ -116,39 +122,65 @@ export function mountPause(options: PauseOptions) {
   const setBrightness = (percent: number) => {
     for (const id of ['world', 'game']) document.getElementById(id)!.style.filter = percent === 100 ? '' : `brightness(${percent / 100})`;
     brightness.value = String(percent);
+    brightness.style.setProperty('--level', (percent - 100) + '%');
     brightnessShown.textContent = `${percent}%`;
     try { localStorage.setItem(BRIGHTNESS, String(percent)); } catch { /* kept for this sitting only */ }
   };
   brightness.addEventListener('input', () => setBrightness(Number(brightness.value)));
-  brightness.addEventListener('change', () => brightness.blur());
   let keptBrightness = 100;
   try { keptBrightness = Number(localStorage.getItem(BRIGHTNESS)) || 100; } catch { /* none kept */ }
   setBrightness(Math.min(200, Math.max(100, keptBrightness)));
 
+  function cancelConfirmation() {
+    change.classList.remove('sure');
+    again.classList.remove('sure');
+    change.textContent = session?.leaveLabel ?? '';
+    again.textContent = session?.restart?.label ?? '';
+  }
+
+  function showPage(page: HTMLElement, focus: HTMLElement) {
+    cancelConfirmation();
+    actions.hidden = page !== actions;
+    guide.hidden = page !== guide;
+    settings.hidden = page !== settings;
+    back.hidden = page === actions;
+    title.textContent = page === actions ? heading : page === guide ? 'Controles' : 'Ajustes';
+    panel.classList.toggle('details', page !== actions);
+    page.scrollTop = 0;
+    focus.focus({ preventScroll: true });
+  }
+  showGuide.onclick = () => showPage(guide, back);
+  showSettings.onclick = () => showPage(settings, mute);
+  back.onclick = () => showPage(actions, guide.hidden ? showSettings : showGuide);
+  actions.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse' && e.target instanceof HTMLButtonElement && e.target !== document.activeElement) {
+      e.target.focus({ preventScroll: true });
+    }
+  });
+  actions.addEventListener('focusin', e => {
+    const pending = actions.querySelector('.sure');
+    if (pending && e.target !== pending) cancelConfirmation();
+  });
+
   function open(result?: string) {
-    if (session || !options.active() || !document.getElementById('loading')!.hidden) return;
+    if (session || document.getElementById('play-mode') || !options.active() || !document.getElementById('loading')!.hidden) return;
     session = options.pause();
     finished = !!result;
-    title.textContent = result ?? 'Pausa';
-    resume.hidden = finished;
-    panel.querySelector('small')!.hidden = finished;
+    heading = result ?? 'Pausa';
+    pause.style.setProperty('--sun', `url("${media('titulo/sol.png')}")`);
     pause.dataset.hero = session.hero;
+    resume.hidden = finished;
+    again.hidden = !session.restart;
+    // Once the battle is over, retry takes the place of Continue.
+    actions.insertBefore(again, finished ? resume : change);
     keys.hidden = touch.on || !!options.gamepad?.();
     taps.hidden = !touch.on;
     map.hidden = !options.gamepad?.() || touch.on;
+    tip.textContent = session.tip ?? '';
     saved.textContent = session.notice;
-    change.textContent = session.leaveLabel;
-    change.classList.remove('sure');
-    restart.hidden = !session.restart || !!session.restart.inPlace;
-    if (session.restart?.inPlace) {
-      again.className = 'leave';
-      change.before(again);
-    }
-    again.classList.remove('sure');
-    again.textContent = session.restart?.label ?? '';
     showQuality();
     pause.hidden = false;
-    panel.scrollTop = 0;
+    showPage(actions, finished ? again : resume);
   }
 
   function close() {
@@ -158,13 +190,16 @@ export function mountPause(options: PauseOptions) {
   }
   function toggle() {
     if (!session) open();
+    else if (actions.hidden) back.click();
+    else if (actions.querySelector('.sure')) cancelConfirmation();
     else if (!finished) close();
   }
-  resume.addEventListener('click', toggle);
+  resume.addEventListener('click', close);
   change.addEventListener('click', () => {
     const prompt = session?.leave(change.classList.contains('sure'));
     if (!prompt) return;
     if (prompt.notice) saved.textContent = prompt.notice;
+    change.focus({ preventScroll: true });
     change.textContent = prompt.confirm;
     change.classList.add('sure');
   });
@@ -172,6 +207,7 @@ export function mountPause(options: PauseOptions) {
     const action = session?.restart;
     if (!action) return;
     if (action.confirm && !again.classList.contains('sure')) {
+      again.focus({ preventScroll: true });
       again.textContent = action.confirm;
       again.classList.add('sure');
       return;
@@ -189,7 +225,7 @@ export function mountPause(options: PauseOptions) {
   // Android backs out of an overlay before it stops the battle.
   addEventListener('1810-back', event => {
     const leave = document.querySelector<HTMLElement>(
-      '#sheet:not([hidden]) .leave, #shop:not([hidden]) .leave, #dialog:not([hidden]) #dialog-leave',
+      '#play-mode[open] .mode-back, #sheet:not([hidden]) .leave, #shop:not([hidden]) .leave, #dialog:not([hidden]) #dialog-leave',
     );
     if (leave) {
       event.preventDefault();
@@ -203,9 +239,39 @@ export function mountPause(options: PauseOptions) {
     }
   });
 
+  // Keep menu navigation out of the combat input handlers. Sliders keep
+  // their native left/right keys and the controls list scrolls independently.
+  addEventListener('keydown', e => {
+    if (!session || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) toggle();
+      return;
+    }
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter', 'Space'].includes(e.code)) return;
+    e.stopImmediatePropagation();
+    const active = document.activeElement;
+    if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      if (!e.repeat && active instanceof HTMLElement && pause.contains(active)) active.click();
+      return;
+    }
+    if (active instanceof HTMLInputElement && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) return;
+    e.preventDefault();
+    const previous = e.code === 'ArrowUp' || e.code === 'ArrowLeft' || (e.code === 'Tab' && e.shiftKey);
+    if (!guide.hidden && e.code !== 'Tab') {
+      guide.scrollBy(0, previous ? -60 : 60);
+      return;
+    }
+    const items = [...pause.querySelectorAll<HTMLElement>('button, input:enabled, a')].filter(el => el.offsetParent);
+    const index = items.findIndex(item => item === active);
+    items[(index + (previous ? -1 : 1) + items.length) % items.length]?.focus();
+  }, true);
+
   addEventListener('keydown', e => {
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-    if (e.code === 'Escape' && (session || !(e.target instanceof HTMLInputElement))) {
+    if (e.code === 'Escape' && !(e.target instanceof HTMLInputElement)) {
       toggle();
       return;
     }

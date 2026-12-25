@@ -7,7 +7,7 @@ export type { Skill } from './hud';
 
 const actions: Record<string, Skill> = { ShiftLeft:'dodge', ShiftRight:'dodge', Space:'slash', KeyJ:'slash', KeyQ:'throw', KeyE:'guard', KeyF:'charge' };
 
-export function controls(use: (skill: Skill) => void, release: (cancelled?: boolean) => void, reset: () => void, durations: Record<Skill, number>, effectsChanged: () => void) {
+export function controls(use: (skill: Skill) => void, release: (cancelled?: boolean) => void, reset: () => void, durations: Record<Skill, number>, effectsChanged: () => void, training = false) {
   const root = document.getElementById('game')!;
   root.classList.add('vado');
   root.innerHTML = `
@@ -30,7 +30,7 @@ export function controls(use: (skill: Skill) => void, release: (cancelled?: bool
         ['W A S D · Flechas', 'Moverse'],
         ['Clic · J · Espacio', 'Sablazo'],
         ['Shift', 'Esquivar con el poncho'],
-        ['Q', 'Mantené para apuntar las boleadoras y soltá para lanzarlas'],
+        ['Q', 'Mantené para apuntar las boleadoras. Soltá cuando se ilumine la guía'],
         ['Clic derecho · E', 'Contraataque'],
         ['F', 'Llamar a los Infernales con el Temple completo'],
         ['M', 'Apuntar con el mouse'],
@@ -41,7 +41,7 @@ export function controls(use: (skill: Skill) => void, release: (cancelled?: bool
         ['Palanca', 'Moverse'],
         ['Sable', 'Atacar al enemigo más cercano o arrastrar para apuntar'],
         ['»', 'Esquivar con el poncho'],
-        ['Boleadoras', 'Mantené y arrastrá para apuntar. Soltá para lanzar'],
+        ['Boleadoras', 'Arrastrá para apuntar. Soltá cuando se ilumine la guía'],
         ['Sables cruzados', 'Contraataque'],
         ['Caballo', 'Llamar a los Infernales con el Temple completo'],
       ],
@@ -50,10 +50,13 @@ export function controls(use: (skill: Skill) => void, release: (cancelled?: bool
       clear();
       return {
         hero: 'guemes',
-        notice: 'Bloqueá justo antes del impacto para ganar 25 de Temple. Acertar las boleadoras suma 15 y errarlas resta 10. Cada herida te quita 15. Con 100, llamá a los Infernales.',
+        notice: training ? 'Estás en el tutorial. Tu partida sigue intacta.' : 'Güemes · La carga de los Infernales',
+        tip: training
+          ? 'En la práctica ganás el doble de Temple. En combate, un bloqueo perfecto suma 25 y acertar las boleadoras suma 15. Errarlas resta 10 y cada herida resta 15.'
+          : 'Bloqueá justo antes del impacto para ganar 25 de Temple. Acertar las boleadoras suma 15 y errarlas resta 10. Cada herida te quita 15. Con 100, llamá a los Infernales.',
         leaveLabel: 'Cambiar de personaje',
         leave: () => location.replace(location.pathname + '?jugar=seleccion'),
-        restart: { label: 'Reiniciar la pelea', run: restart, inPlace: true },
+        restart: { label: training ? 'Reiniciar tutorial' : 'Reiniciar la pelea', run: restart, inPlace: true },
       };
     },
   });
@@ -72,7 +75,7 @@ export function controls(use: (skill: Skill) => void, release: (cancelled?: bool
     },
     paint(life: number, max: number, temple: number, round: number, total: number, left: number, cooldown: Record<Skill,number>, dt: number, light: Look) {
       hud.paint(life, max, temple, cooldown, dt, light);
-      const text = `Oleada ${round}/${total} · ${left}  Ⅱ`;
+      const text = training ? 'Ⅱ' : `Oleada ${round}/${total} · ${left}  Ⅱ`;
       if (wave.textContent !== text) wave.textContent = text;
     },
     finish(won: boolean) {

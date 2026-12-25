@@ -144,7 +144,7 @@ export class GuemesPractice {
       t.red.emissive.setHex(t.age < .105 ? 0xffaa43 : 0);
     }
     const ready = s.phase === 'ready', spin = s.phase === 'spin';
-    const label = ready ? 'Mantener · boleadoras' : spin ? 'Soltar para lanzar' : 'Lanzando…';
+    const label = ready ? 'Mantener · boleadoras' : !spin ? 'Lanzando…' : s.charged ? 'Soltar para lanzar' : 'Cargando…';
     if (this.button.textContent !== label) this.button.textContent = label;
     this.button.classList.toggle('on', spin);
     this.figure.update(dt, s);
@@ -163,6 +163,7 @@ export class BoleoFigure {
   private readonly grip = new THREE.Vector3();
   private readonly point = new THREE.Vector3();
   private readonly path = new THREE.Group();
+  private readonly chalk = new THREE.MeshBasicMaterial({ color: 0xffda88, transparent: true });
   private landed = 0;
 
   constructor(private readonly body: THREE.Group, private readonly motion: Motion,
@@ -170,9 +171,8 @@ export class BoleoFigure {
     this.hand = body.getObjectByName('L_Hand')!;
     this.elbow = body.getObjectByName('L_Forearm')!;
     this.scene.add(this.bolas.group, ...this.trails.map(t => t.mesh), this.path);
-    const chalk = new THREE.MeshBasicMaterial({ color: 0xffda88, transparent: true, opacity: .6 });
     for (let z = 32; z < BOLEO.range; z += 16) {
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(1.5,.5,9), chalk);
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(1.5,.5,9), this.chalk);
       dash.position.set(0,1,z);
       this.path.add(dash);
     }
@@ -189,6 +189,7 @@ export class BoleoFigure {
     const ready = s.phase === 'ready', spin = s.phase === 'spin';
     this.path.position.copy(this.body.position);
     this.path.visible = spin;
+    this.chalk.opacity = s.charged ? .9 : .4;
     this.path.rotation.y = this.body.rotation.y = s.angle;
     const cycle = Math.max(0, s.winding-BOLEO.draw)/BOLEO.period;
     if (ready) this.motion.hold('mando', 0);

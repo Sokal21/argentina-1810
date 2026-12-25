@@ -2,6 +2,9 @@
 export interface Blanco { x: number; z: number; radius: number }
 export const BOLEO = { draw: 12/24, period: 12/24, release: 3/24, recovery: 18/24,
   speed: 735, range: 260, radius: 8 } as const;
+// Let the weights make half a turn above the head before the throwing arm
+// accelerates through the other half. A longer hold already covers this.
+const MIN_WINDUP = BOLEO.draw + BOLEO.period / 2;
 
 /** Sweep the entire distance covered this frame, including small or moving targets
  * at their current positions. Stop at the nearest entry, regardless of list order. */
@@ -29,38 +32,44 @@ export class Boleo {
   throwing = 0;
   distance = 0;
   stopped = false;
-  private released = false;
 
   constructor(private readonly onLanding?: (hit: boolean) => void) {}
+
+  get charged() {
+    return this.phase === 'spin' && this.winding + 1e-9 >= MIN_WINDUP;
+  }
 
   press(angle: number) {
     if (this.phase !== 'ready') return;
     this.phase = 'spin';
     this.angle = angle;
     this.winding = this.throwing = this.distance = 0;
-    this.stopped = this.released = false;
+    this.stopped = false;
   }
 
   aim(angle: number) {
-    if (this.phase === 'spin' && !this.released) this.angle = angle;
+    if (this.phase === 'spin') this.angle = angle;
   }
 
   release() {
-    if (this.phase === 'spin') this.released = true;
+    if (!this.charged) {
+      this.cancel();
+      return false;
+    }
+    this.phase = 'throw';
+    return true;
   }
 
   cancel() {
-    if (this.phase === 'spin' && !this.released) this.phase = 'ready';
+    if (this.phase !== 'spin') return;
+    this.phase = 'ready';
+    this.winding = 0;
   }
 
   update<T extends Blanco>(dt: number, x: number, z: number, targets: readonly T[]) {
     if (this.phase === 'spin') {
       this.winding += dt;
-      // A quick tap still has to clear the belt before the hand can let go.
-      if (!this.released || this.winding < BOLEO.draw) return;
-      dt = Math.min(dt, this.winding-BOLEO.draw);
-      this.winding -= dt;
-      this.phase = 'throw';
+      return;
     }
     if (this.phase !== 'throw') return;
     this.throwing += dt;
