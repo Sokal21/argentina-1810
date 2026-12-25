@@ -32,6 +32,7 @@ nav .active:after{content:'';position:absolute;bottom:-25px;left:50%;background:
 }
 .portrait{background-repeat:no-repeat;background-size:1200% 100%;animation:idle 1.5s steps(12) infinite}
 .cabral{aspect-ratio:178/314;background-image:url('/seleccion/cabral.png')}
+.guemes{aspect-ratio:180/320;background-image:url('/seleccion/guemes.png');animation-delay:-.3s}
 .inti{aspect-ratio:183/320;background-image:url('/seleccion/inti.png');animation-delay:-.6s}
 @keyframes idle{to{background-position:109.09091% 0}}
 #inicio:after{content:'';background:linear-gradient(#04091355,transparent 15%,transparent 75%,#050913a6 98%,#080e16)}
@@ -44,7 +45,17 @@ h1 img{display:block;margin:auto;width:min(41vw,68svh,650px);height:auto;filter:
 .play i{border-left:14px solid;border-top:9px solid transparent;border-bottom:9px solid transparent}
 small,.label,.link,footer{font:12px/1.6 Silk,sans-serif}
 small{display:block;margin-top:22px;text-shadow:0 1px 3px #000,0 0 8px #000}
-.scroll{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);padding:12px;color:var(--gold)}
+.platforms{display:flex;align-items:center;justify-content:center;margin:18px auto 0;gap:clamp(14px,2vw,26px)}
+.platforms>*{display:flex;gap:8px;align-items:center;text-align:left;font:10px/1.4 Silk,sans-serif;color:#ddd1bd}
+.platforms img{display:block;image-rendering:auto;height:clamp(40px,12vw,48px);width:auto}
+.platforms strong{display:block;font:26px/1 Jacquard;color:var(--ivory)}
+.platforms svg{fill:currentColor;stroke:none;width:24px;height:24px}
+@media(max-width:760px){
+  .platforms{position:absolute;inset:auto 0 16px}
+  .platforms>*{font-size:clamp(8px,2.4vw,10px);gap:5px}
+  .platforms strong{font-size:23px}
+}
+.scroll{position:absolute;bottom:3%;right:4%;padding:12px;color:var(--gold)}
 .scroll svg{width:30px;filter:drop-shadow(0 2px 2px black)}
 .wrap{width:min(1150px,88%);margin:auto;padding:clamp(64px,7vw,114px) 0;border-bottom:1px solid #88622c77;text-align:center}
 .label,.link{color:var(--gold)}
@@ -82,14 +93,14 @@ dialog button{color:var(--gold);font-size:28px;padding:5px 16px}
   nav{display:none;top:100%;width:100%;padding:20px;background:#080e16;border-bottom:1px solid var(--line)}
   header.open nav{display:flex;flex-direction:column;gap:16px}
   nav .active:after{display:none}
-  #inicio{height:clamp(630px,calc(98svh - var(--nav)),860px)}
+  #inicio{height:clamp(570px,calc(98svh - var(--nav)),860px)}
   .sky{background-size:auto 88%}
   .hero{padding-top:4svh}
   h1 img{width:min(83vw,43svh)}
   .hero p{font-size:32px;margin-top:14px}
-  .hero .play{position:absolute;bottom:13%;left:50%;translate:-50% 0;white-space:nowrap}
-  .hero small{position:absolute;bottom:7%;width:100%}
-  #inicio:after{background:linear-gradient(transparent 55%,#050913ed)}
+  .hero .play{position:absolute;bottom:130px;left:50%;translate:-50% 0;white-space:nowrap}
+  .hero small{position:absolute;bottom:88px;width:100%}
+  #inicio:after{background:linear-gradient(transparent 50%,#050913ed 90%)}
   .scroll{display:none}
   #juego{display:flex;flex-direction:column;gap:32px}
   .shots{grid-template-columns:repeat(2,1fr);gap:18px}
@@ -100,16 +111,28 @@ dialog button{color:var(--gold);font-size:28px;padding:5px 16px}
   .sky:after{background:radial-gradient(ellipse 28% 35% at 50% 48%,#051023ed 12%,#061126b5 53%,transparent)}
 }
 body:has(dialog[open]){overflow:hidden}
-/* The sides crop the scene. Each sprite keeps the exact proportions of a
-   single frame from the game's 12-frame selection sheet. */
-/* Keep the fade inside the painted frame even as the viewport gets wider. */
-.side{position:absolute;inset:0 auto 0 0;width:36%;z-index:-1;overflow:hidden;--fade:linear-gradient(to right,black 54%,transparent 100%);mask-image:var(--fade)}
-.side.right{left:auto;right:0;--fade:linear-gradient(to left,black 54%,transparent 100%)}
-.side .portrait{inset:min(0px,calc(10% - 6.5vw)) auto auto 50%;translate:-50% 0;height:max(100%,65vw);width:auto}
+/* Blend the three animated selection cards into one panorama. */
+.side{position:absolute;inset:0 auto 0 0;width:41%;z-index:-1;overflow:hidden;mask-image:var(--fade);--fade:linear-gradient(to right,black 68%,transparent)}
+.side.right{left:auto;right:0;--fade:linear-gradient(to left,black 68%,transparent)}
+.side.center{left:29%;width:42%;--fade:linear-gradient(to right,transparent,black 27% 73%,transparent)}
+.side.right .portrait{mask-image:linear-gradient(to right,black 60%,transparent 67%)}
+.side.left .portrait{filter:brightness(1.14);mask-image:linear-gradient(to right,black 62%,transparent 72%)}
+.side .portrait{inset:0 auto auto 50%;translate:-50% 0;height:max(100%,75vw);width:auto}
+@media(min-width:761px){
+  .side:not(.center) .portrait{height:max(100%,93vw);top:min(0px,calc(18% - 12vw))}
+  .side.center{left:26%;width:48%;--fade:linear-gradient(to right,transparent,black 18% 79%,transparent)}
+  .center .portrait{height:max(100%,86vw);top:min(0px,calc(22% - 13vw))}
+  .side.left .portrait{left:41%}
+  .side.right .portrait{left:62%}
+  #inicio:after{background:linear-gradient(transparent 30%,#04091377 52%,#050913ef 92%,#080e16)}
+  .hero{position:absolute;inset:auto 0 4%;padding:0}
+  h1 img{width:min(36vw,46svh,550px)}
+}
 @media(max-width:760px){
-  .side{width:54%;top:29%;mask-image:var(--fade),linear-gradient(transparent,black 22%);mask-composite:intersect}
-  .side .portrait{top:0;left:42%;height:max(100%,110vw)}
-  .right .portrait{left:58%}
+  .side{top:29%;mask-image:var(--fade),linear-gradient(transparent,black 18%);mask-composite:intersect}
+  .side .portrait{height:max(100%,82vw)}
+  .side.left .portrait{left:38%}
+  .side.right .portrait{left:62%}
 }
 .cafecito,.selector button{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#291c13;color:#ffdf98;font:23px/1 Jacquard;border:2px solid #be9352;padding:7px 15px;box-shadow:inset 0 0 0 2px #110d0b,0 0 0 2px #090807,0 3px #694023;text-shadow:1px 2px #100b09}
 .cafecito:hover,.selector button:hover{background:#49301d;color:#fff1c4}
@@ -125,9 +148,9 @@ body:has(dialog[open]){overflow:hidden}
 @media(max-width:760px){nav a{font-size:28px}}
 #personajes{background:radial-gradient(ellipse,#36291955,transparent 70%)}
 .selector,.powers{display:flex;justify-content:center;gap:15px}
-.selector button{min-width:115px}
+.selector button{width:min(115px,26vw);padding-inline:4px}
 .selector [aria-pressed=true]{color:#271602;text-shadow:none;background:#efbe6e;box-shadow:inset 0 0 0 2px #ffe3a2,0 0 0 2px #301c0b}
-/* Reserve the same spread for both books. The artwork has different margins. */
+/* Reserve the same spread for all books. The artwork has different margins. */
 .book{position:relative;isolation:isolate;container-type:inline-size;margin:30px auto 0;max-width:930px;color:#351c0e}
 .book::before{content:"";display:block;aspect-ratio:355/225;background:url('/hud/hoja_cabral.png') center/contain no-repeat;image-rendering:pixelated}
 #book-inti::before{background-image:url('/hud/hoja_inti.png')}
