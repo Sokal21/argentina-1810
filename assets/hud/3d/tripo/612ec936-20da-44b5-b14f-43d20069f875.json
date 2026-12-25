@@ -1,0 +1,36 @@
+{
+  "type": "image_to_model",
+  "status": "success",
+  "progress": 100,
+  "input": {
+    "pbr": false,
+    "file": {
+      "type": "jpeg",
+      "object": {
+        "key": "tcli_a4dbe96f28da4d519a0267e9d8fc389e/20261224/612ec936-20da-44b5-b14f-43d20069f875/image.jpeg",
+        "bucket": "tripo-data"
+      }
+    },
+    "delight": false,
+    "texture": true,
+    "export_uv": true,
+    "face_limit": 10000,
+    "model_version": "v3.1-20260211",
+    "texture_quality": "standard",
+    "texture_version": "v3.5-20260815",
+    "geometry_quality": "standard",
+    "enable_image_autofix": false
+  },
+  "output": {
+    "model_url": "https://openapi-dl.data.tripo3d.com/tcli_a4dbe96f28da4d519a0267e9d8fc389e/20261224/612ec936-20da-44b5-b14f-43d20069f875/tripo_model_612ec936-20da-44b5-b14f-43d20069f875.glb",
+    "rendered_image_url": "https://openapi-dl.data.tripo3d.com/tcli_a4dbe96f28da4d519a0267e9d8fc389e/20261224/612ec936-20da-44b5-b14f-43d20069f875/legacy_mesh.webp"
+  },
+  "currency": "USD",
+  "task_id": "612ec936-20da-44b5-b14f-43d20069f875",
+  "created_at": "2026-12-24T15:05:48.910618Z",
+  "completed_at": "2026-12-24T15:06:35.480035Z",
+  "credits_consumed": 30,
+  "cost_amount": "0.30",
+  "files_expire_at": "2027-01-01T00:00:00Z",
+  "files_expired": false
+}

@@ -1,0 +1,49 @@
+{
+  "type": "multiview_to_model",
+  "status": "success",
+  "progress": 100,
+  "input": {
+    "pbr": false,
+    "files": [
+      {
+        "object": {
+          "key": "tcli_a4dbe96f28da4d519a0267e9d8fc389e/20261218/9ab405e6-8842-4a1e-b626-d42b84887949/file.png",
+          "bucket": "tripo-data"
+        }
+      },
+      {
+        "object": {
+          "key": "tcli_a4dbe96f28da4d519a0267e9d8fc389e/20261218/d3b090cb-47b7-45e5-afe4-0ff983304598/file.png",
+          "bucket": "tripo-data"
+        }
+      },
+      {
+        "object": {
+          "key": "tcli_a4dbe96f28da4d519a0267e9d8fc389e/20261218/a68b6bae-80b4-48b0-9c97-199e77fd94d9/file.png",
+          "bucket": "tripo-data"
+        }
+      },
+      null
+    ],
+    "delight": false,
+    "texture": true,
+    "export_uv": true,
+    "face_limit": 8000,
+    "model_version": "v3.1-20260211",
+    "texture_quality": "standard",
+    "texture_version": "v3.5-20260815",
+    "geometry_quality": "standard"
+  },
+  "output": {
+    "model_url": "https://openapi-dl.data.tripo3d.com/tcli_a4dbe96f28da4d519a0267e9d8fc389e/20261218/23f0dc91-8254-47c6-b1a0-5dd202368081/tripo_model_23f0dc91-8254-47c6-b1a0-5dd202368081.glb?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly9vcGVuYXBpLWRsLmRhdGEudHJpcG8zZC5jb20vdGNsaV9hNGRiZTk2ZjI4ZGE0ZDUxOWEwMjY3ZTlkOGZjMzg5ZS8yMDI2MTIxOC8yM2YwZGM5MS04MjU0LTQ3YzYtYjFhMC01ZGQyMDIzNjgwODEvdHJpcG9fbW9kZWxfMjNmMGRjOTEtODI1NC00N2M2LWIxYTAtNWRkMjAyMzY4MDgxLmdsYiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5NzY0MjQyN319fV19&Signature=Mu3sygNlvVvOoEncTHU6kmLxe6c2zTbKGBvmi8QfCDFCy~WqQ6fZLFCLP7D0A2keGjlgeOlFW59GQrYGWmBS5F9tGsno1pEOLiAU5aqQlTywcuvzqnFdXn4iLVeWKsRV-WiiHSJs~B5qZt4R9L49KWvDTjj-WU28OEoE7M7-749kYAryOW71Qm6HvIEBM655R2b~OLofxlPNOStYcWfTpWT3qg5y0qv7rrIvagEGBLUoXHcptW5RFp7uoekmya9pcsK9R60-wUCeG17yBpR0X7tsPjF15ftpxB2FOPE6rrWsfSkStfni~KyL3B7TqwLzEpbjQOTTKCehnfs0wihmsA__&Key-Pair-Id=K1676C64NMVM2J",
+    "rendered_image_url": "https://openapi-dl.data.tripo3d.com/tcli_a4dbe96f28da4d519a0267e9d8fc389e/20261218/23f0dc91-8254-47c6-b1a0-5dd202368081/legacy_mesh.webp?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly9vcGVuYXBpLWRsLmRhdGEudHJpcG8zZC5jb20vdGNsaV9hNGRiZTk2ZjI4ZGE0ZDUxOWEwMjY3ZTlkOGZjMzg5ZS8yMDI2MTIxOC8yM2YwZGM5MS04MjU0LTQ3YzYtYjFhMC01ZGQyMDIzNjgwODEvbGVnYWN5X21lc2gud2VicCIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5NzY0MjQyN319fV19&Signature=ZD8WvZlC7AvPy8j83zWZYbI8HaOOlH4ire~vJIY6sY6F~91-uePQXjL3KN41PXkE7ECVcC3AY8hiHp~3RapPIZc6T1u61vuMUqFlW7UMjchPaUj7ub7HERJmNqKcmEmq~A8coia25Xc4OVdtn4eWR8SMsvRsTJzm3JmAV3UcrAX~OJ6fOyFizqaQsGuzZvDmcS3yHrg~scIttzH5q6K8Zs1bnHJTqkGbRJHpohjEsayS79JFfA6a7QNfrkc1NtpFQ1lttKPah~Gm4Lb5XACi3xy-UUgU~U41hdVbacl-nBcTLiJmi4H7QmlpBgWoZTkUPtB4kv8kAFvkaPs0ORiJAw__&Key-Pair-Id=K1676C64NMVM2J"
+  },
+  "currency": "USD",
+  "task_id": "23f0dc91-8254-47c6-b1a0-5dd202368081",
+  "created_at": "2026-12-18T01:06:03.397655Z",
+  "completed_at": "2026-12-18T01:07:06.947227Z",
+  "credits_consumed": 30.0,
+  "cost_amount": "0.30",
+  "files_expire_at": "2026-12-26T00:00:00Z",
+  "files_expired": false
+}

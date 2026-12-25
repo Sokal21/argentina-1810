@@ -1,0 +1,21 @@
+{
+  "type": "animate_rig",
+  "status": "success",
+  "progress": 100,
+  "input": {
+    "topology": "biped",
+    "original_model_id": "c9bfa74f-52da-4c6c-9d1b-0bc8d7e41c53"
+  },
+  "output": {
+    "model_url": "https://openapi-dl.data.tripo3d.com/tcli_a4dbe96f28da4d519a0267e9d8fc389e/20261222/6758af2b-9e14-41f9-8ab6-5d434ac8bce4/tripo_rigging_6758af2b-9e14-41f9-8ab6-5d434ac8bce4.glb?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly9vcGVuYXBpLWRsLmRhdGEudHJpcG8zZC5jb20vdGNsaV9hNGRiZTk2ZjI4ZGE0ZDUxOWEwMjY3ZTlkOGZjMzg5ZS8yMDI2MTIyMi82NzU4YWYyYi05ZTE0LTQxZjktOGFiNi01ZDQzNGFjOGJjZTQvdHJpcG9fcmlnZ2luZ182NzU4YWYyYi05ZTE0LTQxZjktOGFiNi01ZDQzNGFjOGJjZTQuZ2xiIiwiQ29uZGl0aW9uIjp7IkRhdGVMZXNzVGhhbiI6eyJBV1M6RXBvY2hUaW1lIjoxNzk4MDYyOTg1fX19XX0_&Signature=Ksncm7Mn1x4ZDfrnZoazAZ0vziTXOwYQdnCS~yOUW-gR06HQcLe2JPRApu2znPVMPUTMeYHYMkFoLi8fxZSLdPJC08Ac5BCm4oGQ4LpOLw87AtEGA~SJey9dwp8c-x5Q4JOnQtnahXjo~URpFXMU~m45oYMehNJ6YITcYx4GMHJKGJ7-UM~1yhOYv5ZccRrWgLKTQgBdTJdbGIIwc86kKQOcgjge10L~PloQzXVfRVnPoIXpHGubbk5~WaqBfz1I73bJ-xn22kAoDL8NxTIBVhZSn0FutE7GmiD5FMtRhlSRJCurAG3xXvUBMxt9271MnWcQGFktMQbpkl9eowW7gg__&Key-Pair-Id=K1676C64NMVM2J",
+    "rendered_image_url": "https://openapi-dl.data.tripo3d.com/tcli_a4dbe96f28da4d519a0267e9d8fc389e/20261222/6758af2b-9e14-41f9-8ab6-5d434ac8bce4/legacy_mesh.webp?Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly9vcGVuYXBpLWRsLmRhdGEudHJpcG8zZC5jb20vdGNsaV9hNGRiZTk2ZjI4ZGE0ZDUxOWEwMjY3ZTlkOGZjMzg5ZS8yMDI2MTIyMi82NzU4YWYyYi05ZTE0LTQxZjktOGFiNi01ZDQzNGFjOGJjZTQvbGVnYWN5X21lc2gud2VicCIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiQVdTOkVwb2NoVGltZSI6MTc5ODA2Mjk4NX19fV19&Signature=TcnsUp6~Q3r1z4a95klfESm2p~HzL635VcHPO9JijM7dv1Fnr-c2zhARUrO9thw9QgT15RnSOcPc-JI0M-DHEzxozGAetpw3VtuDlc8FPa2bCGNfC1KthfBmjSlFrdxpk0fg1M1d9t~Pi1Ng9~IaV1kz9IE5Z1fWdqIsZ90spmwthr6VIqKZy0SylHhhGoTJd3dTGTIXkMWYO21efuwMDsJinxTaLvx-KCgWLlUe7ffJyUklXR6RoLUbv24iG66wKUpW~Bz1iyJaPO-kf7EwN674kBJDTl5K4wn62bERUHCKrcH1SfArCJq3gf91hT1JorBaV0maD-ry2NECkzOaFw__&Key-Pair-Id=K1676C64NMVM2J"
+  },
+  "currency": "USD",
+  "task_id": "6758af2b-9e14-41f9-8ab6-5d434ac8bce4",
+  "created_at": "2026-12-22T21:56:15.616415Z",
+  "completed_at": "2026-12-22T21:56:18.874051Z",
+  "credits_consumed": 25.0,
+  "cost_amount": "0.25",
+  "files_expire_at": "2026-12-30T00:00:00Z",
+  "files_expired": false
+}
