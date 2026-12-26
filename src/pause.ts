@@ -2,7 +2,7 @@ import { controls, EFFECTS, fx, setEffect, setMouseControl, type Effect } from '
 import { music, setMusic, suspendMusic } from './music';
 import { nextQuality, qualityName, setQuality } from './quality';
 import { key, touch } from './touch';
-import { media } from './media';
+import { cssMedia } from './media';
 import './pause.css';
 
 interface Session {
@@ -167,7 +167,7 @@ export function mountPause(options: PauseOptions) {
     session = options.pause();
     finished = !!result;
     heading = result ?? 'Pausa';
-    pause.style.setProperty('--sun', `url("${media('titulo/sol.png')}")`);
+    pause.style.setProperty('--sun', cssMedia('titulo/sol.png'));
     pause.dataset.hero = session.hero;
     resume.hidden = finished;
     again.hidden = !session.restart;

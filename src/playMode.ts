@@ -1,4 +1,4 @@
-import { media } from './media';
+import { cssMedia } from './media';
 import type { Hero } from './machi/data';
 import './playMode.css';
 
@@ -45,7 +45,7 @@ export function playMode(hero: Playable, choose: (tutorial: boolean) => void, ba
     </div>`;
   for (const [name, path] of Object.entries({
     portrait: 'seleccion/' + hero, river: 'seleccion/fondo', camp: 'seleccion/campamento', sun: 'titulo/sol',
-  })) box.style.setProperty('--' + name, `url("${media(path + '.png')}")`);
+  })) box.style.setProperty('--' + name, cssMedia(path + '.png'));
   const buttons = Array.from(box.querySelectorAll('button'));
   function remove() {
     window.removeEventListener('keydown', key, true);
